@@ -5319,11 +5319,27 @@ function buildLocalReport() {
   // Only score careers with a real CAREER_FIT vector — anything without one
   // would fall back to a flat 50 and pollute "actual jobs" and "avoid".
   // Then apply dismiss-penalty and filter out dismissed careers themselves.
+  // Sim performance actually adjusts fit. If the user lived a day as this
+  // career, blend the quiz-derived fit with how they actually handled the day
+  // (55% quiz signal / 45% behaviour) — a career the quiz loved but the person
+  // tanked in-sim can no longer sit at the top of the recommendations.
+  const simByLabel = {};
+  for (const s of state.completedSims || []) simByLabel[s.career] = s;
   const scored = CAREERS.filter(c => CAREER_FIT[c.id])
     .map(c => {
-      const rawFit = fitCareer(c.id, dims);
+      const quizFit = fitCareer(c.id, dims);
+      const sim = simByLabel[c.label];
+      const simScore = sim ? sim.verdict.score : null;
+      const preBlend = simScore != null ? Math.round(0.55 * quizFit + 0.45 * simScore) : quizFit;
       const penalty = (subgroupDismissCount[c.subgroup || c.group] || 0) * DISMISS_SIBLING_PENALTY;
-      return { ...c, fit: Math.max(0, rawFit - penalty), rawFit, dismissed: dismissed.has(c.id) };
+      return {
+        ...c,
+        fit: Math.max(0, preBlend - penalty),
+        rawFit: preBlend,
+        quizFit,
+        simScore,
+        dismissed: dismissed.has(c.id),
+      };
     })
     .filter(c => !c.dismissed)
     .sort((a, b) => b.fit - a.fit);
@@ -5359,7 +5375,7 @@ function buildLocalReport() {
   const patterns = buildPatterns(dims);
   const contrasts = buildContrasts(dims);
   const quizBreakdown = buildQuizBreakdown(dims);
-  const simInsights = state.completedSims.length ? buildSimInsights(state.completedSims) : null;
+  const simInsights = state.completedSims.length ? buildSimInsights(state.completedSims, dims) : null;
 
   return {
     schemaVersion: REPORT_SCHEMA_VERSION,
@@ -5769,7 +5785,7 @@ function buildContrasts(dims) {
   return cands.slice(0, 3).map(x => x.text);
 }
 
-function buildSimInsights(sims) {
+function buildSimInsights(sims, dims) {
   const total = sims.length;
   const scores = sims.map(s => s.verdict.score);
   const avg = Math.round(scores.reduce((a, b) => a + b, 0) / total);
@@ -5787,7 +5803,46 @@ function buildSimInsights(sims) {
     read = `Your sim scores are low across the board (${avg}/100). Either the careers you tried aren't yours, OR you're in a mood that made you second-guess yourself. Try again in a week and compare.`;
   else
     read = `Across ${total} sim${total > 1 ? "s" : ""} you averaged ${avg}/100 — mostly middle scores. That usually means you haven't found your lane yet. Try wildly different careers to force the contrast.`;
-  return { count: total, average: avg, best: best.career, worst: worst.career, read };
+
+  // Per-sim comparison: what the quiz predicted vs how the day actually went.
+  // A big gap in either direction is real signal — quiz-favourite that flopped
+  // in the sim gets flagged; underdog that surprised the user gets promoted.
+  const comparisons = dims ? sims.map(s => {
+    const c = CAREERS.find(x => x.label === s.career);
+    const quizFit = c && CAREER_FIT[c.id] ? fitCareer(c.id, dims) : null;
+    const simScore = s.verdict.score;
+    const delta = quizFit != null ? simScore - quizFit : 0;
+    let verdict;
+    if (quizFit == null) verdict = "no-quiz-fit";
+    else if (delta <= -15) verdict = "quiz-loved-day-didnt";
+    else if (delta >= 15) verdict = "quiz-underdog-day-clicked";
+    else if (simScore >= 70 && quizFit >= 70) verdict = "aligned-strong";
+    else if (simScore <= 50 && quizFit <= 50) verdict = "aligned-weak";
+    else verdict = "aligned-middle";
+    const noteMap = {
+      "quiz-loved-day-didnt": `Quiz put ${s.career} at ${quizFit}% — a top match. But on the day itself you scored ${simScore}. That gap matters: on paper this looks like your lane, but the way you actually handled the calls says otherwise. Weight the report accordingly.`,
+      "quiz-underdog-day-clicked": `Quiz only gave ${s.career} ${quizFit}% — mid-tier at best. But on the day you landed at ${simScore}. That's a signal worth chasing: something in this work fit you that no quiz could pick up.`,
+      "aligned-strong": `Quiz predicted ${s.career} would fit (${quizFit}%) and the sim confirmed it (${simScore}). This is the highest-confidence signal in the report.`,
+      "aligned-weak": `Quiz already read ${s.career} as a stretch (${quizFit}%) and the sim agreed (${simScore}). Consistent no — it's fair to close this door.`,
+      "aligned-middle": `Quiz: ${quizFit}%. Day: ${simScore}. Neither strong nor weak — this career is workable for you but nothing about it is calling.`,
+      "no-quiz-fit": `You lived a day as ${s.career} and scored ${simScore}. There's no quiz baseline for this one — treat it as pure behavioural signal.`,
+    };
+    // Value derivation from choices: pull the first energized/drained line as the
+    // sharpest read on what this specific sim revealed about you.
+    const energized = (s.verdict.energized && s.verdict.energized[0]) || null;
+    const drained = (s.verdict.drained && s.verdict.drained[0]) || null;
+    return { career: s.career, quizFit, simScore, delta, verdict, note: noteMap[verdict], energized, drained };
+  }) : [];
+
+  // Aggregate the derived value signals: what lit them up, what drained them,
+  // across every sim they ran. Feeds the "what your choices said about you" line.
+  const energizedAll = sims.flatMap(s => (s.verdict.energized || []).slice(0, 2));
+  const drainedAll = sims.flatMap(s => (s.verdict.drained || []).slice(0, 2));
+  const derivedValues = (energizedAll.length || drainedAll.length)
+    ? `Across the sims, you leaned into ${energizedAll.slice(0, 3).join("; ") || "no consistent theme"} and pulled away from ${drainedAll.slice(0, 3).join("; ") || "nothing in particular"}. That pattern is a value read the quizzes can't get to on their own.`
+    : null;
+
+  return { count: total, average: avg, best: best.career, worst: worst.career, read, comparisons, derivedValues };
 }
 
 // ============================================================
@@ -5862,7 +5917,7 @@ const _initEmail = _initUser?.email || null;
 // cached reports look stale. `loadReport` silently discards any cached report
 // whose stamp doesn't match; the report screen auto-regenerates from fresh
 // quiz answers on next visit.
-const REPORT_SCHEMA_VERSION = 3;
+const REPORT_SCHEMA_VERSION = 4;
 function loadReport(email) {
   const r = store.get(dataKey("report", email), null);
   if (!r || r.schemaVersion !== REPORT_SCHEMA_VERSION) return null;
@@ -7505,11 +7560,80 @@ function renderReport() {
   }
   const r = state.report;
   if (!r) {
+    const quizzesDone = QUIZZES.filter(q => Object.keys(state.quizAnswers[q.key] || {}).length === q.items.length).length;
+    const nextQuiz = QUIZZES.find(q => Object.keys(state.quizAnswers[q.key] || {}).length < q.items.length);
+    const required = getRequiredSimCareers();
+    const doneSimLabels = new Set(state.completedSims.map(s => s.career));
+    const remainingSims = required.filter(r => !doneSimLabels.has(r.label));
+
+    // Gate 1: quizzes not finished
+    if (quizzesDone < 5) {
+      const nQuiz = 5 - quizzesDone;
+      return `
+        ${renderNav()}
+        <div class="container">
+          <div class="rise" style="max-width:560px;margin:60px auto 0;text-align:center;">
+            <div class="section-label accent">Your Compass report</div>
+            <h1 class="lin-h lin-h1" style="margin:12px 0 14px;">Almost there — finish the 5 quizzes first.</h1>
+            <p class="lin-sub" style="margin-bottom:28px;">
+              You've completed <strong>${quizzesDone} of 5</strong> quizzes.
+              After all five, you'll live a day in your top 2 quiz-matched careers, and then your Compass report unlocks.
+            </p>
+            <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+              ${nextQuiz ? `<button class="btn btn-primary" data-action="go" data-screen="quiz:${nextQuiz.key}">Continue with ${esc(nextQuiz.title)} →</button>` : ""}
+              <button class="btn btn-ghost" data-action="go" data-screen="dashboard">Back to dashboard</button>
+            </div>
+            <div class="text-sub" style="font-size:12px;margin-top:20px;">${nQuiz} ${nQuiz === 1 ? "quiz" : "quizzes"} to go · then 2 short career simulations</div>
+          </div>
+        </div>
+      `;
+    }
+
+    // Gate 2: quizzes done, but required top-2 sims not all complete
+    if (remainingSims.length) {
+      return `
+        ${renderNav()}
+        <div class="container">
+          <div class="rise" style="max-width:620px;margin:60px auto 0;">
+            <div class="section-label accent" style="text-align:center;">Your Compass report</div>
+            <h1 class="lin-h lin-h1" style="margin:12px 0 14px;text-align:center;">One last step — live a day in your top matches.</h1>
+            <p class="lin-sub" style="text-align:center;margin-bottom:28px;">
+              Your quizzes point strongest to these ${required.length === 2 ? "two careers" : "careers"}. Live a real day in ${remainingSims.length === 2 ? "both" : "the one left"} — how you actually handle the pressure shapes the final report.
+            </p>
+            <div style="display:flex;flex-direction:column;gap:12px;margin-bottom:24px;">
+              ${required.map(rc => {
+                const done = doneSimLabels.has(rc.label);
+                return `
+                  <div style="display:flex;align-items:center;gap:16px;padding:18px 20px;border:1px solid var(--line);border-radius:12px;background:var(--panel);">
+                    <span style="width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:14px;background:${done ? "var(--greensoft)" : "var(--accsoft)"};color:${done ? "var(--green)" : "var(--acclite)"};">${done ? "✓" : "▶"}</span>
+                    <div style="flex:1;">
+                      <div style="font-weight:600;font-size:15px;">${esc(rc.label)}</div>
+                      <div class="text-sub" style="font-size:12.5px;">${done ? "Simulated" : "~5 minute simulation"} · Quiz fit ${rc.fit}%</div>
+                    </div>
+                    ${done ? `` : `<button class="btn btn-primary btn-sm" data-action="start-sim" data-career-id="${esc(rc.id)}">Start →</button>`}
+                  </div>
+                `;
+              }).join("")}
+            </div>
+            <div style="text-align:center;">
+              <button class="btn btn-ghost" data-action="go" data-screen="dashboard">Back to dashboard</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // Gate cleared — show generate button (plus any real error from a prior attempt)
     return `
       ${renderNav()}
       <div class="container">
-        ${state.reportError ? `<div class="text-red mb-md">${esc(state.reportError)}</div>` : ""}
-        <button class="btn btn-primary" data-action="generate-report">Generate report</button>
+        <div class="rise" style="max-width:560px;margin:60px auto 0;text-align:center;">
+          <div class="section-label accent">Your Compass report</div>
+          <h1 class="lin-h lin-h1" style="margin:12px 0 14px;">You're ready.</h1>
+          <p class="lin-sub" style="margin-bottom:24px;">5 quizzes done, top matches simulated. Time to see how it all fits together.</p>
+          ${state.reportError ? `<div class="text-red mb-md">${esc(state.reportError)}</div>` : ""}
+          <button class="btn btn-primary" data-action="generate-report">Generate report</button>
+        </div>
       </div>
     `;
   }
@@ -7735,6 +7859,35 @@ function renderReport() {
               </div>
             </div>
             <p class="rv2-sim-read">${esc(r.simInsights.read)}</p>
+
+            ${r.simInsights.comparisons && r.simInsights.comparisons.length ? `
+              <div style="margin-top:28px;display:flex;flex-direction:column;gap:14px;">
+                ${r.simInsights.comparisons.map(c => {
+                  const badge = c.verdict === "quiz-loved-day-didnt" ? { t: "Downgraded", bg: "var(--ambersoft)", fg: "var(--amber)" }
+                    : c.verdict === "quiz-underdog-day-clicked" ? { t: "Promoted", bg: "var(--greensoft)", fg: "var(--green)" }
+                    : c.verdict === "aligned-strong" ? { t: "Confirmed", bg: "var(--greensoft)", fg: "var(--green)" }
+                    : c.verdict === "aligned-weak" ? { t: "Ruled out", bg: "var(--accsoft)", fg: "var(--sub)" }
+                    : { t: "Middle", bg: "var(--accsoft)", fg: "var(--sub)" };
+                  return `
+                    <div style="padding:16px 18px;border:1px solid var(--line);border-radius:10px;background:var(--panel);">
+                      <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+                        <span style="font-weight:600;font-size:14px;">${esc(c.career)}</span>
+                        <span style="padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:600;letter-spacing:.3px;background:${badge.bg};color:${badge.fg};">${badge.t}</span>
+                        ${c.quizFit != null ? `<span class="text-sub" style="font-size:11.5px;margin-left:auto;">Quiz ${c.quizFit}% · Day ${c.simScore}%</span>` : ""}
+                      </div>
+                      <p style="font-size:13.5px;line-height:1.55;color:var(--ink-soft);margin:0;">${esc(c.note)}</p>
+                    </div>
+                  `;
+                }).join("")}
+              </div>
+            ` : ""}
+
+            ${r.simInsights.derivedValues ? `
+              <div style="margin-top:22px;padding:16px 18px;border-left:3px solid var(--acclite);background:var(--accsoft);border-radius:6px;">
+                <div class="rv2-kicker tight" style="margin-bottom:6px;">What your choices revealed</div>
+                <p style="font-size:14px;line-height:1.6;margin:0;">${esc(r.simInsights.derivedValues)}</p>
+              </div>
+            ` : ""}
           </section>
         ` : ""}
 
@@ -8749,15 +8902,10 @@ function mergeAiIntoLocal(local, ai) {
 
 async function generateReport() {
   const quizzesDone = QUIZZES.filter(q => Object.keys(state.quizAnswers[q.key] || {}).length === q.items.length).length;
-  if (quizzesDone < 5) {
-    state.reportError = `You need to finish all 5 quizzes first. ${5 - quizzesDone} still to go.`;
-    render();
-    return;
-  }
-  const remaining = requiredSimsRemaining();
-  if (remaining.length) {
-    const names = remaining.map(r => r.label).join(" and ");
-    state.reportError = `Your report unlocks after you live a day as ${names}. Those two are your strongest quiz matches — how you actually handle them shapes the report.`;
+  // Gate checks: clear any prior error and let renderReport show the gating UI.
+  if (quizzesDone < 5 || requiredSimsRemaining().length) {
+    state.reportError = null;
+    state.reportLoading = false;
     render();
     return;
   }
