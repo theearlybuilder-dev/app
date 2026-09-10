@@ -255,13 +255,28 @@ const QUIZ_TAGS = {
 // Weights 5-6 are reserved for the 2-4 dims that TRULY define a career, so a user
 // with peak scores on those dims sees the career surface — instead of getting
 // diluted by 15+ moderate-weight secondary signals. Peak signals should win.
+//
+// VALUES CALIBRATION RULE — read this before touching any ["values",...] entry.
+// A career's values describe (a) why people ACTUALLY enter and stay in the job,
+// and (b) what the job structurally denies them. NOT the profession's self-image.
+// Concretely that means:
+//   • money/prestige get real positive weight wherever they are honest drivers,
+//     including in "noble" professions — most people don't take on 11 years of
+//     medical training for altruism alone. Doctor is money/prestige/stability +4
+//     and impact only +2 for exactly this reason.
+//   • impact belongs where the pay-and-status ceiling is low enough that the
+//     field genuinely self-selects for mission (teacher, nurse, policy, coach).
+//   • balance/stability go NEGATIVE wherever hours, on-call, travel, crunch or
+//     layoffs actually destroy them — don't be polite about it.
+// All values for a career live in this vector. Never add a ["values",...] entry
+// to CAREER_FIT_EXT below; it would silently double-count against this one.
 const CAREER_FIT = {
   ib: [
     // DEFINING: logic (models), focus (endurance), detail (no zeros dropped)
     ["interests","analytical",1,3],["interests","entrepreneurial",1,1],
     ["strengths","logic",1,5],["strengths","focus",1,5],["strengths","speaking",1,1],
-    ["values","money",1,5],["values","prestige",1,3],
-    ["values","balance",-1,4],["values","stability",-1,2],["values","freedom",-1,1],
+    ["values","money",1,5],["values","prestige",1,5],["values","growth",1,2],
+    ["values","balance",-1,5],["values","stability",-1,2],["values","freedom",-1,2],
     ["weaknesses","procrastination",-1,2],["weaknesses","detail_bad",-1,5],
     ["weaknesses","boredom",-1,2],["weaknesses","social_drain",-1,1],
     ["workstyle","detail",1,3],["workstyle","structured",1,1],["workstyle","front",1,1],
@@ -270,8 +285,9 @@ const CAREER_FIT = {
     // DEFINING: speaking (client meetings), logic (structured problem-solving), bigpicture
     ["interests","analytical",1,3],["interests","social",1,2],["interests","entrepreneurial",1,1],
     ["strengths","speaking",1,5],["strengths","logic",1,5],["strengths","writing",1,3],["strengths","leadership",1,2],
-    ["values","money",1,2],["values","prestige",1,3],["values","growth",1,2],
-    ["values","balance",-1,3],["values","stability",-1,2],
+    ["values","prestige",1,5],["values","variety",1,5],["values","growth",1,4],
+    ["values","money",1,3],["values","balance",-1,4],["values","stability",-1,2],
+    ["values","feedback_speed",-1,2],
     ["weaknesses","social_drain",-1,4],["weaknesses","procrastination",-1,1],
     ["workstyle","team",1,2],["workstyle","bigpicture",1,3],["workstyle","fast",1,1],["workstyle","generalist",1,2],
   ],
@@ -279,8 +295,8 @@ const CAREER_FIT = {
     // DEFINING: logic (models), focus (long stretches), analytical interest
     ["interests","analytical",1,5],["interests","investigative",1,3],
     ["strengths","logic",1,6],["strengths","focus",1,5],
-    ["values","money",1,3],["values","growth",1,2],
-    ["values","balance",-1,3],["values","stability",-1,2],
+    ["values","money",1,5],["values","growth",1,3],["values","feedback_speed",1,3],
+    ["values","prestige",1,2],["values","stability",-1,3],["values","balance",-1,2],
     ["weaknesses","focus_bad",-1,5],["weaknesses","procrastination",-1,2],
     ["workstyle","solo",1,2],["workstyle","detail",1,2],["workstyle","specialist",1,2],
   ],
@@ -290,8 +306,9 @@ const CAREER_FIT = {
     // bootstrapped, franchise, intrapreneur). Everything else is supporting.
     ["interests","entrepreneurial",1,6],["interests","creative",1,2],["interests","social",1,1],
     ["strengths","leadership",1,5],["strengths","speaking",1,2],["strengths","creativity",1,2],
-    ["values","freedom",1,4],["values","growth",1,2],["values","creativity_val",1,1],
-    ["values","stability",-1,2],["values","balance",-1,1],
+    ["values","freedom",1,5],["values","variety",1,5],["values","money",1,3],
+    ["values","growth",1,3],["values","feedback_speed",1,3],["values","creativity_val",1,1],
+    ["values","stability",-1,5],["values","balance",-1,4],
     ["weaknesses","conflict_avoid",-1,2],["weaknesses","perfectionism",-1,1],
     ["weaknesses","social_drain",-1,2],
     ["workstyle","flexible",1,1],["workstyle","fast",1,1],["workstyle","risk",1,2],
@@ -302,7 +319,9 @@ const CAREER_FIT = {
     // understand users AND stakeholders), leadership (no direct reports).
     ["interests","analytical",1,3],["interests","social",1,5],["interests","creative",1,1],["interests","entrepreneurial",1,2],
     ["strengths","writing",1,2],["strengths","speaking",1,5],["strengths","empathy",1,5],["strengths","leadership",1,4],
-    ["values","growth",1,2],["values","money",1,2],["values","prestige",1,1],["values","creativity_val",1,1],
+    ["values","money",1,3],["values","variety",1,3],["values","feedback_speed",1,3],
+    ["values","growth",1,2],["values","prestige",1,2],["values","creativity_val",1,1],
+    ["values","impact",1,1],
     ["weaknesses","conflict_avoid",-1,3],["weaknesses","social_drain",-1,3],
     ["workstyle","team",1,3],["workstyle","flexible",1,1],["workstyle","bigpicture",1,2],["workstyle","generalist",1,2],
   ],
@@ -310,7 +329,8 @@ const CAREER_FIT = {
     // DEFINING: creative interest, creativity strength, writing (copy/positioning)
     ["interests","creative",1,5],["interests","social",1,2],["interests","analytical",1,2],
     ["strengths","writing",1,5],["strengths","creativity",1,5],["strengths","empathy",1,2],
-    ["values","creativity_val",1,4],["values","growth",1,1],
+    ["values","creativity_val",1,4],["values","feedback_speed",1,3],["values","variety",1,2],
+    ["values","balance",1,1],["values","growth",1,1],
     ["weaknesses","social_drain",-1,2],
     ["workstyle","team",1,1],["workstyle","flexible",1,1],["workstyle","fast",1,2],
   ],
@@ -318,7 +338,8 @@ const CAREER_FIT = {
     // DEFINING: logic, focus, analytical interest. These three are the job.
     ["interests","analytical",1,5],["interests","investigative",1,2],["interests","practical",1,3],
     ["strengths","logic",1,6],["strengths","focus",1,5],
-    ["values","money",1,2],["values","growth",1,2],["values","freedom",1,1],["values","balance",1,1],
+    ["values","money",1,4],["values","balance",1,3],["values","growth",1,3],
+    ["values","freedom",1,2],["values","variety",-1,2],
     ["weaknesses","focus_bad",-1,4],["weaknesses","procrastination",-1,2],
     ["workstyle","solo",1,2],["workstyle","detail",1,2],["workstyle","specialist",1,1],
   ],
@@ -326,7 +347,8 @@ const CAREER_FIT = {
     // DEFINING: logic, focus, investigative interest, growth value.
     ["interests","analytical",1,4],["interests","investigative",1,5],
     ["strengths","logic",1,6],["strengths","focus",1,5],
-    ["values","money",1,2],["values","growth",1,4],["values","prestige",1,2],
+    ["values","money",1,5],["values","prestige",1,4],["values","growth",1,4],
+    ["values","balance",-1,1],
     ["weaknesses","focus_bad",-1,4],
     ["workstyle","solo",1,2],["workstyle","structured",1,1],["workstyle","specialist",1,2],
   ],
@@ -334,14 +356,17 @@ const CAREER_FIT = {
     // DEFINING: creative interest, creativity strength, empathy (design is for users)
     ["interests","creative",1,5],["interests","social",1,2],["interests","analytical",1,1],
     ["strengths","creativity",1,6],["strengths","empathy",1,4],
-    ["values","creativity_val",1,4],["values","balance",1,1],["values","growth",1,1],
+    ["values","creativity_val",1,4],["values","money",1,2],["values","balance",1,2],
+    ["values","growth",1,1],["values","impact",1,1],
     ["workstyle","team",1,1],["workstyle","flexible",1,1],["workstyle","detail",1,2],
   ],
   econ: [
     // DEFINING: investigative interest, writing (papers), theory-first workstyle
     ["interests","analytical",1,3],["interests","investigative",1,5],
     ["strengths","logic",1,3],["strengths","writing",1,5],["strengths","focus",1,3],
-    ["values","stability",1,2],["values","growth",1,2],["values","impact",1,2],
+    ["values","impact",1,2],["values","stability",1,2],["values","growth",1,2],
+    ["values","prestige",1,2],["values","balance",1,2],["values","feedback_speed",-1,3],
+    ["values","money",-1,1],
     ["workstyle","solo",1,1],["workstyle","theory",1,5],["workstyle","careful",1,2],["workstyle","specialist",1,1],
   ],
   astro: [
@@ -349,8 +374,9 @@ const CAREER_FIT = {
     // MUST tolerate low money to survive academia.
     ["interests","investigative",1,6],["interests","analytical",1,3],
     ["strengths","logic",1,4],["strengths","focus",1,5],["strengths","writing",1,3],
-    ["values","growth",1,4],["values","impact",1,1],
-    ["values","money",-1,4],["values","stability",-1,2],
+    ["values","growth",1,4],["values","freedom",1,3],["values","prestige",1,2],
+    ["values","impact",1,1],["values","money",-1,4],["values","stability",-1,4],
+    ["values","feedback_speed",-1,4],
     ["weaknesses","focus_bad",-1,4],["weaknesses","boredom",-1,4],["weaknesses","procrastination",-1,2],
     ["workstyle","solo",1,2],["workstyle","theory",1,5],["workstyle","careful",1,2],["workstyle","specialist",1,2],
   ],
@@ -362,8 +388,9 @@ const CAREER_FIT = {
     // stability are legit motivators; impact is a plus but not required.
     ["interests","investigative",1,4],["interests","practical",1,3],["interests","social",1,2],
     ["strengths","focus",1,5],["strengths","hands",1,3],["strengths","empathy",1,2],
-    ["values","stability",1,3],["values","money",1,3],["values","prestige",1,3],
-    ["values","impact",1,2],["values","balance",-1,3],
+    ["values","money",1,4],["values","prestige",1,4],["values","stability",1,4],
+    ["values","impact",1,2],["values","balance",-1,4],["values","freedom",-1,2],
+    ["values","feedback_speed",-1,2],
     ["weaknesses","procrastination",-1,3],["weaknesses","detail_bad",-1,5],["weaknesses","boredom",-1,1],
     ["weaknesses","social_drain",-1,3],
     ["workstyle","structured",1,2],["workstyle","careful",1,2],["workstyle","detail",1,2],["workstyle","team",1,1],
@@ -373,8 +400,8 @@ const CAREER_FIT = {
     // (case reasoning), detail (one wrong word costs millions).
     ["interests","analytical",1,3],["interests","investigative",1,3],
     ["strengths","writing",1,6],["strengths","speaking",1,5],["strengths","logic",1,5],["strengths","focus",1,3],
-    ["values","money",1,3],["values","prestige",1,3],["values","stability",1,1],
-    ["values","balance",-1,3],
+    ["values","money",1,5],["values","prestige",1,4],["values","stability",1,1],
+    ["values","balance",-1,5],["values","freedom",-1,2],["values","feedback_speed",-1,2],
     ["weaknesses","detail_bad",-1,5],["weaknesses","procrastination",-1,2],
     ["workstyle","structured",1,2],["workstyle","detail",1,3],["workstyle","careful",1,2],["workstyle","specialist",1,1],
   ],
@@ -383,8 +410,8 @@ const CAREER_FIT = {
     // the room), impact-value. social_drain kills this career.
     ["interests","social",1,6],["interests","investigative",1,1],
     ["strengths","speaking",1,5],["strengths","empathy",1,5],["strengths","leadership",1,2],
-    ["values","impact",1,5],["values","balance",1,1],["values","stability",1,2],
-    ["values","money",-1,2],
+    ["values","impact",1,5],["values","stability",1,4],["values","balance",1,2],
+    ["values","money",-1,2],["values","prestige",-1,2],
     ["weaknesses","social_drain",-1,5],
     ["workstyle","team",1,1],["workstyle","structured",1,2],["workstyle","front",1,2],
   ],
@@ -392,8 +419,9 @@ const CAREER_FIT = {
     // DEFINING: investigative interest, writing (the whole job), impact
     ["interests","investigative",1,6],["interests","social",1,3],["interests","creative",1,2],
     ["strengths","writing",1,6],["strengths","speaking",1,2],["strengths","empathy",1,2],
-    ["values","impact",1,5],["values","creativity_val",1,1],["values","growth",1,1],
-    ["values","stability",-1,2],["values","money",-1,2],
+    ["values","impact",1,5],["values","variety",1,4],["values","feedback_speed",1,3],
+    ["values","prestige",1,1],["values","creativity_val",1,1],["values","stability",-1,4],
+    ["values","money",-1,3],["values","balance",-1,2],
     ["weaknesses","procrastination",-1,3],["weaknesses","conflict_avoid",-1,3],
     ["workstyle","flexible",1,1],["workstyle","fast",1,2],["workstyle","generalist",1,1],
   ],
@@ -401,8 +429,9 @@ const CAREER_FIT = {
     // DEFINING: leadership (100+ crew), creativity (vision), creative interest
     ["interests","creative",1,5],["interests","social",1,3],["interests","entrepreneurial",1,2],
     ["strengths","leadership",1,6],["strengths","creativity",1,5],["strengths","empathy",1,3],
-    ["values","creativity_val",1,5],["values","freedom",1,2],
-    ["values","stability",-1,3],["values","balance",-1,2],
+    ["values","creativity_val",1,5],["values","prestige",1,4],["values","freedom",1,3],
+    ["values","stability",-1,4],["values","feedback_speed",-1,4],["values","balance",-1,2],
+    ["values","money",-1,1],
     ["weaknesses","conflict_avoid",-1,3],
     ["workstyle","team",1,1],["workstyle","flexible",1,1],["workstyle","bigpicture",1,3],["workstyle","front",1,2],
   ],
@@ -411,7 +440,9 @@ const CAREER_FIT = {
     // buildable), detail (building code)
     ["interests","creative",1,4],["interests","practical",1,4],["interests","analytical",1,2],
     ["strengths","creativity",1,5],["strengths","hands",1,2],["strengths","focus",1,3],
-    ["values","creativity_val",1,4],["values","stability",1,1],["values","impact",1,1],
+    ["values","creativity_val",1,4],["values","prestige",1,2],["values","impact",1,2],
+    ["values","stability",1,1],["values","money",-1,3],["values","feedback_speed",-1,3],
+    ["values","balance",-1,2],
     ["weaknesses","detail_bad",-1,3],["weaknesses","procrastination",-1,1],
     ["workstyle","solo",1,1],["workstyle","careful",1,2],["workstyle","detail",1,3],["workstyle","specialist",1,1],
   ],
@@ -420,8 +451,8 @@ const CAREER_FIT = {
     // marathon), focus_bad (a distracted line cook burns everything)
     ["interests","creative",1,3],["interests","practical",1,5],
     ["strengths","hands",1,6],["strengths","focus",1,4],["strengths","creativity",1,3],["strengths","leadership",1,2],
-    ["values","creativity_val",1,2],
-    ["values","balance",-1,3],["values","money",-1,1],
+    ["values","creativity_val",1,3],["values","feedback_speed",1,3],["values","prestige",1,2],
+    ["values","balance",-1,4],["values","money",-1,3],["values","stability",-1,2],
     ["weaknesses","focus_bad",-1,5],["weaknesses","perfectionism",-1,1],
     ["workstyle","fast",1,3],["workstyle","detail",1,2],["workstyle","team",1,1],
   ],
@@ -431,8 +462,8 @@ const CAREER_FIT = {
     // DEFINING: fast decisions under uncertainty, focus, risk tolerance
     ["interests","analytical",1,4],["interests","entrepreneurial",1,2],
     ["strengths","logic",1,5],["strengths","focus",1,5],
-    ["values","money",1,5],["values","growth",1,1],
-    ["values","balance",-1,3],["values","stability",-1,3],
+    ["values","money",1,5],["values","feedback_speed",1,5],["values","prestige",1,2],
+    ["values","growth",1,1],["values","stability",-1,3],["values","balance",-1,2],
     ["weaknesses","focus_bad",-1,5],["weaknesses","procrastination",-1,3],
     ["workstyle","fast",1,3],["workstyle","risk",1,3],["workstyle","specialist",1,1],
   ],
@@ -440,8 +471,9 @@ const CAREER_FIT = {
     // DEFINING: detail-obsession, structured work, stability
     ["interests","analytical",1,3],["interests","practical",1,2],
     ["strengths","logic",1,3],["strengths","focus",1,4],
-    ["values","stability",1,5],["values","balance",1,2],["values","money",1,1],
-    ["values","freedom",-1,1],["values","creativity_val",-1,1],
+    ["values","stability",1,5],["values","money",1,1],["values","balance",1,1],
+    ["values","variety",-1,4],["values","prestige",-1,2],["values","freedom",-1,1],
+    ["values","creativity_val",-1,1],
     ["weaknesses","detail_bad",-1,6],["weaknesses","boredom",-1,3],["weaknesses","procrastination",-1,3],
     ["workstyle","structured",1,3],["workstyle","careful",1,3],["workstyle","detail",1,3],["workstyle","solo",1,1],
   ],
@@ -450,7 +482,7 @@ const CAREER_FIT = {
     ["interests","analytical",1,5],["interests","investigative",1,2],
     ["strengths","logic",1,6],["strengths","focus",1,5],
     ["values","stability",1,5],["values","balance",1,3],["values","money",1,2],
-    ["values","freedom",-1,1],
+    ["values","variety",-1,4],["values","freedom",-1,1],["values","prestige",-1,1],
     ["weaknesses","boredom",-1,5],["weaknesses","focus_bad",-1,4],["weaknesses","detail_bad",-1,4],
     ["workstyle","solo",1,2],["workstyle","structured",1,2],["workstyle","careful",1,3],["workstyle","specialist",1,2],
   ],
@@ -460,7 +492,8 @@ const CAREER_FIT = {
     // DEFINING: logic, bigpicture, writing (memos + decks), fewer client meetings than consult
     ["interests","analytical",1,4],["interests","investigative",1,2],["interests","entrepreneurial",1,1],
     ["strengths","logic",1,5],["strengths","writing",1,4],["strengths","speaking",1,2],
-    ["values","stability",1,2],["values","money",1,2],["values","prestige",1,2],["values","growth",1,2],
+    ["values","stability",1,3],["values","balance",1,2],["values","money",1,2],
+    ["values","prestige",1,2],["values","growth",1,2],["values","variety",-1,1],
     ["weaknesses","procrastination",-1,2],
     ["workstyle","bigpicture",1,4],["workstyle","team",1,1],["workstyle","careful",1,2],["workstyle","generalist",1,2],
   ],
@@ -470,8 +503,8 @@ const CAREER_FIT = {
     // DEFINING: judgement over doing, social/networking, long feedback loops
     ["interests","analytical",1,3],["interests","social",1,4],["interests","entrepreneurial",1,4],
     ["strengths","speaking",1,4],["strengths","empathy",1,3],["strengths","writing",1,2],["strengths","logic",1,3],
-    ["values","money",1,4],["values","prestige",1,3],["values","freedom",1,2],
-    ["values","impact",-1,1],
+    ["values","money",1,4],["values","prestige",1,4],["values","freedom",1,3],
+    ["values","balance",1,2],["values","feedback_speed",-1,4],["values","impact",-1,1],
     ["weaknesses","social_drain",-1,4],["weaknesses","conflict_avoid",-1,2],
     ["workstyle","bigpicture",1,3],["workstyle","risk",1,3],["workstyle","generalist",1,2],["workstyle","front",1,2],
   ],
@@ -479,7 +512,8 @@ const CAREER_FIT = {
     // DEFINING: analytical + creative experimentation, fast iteration
     ["interests","analytical",1,4],["interests","creative",1,3],["interests","entrepreneurial",1,3],
     ["strengths","logic",1,4],["strengths","creativity",1,3],["strengths","writing",1,2],
-    ["values","growth",1,3],["values","money",1,2],["values","freedom",1,1],
+    ["values","feedback_speed",1,5],["values","growth",1,3],["values","variety",1,3],
+    ["values","money",1,2],["values","freedom",1,1],
     ["weaknesses","focus_bad",-1,3],["weaknesses","perfectionism",-1,3],
     ["workstyle","fast",1,3],["workstyle","flexible",1,2],["workstyle","team",1,1],["workstyle","generalist",1,2],
   ],
@@ -489,8 +523,9 @@ const CAREER_FIT = {
     // DEFINING: writing + speaking + empathy under pressure (crises)
     ["interests","social",1,4],["interests","creative",1,3],
     ["strengths","writing",1,5],["strengths","speaking",1,5],["strengths","empathy",1,4],
-    ["values","prestige",1,2],["values","growth",1,1],
-    ["values","balance",-1,3],["values","stability",-1,1],
+    ["values","feedback_speed",1,5],["values","variety",1,3],["values","prestige",1,2],
+    ["values","growth",1,1],["values","balance",-1,4],["values","money",-1,1],
+    ["values","stability",-1,1],
     ["weaknesses","conflict_avoid",-1,5],["weaknesses","social_drain",-1,3],
     ["workstyle","fast",1,3],["workstyle","flexible",1,2],["workstyle","front",1,3],
   ],
@@ -498,8 +533,9 @@ const CAREER_FIT = {
     // DEFINING: creative + fast + trend-native + social
     ["interests","creative",1,5],["interests","social",1,4],["interests","entrepreneurial",1,1],
     ["strengths","creativity",1,5],["strengths","writing",1,4],["strengths","empathy",1,3],
-    ["values","creativity_val",1,3],["values","freedom",1,1],
-    ["values","stability",-1,2],
+    ["values","feedback_speed",1,5],["values","creativity_val",1,3],["values","variety",1,3],
+    ["values","freedom",1,1],["values","balance",-1,3],["values","money",-1,2],
+    ["values","stability",-1,2],["values","prestige",-1,1],
     ["weaknesses","focus_bad",-1,2],["weaknesses","perfectionism",-1,3],
     ["workstyle","fast",1,4],["workstyle","flexible",1,2],["workstyle","front",1,2],["workstyle","generalist",1,1],
   ],
@@ -509,7 +545,8 @@ const CAREER_FIT = {
     // DEFINING: logic + focus + systems thinking, less product-facing than swe
     ["interests","analytical",1,5],["interests","investigative",1,2],["interests","practical",1,3],
     ["strengths","logic",1,6],["strengths","focus",1,5],
-    ["values","money",1,2],["values","growth",1,2],["values","stability",1,1],["values","balance",1,1],
+    ["values","money",1,4],["values","balance",1,3],["values","growth",1,2],
+    ["values","stability",1,2],["values","variety",-1,2],
     ["weaknesses","focus_bad",-1,4],["weaknesses","detail_bad",-1,4],
     ["workstyle","solo",1,2],["workstyle","detail",1,3],["workstyle","careful",1,2],["workstyle","specialist",1,2],
   ],
@@ -517,7 +554,8 @@ const CAREER_FIT = {
     // DEFINING: paranoid investigative streak, logic, detail
     ["interests","analytical",1,4],["interests","investigative",1,5],["interests","practical",1,2],
     ["strengths","logic",1,6],["strengths","focus",1,5],
-    ["values","money",1,2],["values","impact",1,2],["values","stability",1,1],
+    ["values","money",1,4],["values","stability",1,3],["values","impact",1,2],
+    ["values","growth",1,2],["values","balance",-1,1],
     ["weaknesses","detail_bad",-1,5],["weaknesses","focus_bad",-1,3],
     ["workstyle","solo",1,2],["workstyle","careful",1,3],["workstyle","detail",1,3],["workstyle","specialist",1,2],
   ],
@@ -527,7 +565,8 @@ const CAREER_FIT = {
     // DEFINING: analytical + storytelling (writing/speaking) + investigative
     ["interests","analytical",1,5],["interests","investigative",1,4],
     ["strengths","logic",1,5],["strengths","writing",1,3],["strengths","speaking",1,2],["strengths","focus",1,3],
-    ["values","growth",1,3],["values","money",1,2],
+    ["values","growth",1,3],["values","money",1,3],["values","balance",1,2],
+    ["values","variety",1,2],["values","stability",1,1],
     ["weaknesses","focus_bad",-1,3],["weaknesses","detail_bad",-1,3],
     ["workstyle","solo",1,1],["workstyle","careful",1,2],["workstyle","specialist",1,2],["workstyle","team",1,1],
   ],
@@ -535,8 +574,9 @@ const CAREER_FIT = {
     // DEFINING: investigative + focus + writing + long payoffs + low money
     ["interests","investigative",1,6],["interests","analytical",1,3],
     ["strengths","logic",1,4],["strengths","focus",1,5],["strengths","writing",1,5],
-    ["values","growth",1,4],["values","impact",1,2],
-    ["values","money",-1,3],["values","balance",-1,1],
+    ["values","growth",1,4],["values","freedom",1,3],["values","prestige",1,2],
+    ["values","impact",1,2],["values","feedback_speed",-1,5],["values","money",-1,3],
+    ["values","stability",-1,3],["values","variety",-1,3],
     ["weaknesses","procrastination",-1,4],["weaknesses","boredom",-1,3],
     ["workstyle","solo",1,2],["workstyle","theory",1,5],["workstyle","careful",1,3],["workstyle","specialist",1,3],
   ],
@@ -546,7 +586,8 @@ const CAREER_FIT = {
     // DEFINING: creative + hands + practical (manufacturability)
     ["interests","creative",1,5],["interests","practical",1,4],["interests","analytical",1,2],
     ["strengths","creativity",1,6],["strengths","hands",1,4],["strengths","focus",1,3],
-    ["values","creativity_val",1,4],["values","impact",1,1],
+    ["values","creativity_val",1,4],["values","impact",1,1],["values","feedback_speed",-1,2],
+    ["values","money",-1,1],
     ["weaknesses","detail_bad",-1,3],
     ["workstyle","solo",1,1],["workstyle","careful",1,2],["workstyle","detail",1,3],["workstyle","specialist",1,2],
   ],
@@ -554,8 +595,8 @@ const CAREER_FIT = {
     // DEFINING: creative + analytical (systems/balance) + practical playtesting
     ["interests","creative",1,5],["interests","analytical",1,3],["interests","practical",1,2],
     ["strengths","creativity",1,6],["strengths","logic",1,3],["strengths","empathy",1,3],
-    ["values","creativity_val",1,4],["values","growth",1,1],
-    ["values","stability",-1,2],
+    ["values","creativity_val",1,4],["values","growth",1,1],["values","money",-1,3],
+    ["values","balance",-1,3],["values","stability",-1,3],["values","feedback_speed",-1,2],
     ["weaknesses","perfectionism",-1,3],
     ["workstyle","team",1,2],["workstyle","flexible",1,2],["workstyle","detail",1,2],["workstyle","specialist",1,1],
   ],
@@ -565,8 +606,8 @@ const CAREER_FIT = {
     // DEFINING: empathy + hands + focus under pressure + impact
     ["interests","social",1,4],["interests","practical",1,4],["interests","investigative",1,1],
     ["strengths","empathy",1,6],["strengths","hands",1,5],["strengths","focus",1,4],
-    ["values","impact",1,5],["values","stability",1,3],
-    ["values","balance",-1,3],["values","prestige",-1,1],
+    ["values","impact",1,4],["values","stability",1,4],["values","money",1,1],
+    ["values","balance",-1,2],["values","prestige",-1,1],
     ["weaknesses","social_drain",-1,5],["weaknesses","detail_bad",-1,5],["weaknesses","conflict_avoid",-1,2],
     ["workstyle","team",1,2],["workstyle","fast",1,2],["workstyle","careful",1,3],["workstyle","front",1,2],
   ],
@@ -574,8 +615,8 @@ const CAREER_FIT = {
     // DEFINING: empathy + speaking + patience over years of slow change
     ["interests","social",1,5],["interests","investigative",1,3],
     ["strengths","empathy",1,6],["strengths","speaking",1,4],["strengths","focus",1,3],
-    ["values","impact",1,5],["values","balance",1,2],["values","freedom",1,2],
-    ["values","money",-1,2],["values","prestige",-1,1],
+    ["values","impact",1,4],["values","freedom",1,3],["values","balance",1,2],
+    ["values","feedback_speed",-1,3],["values","money",-1,2],["values","prestige",-1,1],
     ["weaknesses","social_drain",-1,5],["weaknesses","conflict_avoid",-1,2],
     ["workstyle","solo",1,1],["workstyle","careful",1,3],["workstyle","front",1,2],["workstyle","specialist",1,2],
   ],
@@ -583,7 +624,9 @@ const CAREER_FIT = {
     // DEFINING: hands + focus + detail + stability (own the practice)
     ["interests","practical",1,4],["interests","investigative",1,2],["interests","social",1,2],
     ["strengths","hands",1,6],["strengths","focus",1,5],["strengths","empathy",1,2],
-    ["values","stability",1,4],["values","money",1,3],["values","balance",1,2],["values","freedom",1,2],
+    ["values","money",1,4],["values","stability",1,4],["values","balance",1,3],
+    ["values","freedom",1,3],["values","prestige",1,2],["values","impact",1,1],
+    ["values","variety",-1,3],
     ["weaknesses","detail_bad",-1,5],["weaknesses","social_drain",-1,2],
     ["workstyle","careful",1,3],["workstyle","detail",1,3],["workstyle","structured",1,2],["workstyle","specialist",1,2],
   ],
@@ -591,8 +634,8 @@ const CAREER_FIT = {
     // DEFINING: empathy (owners AND animals) + hands + emotional resilience
     ["interests","practical",1,4],["interests","investigative",1,3],["interests","social",1,2],
     ["strengths","hands",1,5],["strengths","empathy",1,5],["strengths","focus",1,3],
-    ["values","impact",1,4],["values","stability",1,2],
-    ["values","money",-1,1],["values","balance",-1,2],
+    ["values","impact",1,4],["values","stability",1,2],["values","variety",1,2],
+    ["values","money",-1,3],["values","balance",-1,2],
     ["weaknesses","social_drain",-1,3],["weaknesses","detail_bad",-1,4],
     ["workstyle","careful",1,3],["workstyle","team",1,1],["workstyle","front",1,2],["workstyle","generalist",1,1],
   ],
@@ -602,8 +645,8 @@ const CAREER_FIT = {
     // DEFINING: writing + investigative + impact + slow feedback loops
     ["interests","investigative",1,5],["interests","analytical",1,3],
     ["strengths","writing",1,6],["strengths","logic",1,4],["strengths","focus",1,3],
-    ["values","impact",1,5],["values","stability",1,2],
-    ["values","money",-1,2],["values","prestige",-1,1],
+    ["values","impact",1,5],["values","stability",1,2],["values","balance",1,2],
+    ["values","feedback_speed",-1,4],["values","money",-1,2],["values","prestige",-1,1],
     ["weaknesses","procrastination",-1,3],["weaknesses","boredom",-1,3],
     ["workstyle","solo",1,1],["workstyle","theory",1,3],["workstyle","careful",1,3],["workstyle","specialist",1,2],
   ],
@@ -611,8 +654,9 @@ const CAREER_FIT = {
     // DEFINING: speaking + writing + empathy + rootless (postings)
     ["interests","social",1,4],["interests","investigative",1,3],
     ["strengths","speaking",1,5],["strengths","writing",1,5],["strengths","empathy",1,4],
-    ["values","impact",1,3],["values","prestige",1,3],["values","growth",1,2],
-    ["values","stability",-1,3],["values","balance",-1,2],
+    ["values","variety",1,4],["values","impact",1,3],["values","prestige",1,3],
+    ["values","growth",1,2],["values","feedback_speed",-1,3],["values","balance",-1,2],
+    ["values","money",-1,1],["values","stability",-1,1],
     ["weaknesses","social_drain",-1,3],["weaknesses","conflict_avoid",-1,3],
     ["workstyle","structured",1,2],["workstyle","careful",1,3],["workstyle","front",1,2],["workstyle","generalist",1,2],
   ],
@@ -622,8 +666,9 @@ const CAREER_FIT = {
     // DEFINING: writing + solo + patience + freedom over money
     ["interests","creative",1,5],["interests","investigative",1,2],
     ["strengths","writing",1,6],["strengths","creativity",1,5],["strengths","focus",1,5],
-    ["values","creativity_val",1,5],["values","freedom",1,4],
-    ["values","money",-1,4],["values","stability",-1,4],["values","prestige",-1,1],
+    ["values","creativity_val",1,5],["values","freedom",1,5],["values","prestige",1,1],
+    ["values","feedback_speed",-1,5],["values","money",-1,4],["values","stability",-1,4],
+    ["values","variety",-1,2],
     ["weaknesses","procrastination",-1,5],["weaknesses","perfectionism",-1,3],
     ["workstyle","solo",1,4],["workstyle","flexible",1,2],["workstyle","specialist",1,2],
   ],
@@ -631,8 +676,9 @@ const CAREER_FIT = {
     // DEFINING: creative + hands (instrument) + performance + freedom
     ["interests","creative",1,6],["interests","practical",1,2],["interests","entrepreneurial",1,1],
     ["strengths","creativity",1,5],["strengths","hands",1,4],["strengths","focus",1,3],
-    ["values","creativity_val",1,5],["values","freedom",1,4],
-    ["values","stability",-1,4],["values","money",-1,3],
+    ["values","creativity_val",1,5],["values","freedom",1,4],["values","prestige",1,2],
+    ["values","feedback_speed",1,2],["values","stability",-1,4],["values","money",-1,3],
+    ["values","balance",-1,2],
     ["weaknesses","procrastination",-1,3],["weaknesses","boredom",-1,2],
     ["workstyle","solo",1,1],["workstyle","flexible",1,3],["workstyle","front",1,2],["workstyle","specialist",1,2],
   ],
@@ -640,8 +686,8 @@ const CAREER_FIT = {
     // DEFINING: creative + speaking + empathy + resilience through rejection
     ["interests","creative",1,5],["interests","social",1,4],
     ["strengths","speaking",1,5],["strengths","empathy",1,5],["strengths","creativity",1,4],
-    ["values","creativity_val",1,5],["values","freedom",1,2],["values","prestige",1,2],
-    ["values","stability",-1,5],["values","money",-1,3],
+    ["values","creativity_val",1,5],["values","prestige",1,4],["values","stability",-1,5],
+    ["values","money",-1,3],["values","feedback_speed",-1,3],["values","freedom",-1,1],
     ["weaknesses","conflict_avoid",-1,3],["weaknesses","social_drain",-1,3],
     ["workstyle","flexible",1,3],["workstyle","fast",1,1],["workstyle","front",1,3],
   ],
@@ -649,8 +695,9 @@ const CAREER_FIT = {
     // DEFINING: creative eye + solo + freelance freedom
     ["interests","creative",1,5],["interests","practical",1,3],
     ["strengths","creativity",1,5],["strengths","hands",1,3],["strengths","focus",1,3],
-    ["values","creativity_val",1,5],["values","freedom",1,4],
-    ["values","stability",-1,4],["values","money",-1,2],
+    ["values","creativity_val",1,5],["values","freedom",1,4],["values","variety",1,3],
+    ["values","feedback_speed",1,3],["values","balance",1,1],["values","stability",-1,4],
+    ["values","money",-1,2],
     ["weaknesses","procrastination",-1,3],
     ["workstyle","solo",1,3],["workstyle","flexible",1,3],["workstyle","careful",1,2],["workstyle","specialist",1,1],
   ],
@@ -660,8 +707,9 @@ const CAREER_FIT = {
     // DEFINING: writing + investigative + speaking + long path
     ["interests","investigative",1,6],["interests","social",1,2],["interests","analytical",1,2],
     ["strengths","writing",1,5],["strengths","speaking",1,4],["strengths","focus",1,4],["strengths","logic",1,3],
-    ["values","impact",1,3],["values","growth",1,4],["values","freedom",1,2],
-    ["values","money",-1,2],
+    ["values","freedom",1,5],["values","growth",1,4],["values","prestige",1,3],
+    ["values","impact",1,3],["values","feedback_speed",-1,4],["values","money",-1,2],
+    ["values","stability",-1,2],
     ["weaknesses","procrastination",-1,4],["weaknesses","social_drain",-1,2],
     ["workstyle","solo",1,2],["workstyle","theory",1,5],["workstyle","specialist",1,3],
   ],
@@ -669,8 +717,9 @@ const CAREER_FIT = {
     // DEFINING: leadership + empathy + speaking + impact through others
     ["interests","social",1,5],["interests","practical",1,3],
     ["strengths","leadership",1,5],["strengths","empathy",1,5],["strengths","speaking",1,4],
-    ["values","impact",1,5],["values","freedom",1,1],
-    ["values","stability",-1,2],["values","money",-1,2],
+    ["values","impact",1,5],["values","feedback_speed",1,3],["values","prestige",1,1],
+    ["values","freedom",1,1],["values","balance",-1,3],["values","stability",-1,2],
+    ["values","money",-1,2],
     ["weaknesses","conflict_avoid",-1,4],["weaknesses","social_drain",-1,4],
     ["workstyle","team",1,3],["workstyle","front",1,3],["workstyle","fast",1,1],
   ],
@@ -680,8 +729,8 @@ const CAREER_FIT = {
     // DEFINING: hands + practical + patience + visible results
     ["interests","practical",1,6],["interests","creative",1,2],
     ["strengths","hands",1,6],["strengths","focus",1,4],["strengths","creativity",1,2],
-    ["values","freedom",1,3],["values","balance",1,2],["values","stability",1,1],
-    ["values","prestige",-1,2],
+    ["values","feedback_speed",1,4],["values","freedom",1,3],["values","balance",1,2],
+    ["values","money",1,1],["values","stability",1,1],["values","prestige",-1,2],
     ["weaknesses","detail_bad",-1,4],["weaknesses","perfectionism",-1,2],
     ["workstyle","solo",1,2],["workstyle","careful",1,3],["workstyle","detail",1,3],["workstyle","specialist",1,1],
   ],
@@ -689,8 +738,8 @@ const CAREER_FIT = {
     // DEFINING: hands + investigative (diagnose) + practical + logic
     ["interests","practical",1,6],["interests","investigative",1,3],["interests","analytical",1,2],
     ["strengths","hands",1,6],["strengths","logic",1,3],["strengths","focus",1,3],
-    ["values","freedom",1,3],["values","stability",1,2],["values","balance",1,2],
-    ["values","prestige",-1,2],
+    ["values","feedback_speed",1,4],["values","freedom",1,3],["values","stability",1,2],
+    ["values","balance",1,2],["values","prestige",-1,2],
     ["weaknesses","detail_bad",-1,4],
     ["workstyle","solo",1,2],["workstyle","careful",1,3],["workstyle","detail",1,2],["workstyle","specialist",1,1],
   ],
@@ -698,8 +747,8 @@ const CAREER_FIT = {
     // DEFINING: focus + detail + calm under pressure + structured protocol
     ["interests","practical",1,4],["interests","analytical",1,2],
     ["strengths","focus",1,6],["strengths","hands",1,4],["strengths","logic",1,3],
-    ["values","stability",1,3],["values","prestige",1,2],["values","money",1,2],
-    ["values","balance",-1,2],
+    ["values","money",1,4],["values","stability",1,3],["values","prestige",1,3],
+    ["values","variety",1,1],["values","balance",-1,2],["values","freedom",-1,2],
     ["weaknesses","detail_bad",-1,6],["weaknesses","focus_bad",-1,5],["weaknesses","procrastination",-1,3],
     ["workstyle","structured",1,4],["workstyle","careful",1,4],["workstyle","detail",1,3],["workstyle","specialist",1,2],
   ],
@@ -710,41 +759,26 @@ const CAREER_FIT = {
 // Weight convention: 5–6 = primary (defining), 3–4 = supporting, 1–2 = adjacent.
 // dir = +1 means the job WANTS this trait, -1 means it punishes it.
 // Grouped per career so all new-dim entries for one job live together.
+// NOTE: values entries are deliberately NOT allowed here — they all live in
+// CAREER_FIT above so a career's values can be read in one place. Adding a
+// ["values",...] row here would double-count against the base vector.
 const CAREER_FIT_EXT = {
   // Finance & Markets
   quant:      [["strengths","pattern_rec",1,6]],
-  trader:     [["strengths","pattern_rec",1,4],["values","feedback_speed",1,5]],
-  accountant: [["values","variety",-1,4]],
-  actuary:    [["strengths","pattern_rec",1,3],["values","variety",-1,4]],
-
-  // Strategy & Consulting
-  consult:    [["values","variety",1,5]],
-
-  // Entrepreneurship & Product
-  founder:    [["values","variety",1,5],["values","feedback_speed",1,4]],
-  pm:         [["values","variety",1,3],["values","feedback_speed",1,3]],
-  growth:     [["values","variety",1,3],["values","feedback_speed",1,4]],
-
-  // Marketing & Brand
-  marketing:  [["values","feedback_speed",1,3]],
-  pr:         [["values","variety",1,3],["values","feedback_speed",1,5]],
-  smm:        [["values","feedback_speed",1,5]],
+  trader:     [["strengths","pattern_rec",1,4]],
+  actuary:    [["strengths","pattern_rec",1,3]],
 
   // Software & Engineering
-  swe:        [["values","variety",-1,2]],
-  dataeng:    [["values","variety",-1,2]],
   secureng:   [["strengths","pattern_rec",1,5]],
 
   // Data, AI & Research
   ml:         [["strengths","pattern_rec",1,5]],
   datasci:    [["strengths","pattern_rec",1,5]],
-  econ:       [["values","feedback_speed",-1,3]],
-  astro:      [["strengths","pattern_rec",1,3],["values","feedback_speed",-1,4]],
-  researchsci:[["values","variety",-1,3],["values","feedback_speed",-1,5]],
+  astro:      [["strengths","pattern_rec",1,3]],
 
   // Design & Architecture
   designer:   [["strengths","spatial",1,3]],
-  architect:  [["strengths","spatial",1,6],["values","feedback_speed",-1,3]],
+  architect:  [["strengths","spatial",1,6]],
   indusdesign:[["strengths","spatial",1,5]],
   gamedesign: [["strengths","spatial",1,3]],
 
@@ -752,27 +786,26 @@ const CAREER_FIT_EXT = {
   doctor:     [["strengths","pattern_rec",1,3],["weaknesses","emotional_carry",-1,4]],
   nurse:      [["weaknesses","emotional_carry",-1,5]],
   therapist:  [["weaknesses","emotional_carry",-1,6]],
-  dentist:    [["strengths","spatial",1,5],["values","variety",-1,3]],
-  vet:        [["values","variety",1,2],["weaknesses","emotional_carry",-1,4]],
+  dentist:    [["strengths","spatial",1,5]],
+  vet:        [["weaknesses","emotional_carry",-1,4]],
 
   // Law, Policy & Public Service
-  law:        [["interests","justice_systems",1,6],["values","feedback_speed",-1,2]],
-  policy:     [["interests","justice_systems",1,5],["values","feedback_speed",-1,4]],
-  diplomat:   [["interests","justice_systems",1,4],["values","variety",1,4],["weaknesses","emotional_carry",-1,2]],
+  law:        [["interests","justice_systems",1,6]],
+  policy:     [["interests","justice_systems",1,5]],
+  diplomat:   [["interests","justice_systems",1,4],["weaknesses","emotional_carry",-1,2]],
 
   // Media, Writing & Film
-  journalist: [["strengths","pattern_rec",1,3],["interests","justice_systems",1,3],["values","variety",1,4],["weaknesses","emotional_carry",-1,2]],
+  journalist: [["strengths","pattern_rec",1,3],["interests","justice_systems",1,3],["weaknesses","emotional_carry",-1,2]],
   director:   [["strengths","spatial",1,2]],
-  novelist:   [["values","variety",-1,2],["values","feedback_speed",-1,5]],
   photographer:[["strengths","spatial",1,3]],
 
   // Education & Coaching
   teacher:    [["weaknesses","emotional_carry",-1,4]],
-  professor:  [["interests","justice_systems",1,2],["values","feedback_speed",-1,4]],
+  professor:  [["interests","justice_systems",1,2]],
   coach:      [["weaknesses","emotional_carry",-1,3]],
 
   // Craft & Trades
-  chef:       [["strengths","spatial",1,2],["values","feedback_speed",1,3]],
+  chef:       [["strengths","spatial",1,2]],
   carpenter:  [["strengths","spatial",1,4]],
   mechanic:   [["strengths","pattern_rec",1,3]],
   pilot:      [["strengths","spatial",1,5]],
