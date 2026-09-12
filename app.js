@@ -6382,7 +6382,7 @@ function renderLanding() {
       </div>
 
       <!-- HERO -->
-      <div style="position:relative;padding:80px 40px 0;max-width:900px;margin:0 auto;text-align:center">
+      <div class="hz-sec" style="position:relative;padding:80px 40px 0;max-width:900px;margin:0 auto;text-align:center">
         <div class="hz-badge"><b>NEW</b> Live a full day inside ${n} careers <span style="color:var(--sub)">→</span></div>
         <h1 class="hz-h1">Figure out what to <span class="grad-txt">actually</span> do with your life.</h1>
         <p class="hz-lede">Take real assessments, live real careers, and get one honest report on what fits.</p>
@@ -6496,7 +6496,7 @@ function renderLanding() {
       </div>
 
       <!-- WHY IT WORKS -->
-      <div id="tests" style="position:relative;padding:100px 40px;max-width:1240px;margin:0 auto">
+      <div id="tests" class="hz-sec" style="position:relative;padding:100px 40px;max-width:1240px;margin:0 auto">
         <div style="text-align:center;max-width:640px;margin:0 auto 64px">
           <div class="hz-eyebrow" style="margin-bottom:18px">Why it works</div>
           <h3 style="font-weight:600;font-size:clamp(28px,4vw,38px);line-height:1.2;letter-spacing:-.03em;margin:0 0 18px;color:var(--ink)">Career advice that's tested, not guessed.</h3>
@@ -6524,13 +6524,13 @@ function renderLanding() {
       <!-- ISOMETRIC FEATURE -->
       <div style="position:relative;background-image:radial-gradient(var(--line2) 1px,transparent 1px);background-size:26px 26px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)">
         <div class="hz-iso" style="display:grid;grid-template-columns:1fr 1fr;max-width:1240px;margin:0 auto;min-height:520px">
-          <div style="padding:64px 40px;border-right:1px solid var(--line);display:flex;flex-direction:column;justify-content:space-between">
+          <div class="hz-iso-pane" style="padding:64px 40px;border-right:1px solid var(--line);display:flex;flex-direction:column;justify-content:space-between">
             <div>
               <h4 style="font-weight:600;font-size:clamp(32px,4.4vw,46px);line-height:1.08;letter-spacing:-.03em;margin:0 0 28px;color:var(--ink)">Every choice quietly builds your fit score.</h4>
               <p style="font-family:var(--mono);font-size:14px;line-height:1.75;color:var(--sub);margin:0;max-width:400px">No trivia, no "pick your favorite color." The engine scores decisiveness, empathy, and risk tolerance from what you actually do under pressure.</p>
             </div>
           </div>
-          <div style="position:relative;padding:48px 40px;display:flex;align-items:center;justify-content:center;overflow:hidden">
+          <div class="hz-iso-vis" style="position:relative;padding:48px 40px;display:flex;align-items:center;justify-content:center;overflow:hidden">
             <div style="position:relative;width:340px;height:280px">
               <div style="position:absolute;left:20px;top:130px;width:260px;height:120px;transform:perspective(700px) rotateX(52deg) rotateZ(-38deg) skew(6deg);border:1px solid var(--line2);border-radius:14px;background:var(--panel2)"></div>
               <div style="position:absolute;left:60px;top:70px;width:260px;height:120px;transform:perspective(700px) rotateX(52deg) rotateZ(-38deg) skew(6deg);border:1px solid var(--accline);border-radius:14px;background:linear-gradient(135deg,rgba(255,255,255,.35),rgba(94,106,210,.15))"></div>
@@ -6547,7 +6547,7 @@ function renderLanding() {
       </div>
 
       <!-- CAREER LIBRARY -->
-      <div id="careers" style="position:relative;padding:100px 40px 110px;max-width:1240px;margin:0 auto">
+      <div id="careers" class="hz-sec" style="position:relative;padding:100px 40px 110px;max-width:1240px;margin:0 auto">
         <div class="hz-split2" style="display:grid;grid-template-columns:1fr 1fr;gap:60px;align-items:start;margin-bottom:44px">
           <h4 style="font-weight:600;font-size:clamp(34px,4.6vw,48px);line-height:1.08;letter-spacing:-.035em;margin:0;color:var(--ink)">A growing library of ${n} careers</h4>
           <div><p style="font-size:17px;line-height:1.65;color:var(--sub);margin:0">From surgeon to startup founder to film director — a growing library of full days, built to feel like the real thing.</p></div>
@@ -6574,11 +6574,11 @@ function renderLanding() {
       </div>
 
       <!-- HOW IT WORKS -->
-      <div id="how" style="position:relative;padding:100px 40px;max-width:1240px;margin:0 auto">
+      <div id="how" class="hz-sec" style="position:relative;padding:100px 40px;max-width:1240px;margin:0 auto">
         <div class="hz-eyebrow" style="margin-bottom:18px;text-align:center">How it works</div>
         <h3 style="font-weight:600;font-size:clamp(28px,3.6vw,34px);line-height:1.2;letter-spacing:-.03em;margin:0 0 60px;text-align:center;color:var(--ink)">From "I don't know" to a plan, in three steps.</h3>
-        <div style="position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:40px">
-          <div style="position:absolute;top:19px;left:16.5%;right:16.5%;height:1px;background:repeating-linear-gradient(90deg,var(--line2) 0 6px,transparent 6px 12px)"></div>
+        <div class="hz-steps" style="position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:40px">
+          <div class="hz-steps-line" style="position:absolute;top:19px;left:16.5%;right:16.5%;height:1px;background:repeating-linear-gradient(90deg,var(--line2) 0 6px,transparent 6px 12px)"></div>
           ${[
             ["1", "Answer what you actually feel", "Five short assessments on interests, skills, struggles, values, and work style — about 15 minutes total."],
             ["2", "Live the day, not the label", `Step into a real shift — deadlines, budgets, hard calls — inside any of ${n} careers, as many times as you want.`],
@@ -6594,14 +6594,14 @@ function renderLanding() {
       </div>
 
       <!-- VERDICT PREVIEW -->
-      <div style="position:relative;padding:100px 40px 110px;max-width:1240px;margin:0 auto">
+      <div class="hz-sec" style="position:relative;padding:100px 40px 110px;max-width:1240px;margin:0 auto">
         <div class="hz-split2" style="display:grid;grid-template-columns:1fr 1fr;gap:60px;align-items:start;margin-bottom:44px">
           <h4 style="font-weight:600;font-size:clamp(34px,4.6vw,48px);line-height:1.08;letter-spacing:-.035em;margin:0;color:var(--ink)">The verdict you can't get from a quiz</h4>
           <div><p style="font-size:17px;line-height:1.65;color:var(--sub);margin:0">Most students walk in expecting to confirm what they already believe. Living the day surfaces the one thing a quiz never could — how it actually feels.</p></div>
         </div>
         <div style="position:relative;border:1px solid var(--line2);border-radius:18px;background:var(--panel);overflow:hidden;box-shadow:0 30px 80px -50px rgba(0,0,0,.9)">
           <div style="display:flex;align-items:center;gap:10px;padding:14px 20px;border-bottom:1px solid var(--line)"><span style="width:22px;height:22px;border-radius:6px;background:var(--accsoft);display:grid;place-items:center;color:var(--acclite);font-size:11px">✓</span><span style="font-size:13px;color:var(--ink2)">Verdict · Surgeon</span></div>
-          <div style="padding:40px;display:grid;grid-template-columns:auto 1fr;gap:40px;align-items:center">
+          <div class="hz-verdict-body" style="padding:40px;display:grid;grid-template-columns:auto 1fr;gap:40px;align-items:center">
             <div style="position:relative;width:130px;height:130px;flex:none">
               <div style="position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--red) 0% 34%,var(--panel3) 34% 100%);-webkit-mask:radial-gradient(farthest-side,transparent 70%,#000 71%);mask:radial-gradient(farthest-side,transparent 70%,#000 71%)"></div>
               <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:600;letter-spacing:-.02em;color:var(--red)">34</div>
@@ -6615,7 +6615,7 @@ function renderLanding() {
       </div>
 
       <!-- TESTIMONIALS -->
-      <div style="position:relative;padding:35px 40px 100px;max-width:1240px;margin:0 auto">
+      <div class="hz-sec" style="position:relative;padding:35px 40px 100px;max-width:1240px;margin:0 auto">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:32px">
           <div style="font-family:var(--mono);font-size:11px;letter-spacing:.16em;color:var(--faint);text-transform:uppercase">What students say</div>
         </div>
@@ -6637,7 +6637,7 @@ function renderLanding() {
 
       <!-- COMPASS PREVIEW -->
       <div id="compass" style="position:relative;height:90px;background-image:repeating-linear-gradient(90deg,var(--line2) 0 1px,transparent 1px 10px);-webkit-mask-image:linear-gradient(180deg,#000,transparent);mask-image:linear-gradient(180deg,#000,transparent)"></div>
-      <div style="position:relative;padding:20px 40px 100px;max-width:1160px;margin:0 auto">
+      <div class="hz-sec" style="position:relative;padding:20px 40px 100px;max-width:1160px;margin:0 auto">
         <div style="text-align:center;max-width:600px;margin:0 auto 44px">
           <div class="hz-eyebrow" style="margin-bottom:16px">Your compass</div>
           <h3 style="font-weight:600;font-size:clamp(28px,3.6vw,34px);line-height:1.2;letter-spacing:-.03em;margin:0;color:var(--ink)">Everything you've done, in one place.</h3>
@@ -6669,7 +6669,7 @@ function renderLanding() {
       </div>
 
       <!-- FOOTER CTA -->
-      <div style="position:relative;padding:110px 40px;text-align:center;overflow:hidden">
+      <div class="hz-sec" style="position:relative;padding:110px 40px;text-align:center;overflow:hidden">
         <div style="position:absolute;left:50%;top:-80px;transform:translateX(-50%);width:600px;height:300px;background:radial-gradient(50% 60% at 50% 40%,rgba(255,255,255,.18),transparent 70%);pointer-events:none"></div>
         <h3 style="position:relative;font-weight:600;font-size:clamp(30px,4.4vw,40px);line-height:1.15;letter-spacing:-.03em;margin:0 0 28px;color:var(--ink)">Stop guessing. Start living the day.</h3>
         <button class="hz-cta-white" data-action="go" data-screen="${ctaScreen}" style="position:relative">${primaryLabel}</button>
@@ -7194,7 +7194,7 @@ function renderCareers() {
 
       <div class="custom-career" id="suggest-career">
         <div style="font-weight:600;font-size:14.5px;margin-bottom:6px;">Don't see the career you want?</div>
-        <div class="text-sub" style="font-size:13px;line-height:1.5;">Suggest it and we'll build a real simulation for it next. Email us at <a data-action="mailto-suggest" style="color:var(--brand);cursor:pointer;">theearlybuilder@gmail.com</a>.</div>
+        <div class="text-sub" style="font-size:13px;line-height:1.5;">Suggest it and we'll build a real simulation for it next. Email us at <a data-action="mailto-suggest" style="color:var(--brand);cursor:pointer;">hello@theearlybuilder.com</a>.</div>
       </div>
     </div>
   `;
@@ -8126,7 +8126,7 @@ function renderLegalShell(title, kicker, updated, sections) {
       </div>
 
       <div style="padding:28px 0 60px;border-top:1px solid var(--line);margin-top:20px;">
-        <p style="font-size:14px;color:var(--sub);margin:0 0 14px;">Questions? Email <a href="mailto:theearlybuilder@gmail.com" style="color:var(--brand);">theearlybuilder@gmail.com</a>.</p>
+        <p style="font-size:14px;color:var(--sub);margin:0 0 14px;">Questions? Email <a href="mailto:hello@theearlybuilder.com" style="color:var(--brand);">hello@theearlybuilder.com</a>.</p>
         <div class="row" style="gap:10px;flex-wrap:wrap;">
           <button class="btn btn-ghost btn-sm" data-action="go" data-screen="privacy">Privacy</button>
           <button class="btn btn-ghost btn-sm" data-action="go" data-screen="terms">Terms</button>
@@ -8168,7 +8168,7 @@ function renderPrivacy() {
       <p>We keep your account and compass data as long as your account exists. If you delete your account, we remove your personal data within 30 days. Aggregated, non-identifiable statistics (e.g. "34% of engineering students picked X") may be retained.</p>
     ` },
     { h: "Your rights.", body: `
-      <p>You can view, export, or delete your data at any time by emailing <a href="mailto:theearlybuilder@gmail.com" style="color:var(--brand);">theearlybuilder@gmail.com</a>. If you're in the EU, UK, or California, you have additional rights under GDPR / CCPA — the right to access, correct, port, and erase your data, and to object to processing. We'll honor those requests within 30 days.</p>
+      <p>You can view, export, or delete your data at any time by emailing <a href="mailto:hello@theearlybuilder.com" style="color:var(--brand);">hello@theearlybuilder.com</a>. If you're in the EU, UK, or California, you have additional rights under GDPR / CCPA — the right to access, correct, port, and erase your data, and to object to processing. We'll honor those requests within 30 days.</p>
     ` },
     { h: "Cookies.", body: `
       <p>We use a small number of first-party cookies (and localStorage) to keep you signed in and remember your progress. We use privacy-respecting analytics — no third-party ad trackers, no cross-site fingerprinting.</p>
@@ -9049,8 +9049,8 @@ document.addEventListener("click", (e) => {
     }
   }
   else if (action === "faq-toggle") { btn.closest(".faq-item")?.classList.toggle("open"); }
-  else if (action === "mailto-team") { showNote("For support, email theearlybuilder@gmail.com"); }
-  else if (action === "mailto-suggest") { window.location.href = "mailto:theearlybuilder@gmail.com?subject=" + encodeURIComponent("Career suggestion for The Early Builder") + "&body=" + encodeURIComponent("I'd love to see a simulation for: \n\nWhy it interests me: "); }
+  else if (action === "mailto-team") { showNote("For support, email hello@theearlybuilder.com"); }
+  else if (action === "mailto-suggest") { window.location.href = "mailto:hello@theearlybuilder.com?subject=" + encodeURIComponent("Career suggestion for The Early Builder") + "&body=" + encodeURIComponent("I'd love to see a simulation for: \n\nWhy it interests me: "); }
   else if (action === "suggest-career") {
     // Route to the in-app suggestion block on the Careers screen instead of
     // launching a generic mailto (which felt like it "opened something else").
