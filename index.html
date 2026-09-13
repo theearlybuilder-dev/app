@@ -14,49 +14,17 @@
   <div id="app"></div>
   <script src="app.js?v=102"></script>
 
-  <div id="view-counter" aria-live="polite" title="Unique visits"
-       style="position:fixed;bottom:12px;right:12px;z-index:9999;
-              font:500 12px/1 'JetBrains Mono', ui-monospace, monospace;
-              padding:6px 10px;border-radius:999px;
-              background:rgba(20,20,24,0.72);color:#e6e6e6;
-              border:1px solid rgba(255,255,255,0.12);
-              backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
-              opacity:0;transition:opacity .4s ease;pointer-events:none;">
-    <span style="opacity:.6;margin-right:6px;">visits</span><span id="view-counter-num">—</span>
-  </div>
   <script>
   (function () {
-    var el = document.getElementById('view-counter');
-    var num = document.getElementById('view-counter-num');
     var STORAGE_KEY = 'eb_view_counted_v1';
-    var TTL_MS = 12 * 60 * 60 * 1000; // one count per browser per 12h
-
-    function fmt(n) {
-      if (n == null) return '—';
-      return n.toLocaleString();
-    }
-    function show(n) {
-      num.textContent = fmt(n);
-      el.style.opacity = '1';
-    }
-
+    var TTL_MS = 12 * 60 * 60 * 1000;
     var last = 0;
     try { last = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10) || 0; } catch (e) {}
-    var shouldCount = (Date.now() - last) > TTL_MS;
-
-    fetch('/api/views', {
-      method: shouldCount ? 'POST' : 'GET',
-      headers: { 'Accept': 'application/json' },
-      keepalive: true
-    })
-      .then(function (r) { return r.json(); })
-      .then(function (data) {
-        if (shouldCount) {
-          try { localStorage.setItem(STORAGE_KEY, String(Date.now())); } catch (e) {}
-        }
-        if (typeof data.count === 'number') show(data.count);
-      })
-      .catch(function () { /* stay hidden on failure */ });
+    if ((Date.now() - last) <= TTL_MS) return;
+    try {
+      fetch('/api/views', { method: 'POST', keepalive: true }).catch(function () {});
+      localStorage.setItem(STORAGE_KEY, String(Date.now()));
+    } catch (e) {}
   })();
   </script>
 </body>
