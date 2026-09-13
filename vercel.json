@@ -1,0 +1,8 @@
+{
+  "functions": {
+    "api/views.js": {
+      "memory": 128,
+      "maxDuration": 5
+    }
+  }
+}
