@@ -8961,6 +8961,7 @@ async function generateReport() {
       console.info("Gemini unavailable, using local report:", e.message);
     }
     state.report = ai ? mergeAiIntoLocal(local, ai) : local;
+    try { fetch('/api/views?event=report', { method: 'POST', keepalive: true }).catch(() => {}); } catch (e) {}
   } catch (e) {
     console.error(e);
     state.reportError = "Report generation failed. Please refresh and try again.";

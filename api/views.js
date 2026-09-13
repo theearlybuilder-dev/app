@@ -20,15 +20,30 @@ export default async function handler(req, res) {
       .update(`${ip}|${ua}|${salt}`)
       .digest('hex');
 
+    const event = (req.query?.event || 'visit').toString();
+
     if (req.method === 'POST') {
-      const added = await redis.sadd('unique_visitors', visitorHash);
-      if (added === 1) {
-        await redis.incr('unique_visits');
+      if (event === 'report') {
+        const added = await redis.sadd('unique_reporters', visitorHash);
+        if (added === 1) {
+          await redis.incr('unique_reports');
+        }
+      } else {
+        const added = await redis.sadd('unique_visitors', visitorHash);
+        if (added === 1) {
+          await redis.incr('unique_visits');
+        }
       }
     }
 
-    const count = (await redis.get('unique_visits')) || 0;
-    return res.status(200).json({ count: Number(count) });
+    const [visits, reports] = await Promise.all([
+      redis.get('unique_visits'),
+      redis.get('unique_reports'),
+    ]);
+    return res.status(200).json({
+      count: Number(visits || 0),
+      reports: Number(reports || 0),
+    });
   } catch (err) {
     return res.status(200).json({ count: null, error: String(err?.message || err) });
   }
