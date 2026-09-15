@@ -54,7 +54,9 @@
       if (c === "auth/email-already-in-use") return "An account with that email already exists. Sign in instead.";
       if (c === "auth/invalid-email") return "That doesn't look like a valid email.";
       if (c === "auth/weak-password") return "Password must be at least 6 characters.";
-      if (c === "auth/user-not-found" || c === "auth/invalid-credential" || c === "auth/wrong-password") return "Email or password is wrong.";
+      if (c === "auth/user-not-found") return "No account with that email. Sign up first.";
+      if (c === "auth/wrong-password") return "Incorrect password.";
+      if (c === "auth/invalid-credential") return "Email or password is wrong.";
       if (c === "auth/too-many-requests") return "Too many attempts. Try again in a minute.";
       if (c === "auth/network-request-failed") return "Network error. Check your connection.";
       return err?.message || "Something went wrong. Try again.";
