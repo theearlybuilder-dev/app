@@ -59,6 +59,9 @@
       if (c === "auth/invalid-credential") return "Email or password is wrong.";
       if (c === "auth/too-many-requests") return "Too many attempts. Try again in a minute.";
       if (c === "auth/network-request-failed") return "Network error. Check your connection.";
+      if (c === "auth/unauthorized-domain") return "This site isn't authorized for sign-in yet. Try again in a minute.";
+      if (c === "auth/operation-not-allowed") return "This sign-in method isn't enabled yet.";
+      if (c === "auth/account-exists-with-different-credential") return "You already have an account with this email under a different sign-in method.";
       return err?.message || "Something went wrong. Try again.";
     }
 
