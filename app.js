@@ -6012,6 +6012,26 @@ function persist() {
   store.set(dataKey("sims", email), state.completedSims);
   store.set(dataKey("report", email), state.report);
   store.set(dataKey("dismissed", email), state.dismissedCareers);
+  scheduleCloudSync();
+}
+
+// Debounced Firestore sync. Triggers 1.5s after the last state change so a
+// burst of edits (e.g. answering quiz questions rapidly) collapses into a
+// single write, staying well within the free-tier quota.
+let _cloudSyncTimer = null;
+function scheduleCloudSync() {
+  if (!window.EB || !window.EB.currentUser || !window.EB.currentUser()) return;
+  if (_cloudSyncTimer) clearTimeout(_cloudSyncTimer);
+  _cloudSyncTimer = setTimeout(() => {
+    _cloudSyncTimer = null;
+    window.EB.saveData({
+      profile: state.user || null,
+      quizAnswers: state.quizAnswers,
+      completedSims: state.completedSims,
+      report: state.report,
+      dismissedCareers: state.dismissedCareers,
+    });
+  }, 1500);
 }
 
 // Called on successful login — swap current data with the user's saved data
@@ -6708,6 +6728,15 @@ function renderLogin() {
           <div class="auth-tabs">
             <button class="auth-tab ${isSignup ? "active" : ""}" data-action="auth-mode" data-mode="signup">Sign up</button>
             <button class="auth-tab ${!isSignup ? "active" : ""}" data-action="auth-mode" data-mode="signin">Sign in</button>
+          </div>
+          <button type="button" class="btn btn-block google-btn" data-action="google-auth" style="display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#1f1f1f;border:1px solid #dadce0;font-weight:600;padding:11px 14px;border-radius:10px;">
+            <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M45.12 24.5c0-1.56-.14-3.06-.4-4.5H24v8.51h11.84c-.51 2.75-2.06 5.08-4.39 6.64v5.52h7.11c4.16-3.83 6.56-9.47 6.56-16.17z"/><path fill="#34A853" d="M24 46c5.94 0 10.92-1.97 14.56-5.33l-7.11-5.52c-1.97 1.32-4.49 2.1-7.45 2.1-5.73 0-10.58-3.87-12.31-9.07H4.34v5.7C7.96 41.07 15.4 46 24 46z"/><path fill="#FBBC05" d="M11.69 28.18c-.44-1.32-.69-2.73-.69-4.18s.25-2.86.69-4.18v-5.7H4.34C2.85 17.09 2 20.45 2 24s.85 6.91 2.34 9.88l7.35-5.7z"/><path fill="#EA4335" d="M24 10.75c3.23 0 6.13 1.11 8.41 3.29l6.31-6.31C34.91 4.18 29.93 2 24 2 15.4 2 7.96 6.93 4.34 14.12l7.35 5.7C13.42 14.62 18.27 10.75 24 10.75z"/></svg>
+            <span>Continue with Google</span>
+          </button>
+          <div class="auth-divider" style="display:flex;align-items:center;gap:10px;margin:16px 0;color:var(--faint);font-size:12px;letter-spacing:.08em;text-transform:uppercase;">
+            <span style="flex:1;height:1px;background:var(--line, rgba(255,255,255,.12));"></span>
+            <span>or</span>
+            <span style="flex:1;height:1px;background:var(--line, rgba(255,255,255,.12));"></span>
           </div>
           <form id="auth-form" onsubmit="return false">
             ${isSignup ? `
@@ -9030,11 +9059,13 @@ document.addEventListener("click", (e) => {
   else if (action === "logout") {
     // Save this user's data under their namespace before clearing state
     persist();
+    if (window.EB) { try { window.EB.signOut(); } catch {} }
     state.user = null;
     // Reset in-memory state to what the guest would see
     state.quizAnswers = store.get(dataKey("quizAnswers", null), {});
     state.completedSims = store.get(dataKey("sims", null), []);
     state.report = loadReport(null);
+    state.dismissedCareers = store.get(dataKey("dismissed", null), []);
     go("landing");
   }
   else if (action === "toggle-theme") { state.dark = !state.dark; render(true); }
@@ -9066,6 +9097,38 @@ document.addEventListener("click", (e) => {
     else go("careers").then(flash);
   }
   else if (action === "auth-mode") { state.authMode = btn.dataset.mode; render(); }
+  else if (action === "google-auth") {
+    const errEl = document.getElementById("auth-error");
+    const showErr = (msg) => { if (errEl) { errEl.textContent = msg; errEl.style.display = "block"; } };
+    if (errEl) errEl.style.display = "none";
+    if (!window.EB) { showErr("Sign-in isn't ready yet. Refresh the page and try again."); return; }
+    const gBtn = btn;
+    const origHTML = gBtn.innerHTML;
+    gBtn.disabled = true;
+    gBtn.innerHTML = `<span>Opening Google…</span>`;
+    (async () => {
+      try {
+        const gradeSel = document.getElementById("auth-grade");
+        const grade = gradeSel ? gradeSel.value : "10";
+        const res = await window.EB.signInWithGoogle({ grade });
+        if (!res.ok) { showErr(res.error); return; }
+        const cloud = await window.EB.loadData();
+        if (cloud) {
+          state.user = cloud.profile || res.profile;
+          state.quizAnswers = cloud.quizAnswers || {};
+          state.completedSims = cloud.completedSims || [];
+          state.report = (cloud.report && cloud.report.schemaVersion === REPORT_SCHEMA_VERSION) ? cloud.report : null;
+          state.dismissedCareers = cloud.dismissedCareers || [];
+        } else {
+          state.user = res.profile;
+        }
+        go("dashboard");
+      } finally {
+        gBtn.disabled = false;
+        gBtn.innerHTML = origHTML;
+      }
+    })();
+  }
   else if (action === "auth-submit") {
     const errEl = document.getElementById("auth-error");
     const showErr = (msg) => { errEl.textContent = msg; errEl.style.display = "block"; };
@@ -9073,35 +9136,51 @@ document.addEventListener("click", (e) => {
 
     const email = document.getElementById("auth-email")?.value?.trim();
     const password = document.getElementById("auth-password")?.value;
-
     if (!email || !password) { showErr("Please fill in all fields."); return; }
 
-    const accounts = store.get("cc_accounts", {});
+    if (!window.EB) { showErr("Sign-in isn't ready yet. Refresh the page and try again."); return; }
 
-    if (state.authMode === "signup") {
-      const name = document.getElementById("auth-name")?.value?.trim() || email.split("@")[0];
-      const grade = document.getElementById("auth-grade")?.value || "10";
-      const confirm = document.getElementById("auth-confirm")?.value;
-      if (!name) { showErr("Please enter your name."); return; }
-      if (password.length < 6) { showErr("Password must be at least 6 characters."); return; }
-      if (password !== confirm) { showErr("Passwords don't match."); return; }
-      if (accounts[email]) { showErr("An account with that email already exists. Sign in instead."); return; }
-      accounts[email] = { name, grade, password, joined: new Date().toISOString() };
-      store.set("cc_accounts", accounts);
-      state.user = { name, email, grade, joined: accounts[email].joined };
-      // Fresh account = fresh state
-      state.quizAnswers = {};
-      state.completedSims = [];
-      state.report = null;
-    } else {
-      const acct = accounts[email];
-      if (!acct) { showErr("No account found with that email. Sign up first."); return; }
-      if (acct.password !== password) { showErr("Incorrect password."); return; }
-      state.user = { name: acct.name, email, grade: acct.grade, joined: acct.joined };
-      // Load THIS user's saved data from their namespace
-      loadAccountData(email);
-    }
-    go("dashboard");
+    const submitBtn = document.querySelector('[data-action="auth-submit"]');
+    const origLabel = submitBtn ? submitBtn.textContent : "";
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = state.authMode === "signup" ? "Creating account…" : "Signing in…"; }
+
+    (async () => {
+      try {
+        if (state.authMode === "signup") {
+          const name = document.getElementById("auth-name")?.value?.trim() || email.split("@")[0];
+          const grade = document.getElementById("auth-grade")?.value || "10";
+          const confirm = document.getElementById("auth-confirm")?.value;
+          if (!name) { showErr("Please enter your name."); return; }
+          if (password.length < 6) { showErr("Password must be at least 6 characters."); return; }
+          if (password !== confirm) { showErr("Passwords don't match."); return; }
+
+          const res = await window.EB.signUp({ email, password, name, grade });
+          if (!res.ok) { showErr(res.error); return; }
+          state.user = res.profile;
+          state.quizAnswers = {};
+          state.completedSims = [];
+          state.report = null;
+          state.dismissedCareers = [];
+          go("dashboard");
+        } else {
+          const res = await window.EB.signIn({ email, password });
+          if (!res.ok) { showErr(res.error); return; }
+          const cloud = await window.EB.loadData();
+          if (cloud) {
+            state.user = cloud.profile || { name: email.split("@")[0], email, grade: "10", joined: new Date().toISOString() };
+            state.quizAnswers = cloud.quizAnswers || {};
+            state.completedSims = cloud.completedSims || [];
+            state.report = (cloud.report && cloud.report.schemaVersion === REPORT_SCHEMA_VERSION) ? cloud.report : null;
+            state.dismissedCareers = cloud.dismissedCareers || [];
+          } else {
+            state.user = { name: email.split("@")[0], email, grade: "10", joined: new Date().toISOString() };
+          }
+          go("dashboard");
+        }
+      } finally {
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = origLabel; }
+      }
+    })();
   }
   else if (action === "toggle-pw") {
     const wrap = btn.closest(".input-pw-wrap");
@@ -9214,4 +9293,39 @@ document.addEventListener("keydown", (e) => {
 // ============================================================
 // BOOT
 // ============================================================
-render();
+(async function boot() {
+  // If Firebase is present, wait for it to tell us whether the user is
+  // already signed in. If they are, pull their data from Firestore before
+  // the first render so the dashboard shows real data, not a flash of
+  // guest state.
+  if (window.EB && window.EB.ready) {
+    try {
+      await window.EB.ready;
+      const fbUser = window.EB.currentUser();
+      if (fbUser) {
+        const cloud = await window.EB.loadData();
+        if (cloud) {
+          state.user = cloud.profile || state.user || {
+            name: fbUser.displayName || (fbUser.email || "").split("@")[0],
+            email: fbUser.email,
+            grade: "10",
+            joined: new Date().toISOString(),
+          };
+          state.quizAnswers = cloud.quizAnswers || state.quizAnswers || {};
+          state.completedSims = cloud.completedSims || state.completedSims || [];
+          state.report = (cloud.report && cloud.report.schemaVersion === REPORT_SCHEMA_VERSION) ? cloud.report : state.report;
+          state.dismissedCareers = cloud.dismissedCareers || state.dismissedCareers || [];
+        }
+      } else if (state.user) {
+        // Firebase says nobody's signed in but we have a stale local user object
+        // (e.g. legacy localStorage account). Drop it so the app returns to the
+        // landing/login screen instead of showing a broken dashboard.
+        state.user = null;
+        if (SIDEBAR_SCREENS.has(state.screen)) state.screen = "landing";
+      }
+    } catch (err) {
+      console.warn("[boot] firebase hydrate failed", err);
+    }
+  }
+  render();
+})();
