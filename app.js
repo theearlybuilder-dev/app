@@ -6028,24 +6028,82 @@ function persist() {
 
 // Debounced Firestore sync. Triggers 1.5s after the last state change so a
 // burst of edits (e.g. answering quiz questions rapidly) collapses into a
-// single write, staying well within the free-tier quota.
+// single write, staying well within the free-tier quota. Milestone moments
+// (finishing a sim, completing a quiz, generating a report) additionally
+// call flushCloudSync() to bypass the debounce — losing a sim because the
+// user closed the tab within 1.5s is not acceptable.
 let _cloudSyncTimer = null;
+function _syncPayload() {
+  return {
+    profile: state.user || null,
+    quizAnswers: state.quizAnswers,
+    completedSims: state.completedSims,
+    report: state.report,
+    dismissedCareers: state.dismissedCareers,
+    onboarded: state.onboarded,
+    onboardingPath: state.onboardingPath,
+    onboardingStep: state.onboardingStep,
+  };
+}
 function scheduleCloudSync() {
   if (!window.EB || !window.EB.currentUser || !window.EB.currentUser()) return;
   if (_cloudSyncTimer) clearTimeout(_cloudSyncTimer);
   _cloudSyncTimer = setTimeout(() => {
     _cloudSyncTimer = null;
-    window.EB.saveData({
-      profile: state.user || null,
-      quizAnswers: state.quizAnswers,
-      completedSims: state.completedSims,
-      report: state.report,
-      dismissedCareers: state.dismissedCareers,
-      onboarded: state.onboarded,
-      onboardingPath: state.onboardingPath,
-      onboardingStep: state.onboardingStep,
-    });
+    _doCloudSave(_syncPayload());
   }, 1500);
+}
+async function flushCloudSync() {
+  if (!window.EB || !window.EB.currentUser || !window.EB.currentUser()) return { ok: false, error: "no user" };
+  if (_cloudSyncTimer) { clearTimeout(_cloudSyncTimer); _cloudSyncTimer = null; }
+  return _doCloudSave(_syncPayload());
+}
+async function _doCloudSave(payload) {
+  try {
+    const res = await window.EB.saveData(payload);
+    if (!res || !res.ok) {
+      console.error("[cloud-sync] saveData failed", res && res.error);
+      showNote("Couldn't save your progress to the cloud — try again in a moment.");
+    }
+    return res;
+  } catch (err) {
+    console.error("[cloud-sync] threw", err);
+    showNote("Couldn't save your progress to the cloud — try again in a moment.");
+    return { ok: false, error: String(err) };
+  }
+}
+
+// Merge cloud + local data on hydrate. `[]` and `{}` are truthy so the old
+// `cloud.completedSims || state.completedSims` pattern silently wiped local
+// data whenever cloud came back empty (fresh device, blip during first sync).
+// Merge instead: cloud wins on conflict for the same career/quiz key, but any
+// local-only entry survives. This is how a sim finished offline (or in the
+// 1.5s debounce window before a close) still makes it back to the user.
+function mergeCompletedSims(cloud, local) {
+  const cloudArr = Array.isArray(cloud) ? cloud : [];
+  const localArr = Array.isArray(local) ? local : [];
+  const byCareer = new Map();
+  // Insert local first so cloud overwrites on the same career; but if local's
+  // date is newer than cloud's for the same career, prefer local (recent work
+  // that hadn't synced yet).
+  for (const s of localArr) if (s && s.career) byCareer.set(s.career, s);
+  for (const s of cloudArr) {
+    if (!s || !s.career) continue;
+    const existing = byCareer.get(s.career);
+    if (!existing || new Date(s.date || 0) >= new Date(existing.date || 0)) {
+      byCareer.set(s.career, s);
+    }
+  }
+  return [...byCareer.values()];
+}
+function mergeQuizAnswers(cloud, local) {
+  const out = { ...(local || {}) };
+  for (const k of Object.keys(cloud || {})) {
+    const cAns = cloud[k] || {};
+    const lAns = out[k] || {};
+    out[k] = { ...lAns, ...cAns }; // cloud wins per-question
+  }
+  return out;
 }
 
 // Called on successful login — swap current data with the user's saved data
@@ -8663,6 +8721,9 @@ function quizAnswer(value) {
     state.screen = "dashboard";
     advanceOnboarding();
     render();
+    // Same reason as finishSim — a completed quiz that hasn't reached the
+    // cloud yet is lost work.
+    flushCloudSync();
   }
 }
 
@@ -9166,6 +9227,9 @@ async function finishSim() {
   state.screen = "verdict";
   advanceOnboarding();
   render();
+  // Bypass the 1.5s debounce — losing a completed sim because the user
+  // closes the verdict screen too fast is the exact bug we're fixing.
+  flushCloudSync();
 }
 
 // Fold Gemini's prose onto the local report skeleton. Local carries the
@@ -9233,6 +9297,7 @@ async function generateReport() {
   }
   state.reportLoading = false;
   render();
+  if (state.report) flushCloudSync();
 }
 
 async function runCompare() {
@@ -9626,13 +9691,25 @@ document.addEventListener("keydown", (e) => {
             grade: "10",
             joined: new Date().toISOString(),
           };
-          state.quizAnswers = cloud.quizAnswers || state.quizAnswers || {};
-          state.completedSims = cloud.completedSims || state.completedSims || [];
+          // Merge instead of clobber — cloud may have empty arrays if it's a
+          // fresh device or the last write blipped, in which case any local
+          // progress in this browser should survive and be synced back up.
+          state.quizAnswers = mergeQuizAnswers(cloud.quizAnswers, state.quizAnswers);
+          state.completedSims = mergeCompletedSims(cloud.completedSims, state.completedSims);
           state.report = (cloud.report && cloud.report.schemaVersion === REPORT_SCHEMA_VERSION) ? cloud.report : state.report;
-          state.dismissedCareers = cloud.dismissedCareers || state.dismissedCareers || [];
+          state.dismissedCareers = cloud.dismissedCareers && cloud.dismissedCareers.length
+            ? cloud.dismissedCareers
+            : (state.dismissedCareers || []);
           state.onboarded = inferOnboardedFromCloud(cloud);
           state.onboardingPath = cloud.onboardingPath || null;
           state.onboardingStep = typeof cloud.onboardingStep === "number" ? cloud.onboardingStep : 0;
+          // If local had anything cloud didn't, push it up right away so the
+          // merged view is durable — otherwise the next hydrate from another
+          // device would still see the old cloud state.
+          const localHadExtra =
+            state.completedSims.length > (cloud.completedSims || []).length ||
+            Object.keys(state.quizAnswers).length > Object.keys(cloud.quizAnswers || {}).length;
+          if (localHadExtra) flushCloudSync();
         }
         if (googleRedirect) {
           if (googleRedirect.isNew) {
@@ -9658,3 +9735,14 @@ document.addEventListener("keydown", (e) => {
   }
   render();
 })();
+
+// Flush any pending debounced save when the tab is about to go away.
+// `pagehide` fires reliably on both close AND bfcache; `visibilitychange` to
+// hidden covers backgrounded tabs, which iOS may kill without a pagehide.
+// The saveData call is async and can't finish before unload, but Firestore's
+// SDK will retry on next load if the write queue survives — better to at
+// least start it than to sit on the timer.
+window.addEventListener("pagehide", () => { if (_cloudSyncTimer) flushCloudSync(); });
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden" && _cloudSyncTimer) flushCloudSync();
+});
