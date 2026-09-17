@@ -8587,9 +8587,8 @@ function mountCoachMark() {
       <div class="onboard-tip-title">${esc(step.title)}</div>
       ${step.body ? `<div class="onboard-tip-body">${esc(step.body)}</div>` : ""}
       <div class="onboard-tip-foot">
-        <button class="onboard-tip-skip" data-action="onboard-skip">Skip tour</button>
+        <span class="onboard-tip-step">${state.onboardingStep + 1} / ${steps.length}</span>
         <div class="onboard-tip-right">
-          <span class="onboard-tip-step">${state.onboardingStep + 1} / ${steps.length}</span>
           ${isFinal ? `<button class="onboard-tip-next" data-action="onboard-finish">Got it</button>`
             : isWalkthrough ? `<button class="onboard-tip-next" data-action="onboard-next">Next →</button>`
             : `<span class="onboard-tip-hint">Complete the highlighted step to continue</span>`}
