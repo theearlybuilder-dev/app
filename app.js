@@ -9372,6 +9372,10 @@ document.addEventListener("click", (e) => {
         const grade = gradeSel ? gradeSel.value : "10";
         const res = await window.EB.signInWithGoogle({ grade });
         if (!res.ok) { showErr(res.error); return; }
+        if (res.redirecting) {
+          gBtn.innerHTML = `<span>Redirecting to Google…</span>`;
+          return; // page is about to navigate away
+        }
         const cloud = await window.EB.loadData();
         if (cloud) {
           state.user = cloud.profile || res.profile;
@@ -9581,6 +9585,9 @@ document.addEventListener("keydown", (e) => {
     try {
       await window.EB.ready;
       const fbUser = window.EB.currentUser();
+      const googleRedirect = window.EB.consumePendingGoogleRedirect
+        ? window.EB.consumePendingGoogleRedirect()
+        : null;
       if (fbUser) {
         const cloud = await window.EB.loadData();
         if (cloud) {
@@ -9597,6 +9604,17 @@ document.addEventListener("keydown", (e) => {
           state.onboarded = inferOnboardedFromCloud(cloud);
           state.onboardingPath = cloud.onboardingPath || null;
           state.onboardingStep = typeof cloud.onboardingStep === "number" ? cloud.onboardingStep : 0;
+        }
+        if (googleRedirect) {
+          if (googleRedirect.isNew) {
+            state.onboarded = false;
+            state.onboardingPath = null;
+            state.onboardingStep = 0;
+            trackEvent("onboarding_start");
+            state.screen = "welcome";
+          } else if (state.screen === "login" || state.screen === "landing") {
+            state.screen = "dashboard";
+          }
         }
       } else if (state.user) {
         // Firebase says nobody's signed in but we have a stale local user object
