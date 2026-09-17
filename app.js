@@ -5970,6 +5970,14 @@ const state = {
   dismissedCareers: store.get(dataKey("dismissed", _initEmail), []),
   showHiddenCareers: false,
 
+  // Onboarding — new signups get flipped to false + assigned a path.
+  // Default true so existing users (and anyone whose Firestore doc predates
+  // this change) skip the flow entirely. `boot()` and the sign-in handlers
+  // additionally infer onboarded=true from any pre-existing quiz/sim/report.
+  onboarded: store.get("cc_onboarded", true),
+  onboardingPath: store.get("cc_onboardingPath", null),
+  onboardingStep: store.get("cc_onboardingStep", 0),
+
   // ephemeral
   currentQuiz: null,
   currentQuizIdx: 0,
@@ -6012,6 +6020,9 @@ function persist() {
   store.set(dataKey("sims", email), state.completedSims);
   store.set(dataKey("report", email), state.report);
   store.set(dataKey("dismissed", email), state.dismissedCareers);
+  store.set("cc_onboarded", state.onboarded);
+  store.set("cc_onboardingPath", state.onboardingPath);
+  store.set("cc_onboardingStep", state.onboardingStep);
   scheduleCloudSync();
 }
 
@@ -6030,6 +6041,9 @@ function scheduleCloudSync() {
       completedSims: state.completedSims,
       report: state.report,
       dismissedCareers: state.dismissedCareers,
+      onboarded: state.onboarded,
+      onboardingPath: state.onboardingPath,
+      onboardingStep: state.onboardingStep,
     });
   }, 1500);
 }
@@ -6040,6 +6054,27 @@ function loadAccountData(email) {
   state.completedSims = store.get(dataKey("sims", email), []);
   state.report = loadReport(email);
   state.dismissedCareers = store.get(dataKey("dismissed", email), []);
+}
+
+// Fire-and-forget telemetry ping. Silently ignored if the network is down or
+// the endpoint rejects — this is instrumentation, not a critical path.
+function trackEvent(event) {
+  try {
+    fetch(`/api/views?event=${encodeURIComponent(event)}`, { method: 'POST', keepalive: true }).catch(() => {});
+  } catch (e) {}
+}
+
+// Someone with pre-existing progress should never see the onboarding flow —
+// they've clearly figured the app out on their own. Cloud data written before
+// this feature won't carry an `onboarded` field, so infer it from any real
+// user activity.
+function inferOnboardedFromCloud(cloud) {
+  if (!cloud) return true;
+  if (typeof cloud.onboarded === 'boolean') return cloud.onboarded;
+  const hasQuizzes = cloud.quizAnswers && Object.keys(cloud.quizAnswers).length > 0;
+  const hasSims = Array.isArray(cloud.completedSims) && cloud.completedSims.length > 0;
+  const hasReport = !!cloud.report;
+  return hasQuizzes || hasSims || hasReport;
 }
 
 // Transient bottom-of-screen note (e.g. support email). Non-blocking, auto-dismisses.
@@ -8328,6 +8363,203 @@ function renderAppFooter() {
   `;
 }
 
+// ============================================================
+// ONBOARDING
+// ============================================================
+// Post-signup welcome fork + coach-mark tour. The welcome screen is a screen
+// like any other (`state.screen === "welcome"`); the coach marks are a
+// separate overlay layered on top of whatever the underlying screen renders.
+// Everything is keyed off `state.onboardingPath` / `state.onboardingStep` so a
+// refresh mid-tour resumes cleanly.
+
+function renderWelcome() {
+  const u = state.user;
+  const firstName = esc(u?.name?.split(" ")[0] || "there");
+  return `
+    <div class="onboard-welcome rise">
+      <div class="onboard-welcome-inner">
+        <div class="onboard-welcome-eyebrow">Welcome, ${firstName}</div>
+        <h1 class="onboard-welcome-h1">Pick your starting point.</h1>
+        <p class="onboard-welcome-sub">Two ways in. Either works — pick whichever feels right.</p>
+
+        <div class="onboard-fork">
+          <button class="onboard-fork-card" data-action="onboard-pick" data-path="quizzes">
+            <div class="onboard-fork-num">01</div>
+            <div class="onboard-fork-title">Take the assessments first</div>
+            <div class="onboard-fork-body">5 quick quizzes (~7 min). We'll recommend careers that actually fit you, then you simulate them.</div>
+            <div class="onboard-fork-cta">Start with quizzes →</div>
+          </button>
+          <button class="onboard-fork-card" data-action="onboard-pick" data-path="sims">
+            <div class="onboard-fork-num">02</div>
+            <div class="onboard-fork-title">Jump straight into a sim</div>
+            <div class="onboard-fork-body">Skip the analysis. Pick a career, live a day in it, get an honest verdict.</div>
+            <div class="onboard-fork-cta">Start with a sim →</div>
+          </button>
+        </div>
+
+        <button class="onboard-welcome-link" data-action="onboard-pick" data-path="tour">Just show me around.</button>
+      </div>
+    </div>
+  `;
+}
+
+// Steps per path. `wait` blocks the tour until a milestone (quiz-done-N,
+// sim-done-N) lands; those steps advance implicitly. Steps without `wait` are
+// walk-through only and require the user to press "Next". `final: true` shows
+// "Got it" instead and completes the tour.
+const ONBOARDING_STEPS = {
+  quizzes: [
+    { target: '.dash2-check-list .dash2-check-row:nth-of-type(1)', title: 'Start here.', body: '5 quick questions — no wrong answers.', wait: 'quiz-done-1' },
+    { target: '.dash2-check-list .dash2-check-row:nth-of-type(2)', title: '1 down, 4 to go.', body: 'Same drill — rate honestly.', wait: 'quiz-done-2' },
+    { target: '.dash2-check-list .dash2-check-row:nth-of-type(3)', title: 'Halfway there.', body: "You're moving.", wait: 'quiz-done-3' },
+    { target: '.dash2-check-list .dash2-check-row:nth-of-type(4)', title: 'Two left.', body: '', wait: 'quiz-done-4' },
+    { target: '.dash2-check-list .dash2-check-row:nth-of-type(5)', title: 'Last one.', body: '', wait: 'quiz-done-5' },
+    { target: '.dash2-add', title: 'Now the fun part.', body: 'Pick one of your recommended matches and live a day in it.', wait: 'sim-done-1' },
+    { target: '.dash2-report', title: "You're ready.", body: 'Generate your Compass report — this is what everything was building to.', final: true },
+  ],
+  sims: [
+    { target: '.dash2-add', title: 'Pick anything that sounds interesting.', body: 'Skip the analysis. Just try one.', wait: 'sim-done-1' },
+    { target: '.dash2-add', title: 'Try one more.', body: 'Different vibe — the contrast is where the signal lives.', wait: 'sim-done-2' },
+    { target: '.dash2-check-list', title: 'Now do these 5 quick quizzes.', body: "They unlock your Compass report.", wait: 'quiz-done-5' },
+    { target: '.dash2-report', title: 'Generate your report.', body: 'Everything you just did becomes a real recommendation.', final: true },
+  ],
+  tour: [
+    { target: '.dash2-check-list', title: 'Assessments.', body: '5 quick quizzes that pin down what you actually want.' },
+    { target: '.dash2-fits', title: 'Simulations.', body: 'Live a day in a career. Get an honest verdict.' },
+    { target: '.side-nav > :nth-child(4)', title: 'Compare.', body: 'Once you\'ve done 2+ sims, stack them side by side.' },
+    { target: '.side-nav > :nth-child(3)', title: 'Report.', body: 'The full Compass — unlocks after your quizzes + top sims.', final: true },
+  ],
+};
+
+function quizzesCompletedCount() {
+  return QUIZZES.filter(q => Object.keys(state.quizAnswers[q.key] || {}).length === q.items.length).length;
+}
+
+function onboardConditionMet(wait) {
+  if (!wait) return false;
+  const [kind, sub, nStr] = wait.split('-'); // e.g. 'quiz-done-3'
+  const n = Number(nStr);
+  if (kind === 'quiz' && sub === 'done') return quizzesCompletedCount() >= n;
+  if (kind === 'sim' && sub === 'done') return state.completedSims.length >= n;
+  return false;
+}
+
+// Called after any milestone that could satisfy a `wait`. Fast-forwards through
+// steps whose conditions are already met (e.g. if the user knocked out two
+// quizzes before we re-rendered).
+function advanceOnboarding() {
+  if (state.onboarded || !state.onboardingPath) return;
+  const steps = ONBOARDING_STEPS[state.onboardingPath];
+  if (!steps) return;
+  let advanced = false;
+  while (state.onboardingStep < steps.length) {
+    const cur = steps[state.onboardingStep];
+    if (!cur.wait || !onboardConditionMet(cur.wait)) break;
+    state.onboardingStep++;
+    advanced = true;
+  }
+  if (state.onboardingStep >= steps.length) {
+    completeOnboarding();
+    return;
+  }
+  if (advanced) persist();
+}
+
+// Keep the spotlight glued to its target when the layout shifts. Registered
+// once at module load; a no-op unless the tour is active.
+let _coachRepositionQueued = false;
+function _queueCoachReposition() {
+  if (_coachRepositionQueued) return;
+  _coachRepositionQueued = true;
+  requestAnimationFrame(() => {
+    _coachRepositionQueued = false;
+    if (!state.onboarded && state.onboardingPath && state.screen === "dashboard") mountCoachMark();
+  });
+}
+window.addEventListener("resize", _queueCoachReposition);
+window.addEventListener("scroll", _queueCoachReposition, { passive: true });
+
+function completeOnboarding() {
+  state.onboarded = true;
+  state.onboardingStep = 0;
+  trackEvent("onboarding_complete");
+  persist();
+  teardownCoachMark();
+}
+
+function skipOnboarding() {
+  state.onboarded = true;
+  trackEvent("onboarding_skipped");
+  persist();
+  teardownCoachMark();
+}
+
+function teardownCoachMark() {
+  document.querySelectorAll(".onboard-coach").forEach(el => el.remove());
+  document.body.classList.remove("onboarding-active");
+}
+
+// Mounts the spotlight + tooltip for the current step. Called after every
+// render() so navigation, resizes, and progress updates all reposition it.
+function mountCoachMark() {
+  teardownCoachMark();
+  if (state.onboarded || !state.onboardingPath) return;
+  // Only surface coach marks on the dashboard — every target lives there or
+  // in the sidebar (which renders alongside).
+  if (state.screen !== "dashboard") return;
+  const steps = ONBOARDING_STEPS[state.onboardingPath];
+  if (!steps) return;
+  const step = steps[state.onboardingStep];
+  if (!step) return;
+
+  // Try to find the target; if it's missing (e.g. sidebar hidden on narrow
+  // screens), fall back to centering the tooltip.
+  const target = document.querySelector(step.target);
+  const rect = target ? target.getBoundingClientRect() : null;
+
+  const wrap = document.createElement("div");
+  wrap.className = "onboard-coach";
+  const isFinal = !!step.final;
+  const isWalkthrough = !step.wait && !step.final;
+  wrap.innerHTML = `
+    ${rect
+      ? `<div class="onboard-spot" style="top:${rect.top - 6}px;left:${rect.left - 6}px;width:${rect.width + 12}px;height:${rect.height + 12}px"></div>`
+      : `<div class="onboard-dim"></div>`}
+    <div class="onboard-tip" data-anchor="${rect ? 'target' : 'center'}">
+      <div class="onboard-tip-title">${esc(step.title)}</div>
+      ${step.body ? `<div class="onboard-tip-body">${esc(step.body)}</div>` : ""}
+      <div class="onboard-tip-foot">
+        <button class="onboard-tip-skip" data-action="onboard-skip">Skip tour</button>
+        <div class="onboard-tip-right">
+          <span class="onboard-tip-step">${state.onboardingStep + 1} / ${steps.length}</span>
+          ${isFinal ? `<button class="onboard-tip-next" data-action="onboard-finish">Got it</button>`
+            : isWalkthrough ? `<button class="onboard-tip-next" data-action="onboard-next">Next →</button>`
+            : `<span class="onboard-tip-hint">Complete the highlighted step to continue</span>`}
+        </div>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(wrap);
+  document.body.classList.add("onboarding-active");
+
+  // Position the tooltip beside the target (below when there's room, above
+  // otherwise). Read after mount so we have the tooltip's real size.
+  const tip = wrap.querySelector(".onboard-tip");
+  if (rect) {
+    const tw = tip.offsetWidth;
+    const th = tip.offsetHeight;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const gap = 14;
+    let top = rect.bottom + gap;
+    if (top + th > vh - 12) top = Math.max(12, rect.top - th - gap);
+    let left = rect.left + rect.width / 2 - tw / 2;
+    left = Math.max(12, Math.min(vw - tw - 12, left));
+    tip.style.top = `${top}px`;
+    tip.style.left = `${left}px`;
+  }
+}
+
 function render(preserveScroll = false) {
   applyTheme();
   const scrollY = window.scrollY;
@@ -8335,10 +8567,11 @@ function render(preserveScroll = false) {
   let html;
   let includeFooter = true;
   // Guard: authed-only screens must not render without a valid session.
-  const AUTHED_ONLY = ["dashboard", "quiz", "quiz-result", "careers", "sim", "verdict", "report", "compare"];
+  const AUTHED_ONLY = ["dashboard", "quiz", "quiz-result", "careers", "sim", "verdict", "report", "compare", "welcome"];
   if (!state.user && AUTHED_ONLY.includes(state.screen)) { state.screen = "login"; }
   if (state.screen === "landing") { html = renderLanding(); }
   else if (state.screen === "login") { html = renderLogin(); includeFooter = false; }
+  else if (state.screen === "welcome") { html = renderWelcome(); includeFooter = false; }
   else if (state.screen === "dashboard") html = renderDashboard();
   else if (state.screen === "quiz") html = renderQuiz();
   else if (state.screen === "quiz-result") html = renderQuizResult();
@@ -8362,6 +8595,7 @@ function render(preserveScroll = false) {
   app.innerHTML = html;
   window.scrollTo({ top: preserveScroll ? scrollY : 0, behavior: "instant" });
   if (state.palette) mountPalette();
+  mountCoachMark();
   persist();
 }
 
@@ -8427,6 +8661,7 @@ function quizAnswer(value) {
     render();
   } else {
     state.screen = "dashboard";
+    advanceOnboarding();
     render();
   }
 }
@@ -8929,6 +9164,7 @@ async function finishSim() {
   state.report = null;
   state.compareResult = null;
   state.screen = "verdict";
+  advanceOnboarding();
   render();
 }
 
@@ -9066,6 +9302,9 @@ document.addEventListener("click", (e) => {
     state.completedSims = store.get(dataKey("sims", null), []);
     state.report = loadReport(null);
     state.dismissedCareers = store.get(dataKey("dismissed", null), []);
+    state.onboarded = true;
+    state.onboardingPath = null;
+    state.onboardingStep = 0;
     go("landing");
   }
   else if (action === "toggle-theme") { state.dark = !state.dark; render(true); }
@@ -9096,6 +9335,27 @@ document.addEventListener("click", (e) => {
     if (state.screen === "careers") flash();
     else go("careers").then(flash);
   }
+  else if (action === "onboard-pick") {
+    const path = btn.dataset.path;
+    if (path !== "quizzes" && path !== "sims" && path !== "tour") return;
+    state.onboardingPath = path;
+    state.onboardingStep = 0;
+    state.onboarded = false;
+    trackEvent(`onboarding_path_${path}`);
+    go("dashboard");
+  }
+  else if (action === "onboard-skip") { skipOnboarding(); render(true); }
+  else if (action === "onboard-next") {
+    const steps = ONBOARDING_STEPS[state.onboardingPath] || [];
+    if (state.onboardingStep < steps.length - 1) {
+      state.onboardingStep++;
+      persist();
+      mountCoachMark();
+    } else {
+      completeOnboarding();
+    }
+  }
+  else if (action === "onboard-finish") { completeOnboarding(); }
   else if (action === "auth-mode") { state.authMode = btn.dataset.mode; render(); }
   else if (action === "google-auth") {
     const errEl = document.getElementById("auth-error");
@@ -9119,10 +9379,21 @@ document.addEventListener("click", (e) => {
           state.completedSims = cloud.completedSims || [];
           state.report = (cloud.report && cloud.report.schemaVersion === REPORT_SCHEMA_VERSION) ? cloud.report : null;
           state.dismissedCareers = cloud.dismissedCareers || [];
+          state.onboarded = inferOnboardedFromCloud(cloud);
+          state.onboardingPath = cloud.onboardingPath || null;
+          state.onboardingStep = typeof cloud.onboardingStep === "number" ? cloud.onboardingStep : 0;
         } else {
           state.user = res.profile;
         }
-        go("dashboard");
+        if (res.isNew) {
+          state.onboarded = false;
+          state.onboardingPath = null;
+          state.onboardingStep = 0;
+          trackEvent("onboarding_start");
+          go("welcome");
+        } else {
+          go("dashboard");
+        }
       } finally {
         gBtn.disabled = false;
         gBtn.innerHTML = origHTML;
@@ -9161,7 +9432,11 @@ document.addEventListener("click", (e) => {
           state.completedSims = [];
           state.report = null;
           state.dismissedCareers = [];
-          go("dashboard");
+          state.onboarded = false;
+          state.onboardingPath = null;
+          state.onboardingStep = 0;
+          trackEvent("onboarding_start");
+          go("welcome");
         } else {
           const res = await window.EB.signIn({ email, password });
           if (!res.ok) { showErr(res.error); return; }
@@ -9172,8 +9447,12 @@ document.addEventListener("click", (e) => {
             state.completedSims = cloud.completedSims || [];
             state.report = (cloud.report && cloud.report.schemaVersion === REPORT_SCHEMA_VERSION) ? cloud.report : null;
             state.dismissedCareers = cloud.dismissedCareers || [];
+            state.onboarded = inferOnboardedFromCloud(cloud);
+            state.onboardingPath = cloud.onboardingPath || null;
+            state.onboardingStep = typeof cloud.onboardingStep === "number" ? cloud.onboardingStep : 0;
           } else {
             state.user = { name: email.split("@")[0], email, grade: "10", joined: new Date().toISOString() };
+            state.onboarded = true;
           }
           go("dashboard");
         }
@@ -9315,6 +9594,9 @@ document.addEventListener("keydown", (e) => {
           state.completedSims = cloud.completedSims || state.completedSims || [];
           state.report = (cloud.report && cloud.report.schemaVersion === REPORT_SCHEMA_VERSION) ? cloud.report : state.report;
           state.dismissedCareers = cloud.dismissedCareers || state.dismissedCareers || [];
+          state.onboarded = inferOnboardedFromCloud(cloud);
+          state.onboardingPath = cloud.onboardingPath || null;
+          state.onboardingStep = typeof cloud.onboardingStep === "number" ? cloud.onboardingStep : 0;
         }
       } else if (state.user) {
         // Firebase says nobody's signed in but we have a stale local user object
