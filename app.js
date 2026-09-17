@@ -9376,9 +9376,20 @@ document.addEventListener("click", (e) => {
           gBtn.innerHTML = `<span>Redirecting to Google…</span>`;
           return; // page is about to navigate away
         }
+        // Fallback profile in case cloud read misfires and res.profile is
+        // somehow empty — anything is better than leaving state.user null,
+        // which drops us back to the login guard in render().
+        const fbUser = window.EB.currentUser && window.EB.currentUser();
+        const fallbackProfile = res.profile || (fbUser ? {
+          name: fbUser.displayName || (fbUser.email || "").split("@")[0],
+          email: fbUser.email || "",
+          grade,
+          joined: new Date().toISOString(),
+          provider: "google",
+        } : null);
         const cloud = await window.EB.loadData();
         if (cloud) {
-          state.user = cloud.profile || res.profile;
+          state.user = cloud.profile || fallbackProfile;
           state.quizAnswers = cloud.quizAnswers || {};
           state.completedSims = cloud.completedSims || [];
           state.report = (cloud.report && cloud.report.schemaVersion === REPORT_SCHEMA_VERSION) ? cloud.report : null;
@@ -9387,7 +9398,12 @@ document.addEventListener("click", (e) => {
           state.onboardingPath = cloud.onboardingPath || null;
           state.onboardingStep = typeof cloud.onboardingStep === "number" ? cloud.onboardingStep : 0;
         } else {
-          state.user = res.profile;
+          state.user = fallbackProfile;
+        }
+        if (!state.user) {
+          showErr("Signed in with Google, but couldn't load your profile. Try refreshing.");
+          console.error("[google-auth] no profile after sign-in", { res, hasFbUser: !!fbUser });
+          return;
         }
         if (res.isNew) {
           state.onboarded = false;
@@ -9398,6 +9414,12 @@ document.addEventListener("click", (e) => {
         } else {
           go("dashboard");
         }
+      } catch (err) {
+        // Anything thrown in here (Firestore permissions, network, whatever)
+        // used to vanish into an unhandled rejection and leave the user on the
+        // login screen with no explanation. Surface it.
+        console.error("[google-auth] failed after popup", err);
+        showErr(err?.message ? `Sign-in error: ${err.message}` : "Sign-in failed after Google. Check the console and try again.");
       } finally {
         gBtn.disabled = false;
         gBtn.innerHTML = origHTML;

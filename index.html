@@ -186,9 +186,14 @@
       },
 
       async loadData() {
-        if (!currentUser) return null;
+        // Read Firebase's own currentUser rather than the closure — the closure
+        // is updated by onAuthStateChanged, which can lag a microtask behind
+        // signInWithPopup's own resolution and leave loadData thinking nobody
+        // is signed in immediately after a successful sign-in.
+        const u = auth.currentUser || currentUser;
+        if (!u) return null;
         try {
-          const snap = await getDoc(doc(db, "users", currentUser.uid));
+          const snap = await getDoc(doc(db, "users", u.uid));
           if (!snap.exists()) return null;
           return snap.data();
         } catch (err) {
@@ -198,9 +203,10 @@
       },
 
       async saveData(patch) {
-        if (!currentUser) return { ok: false, error: "not signed in" };
+        const u = auth.currentUser || currentUser;
+        if (!u) return { ok: false, error: "not signed in" };
         try {
-          await setDoc(doc(db, "users", currentUser.uid), {
+          await setDoc(doc(db, "users", u.uid), {
             ...patch,
             updatedAt: serverTimestamp(),
           }, { merge: true });
@@ -213,7 +219,7 @@
     };
   </script>
 
-  <script src="app.js?v=107"></script>
+  <script src="app.js?v=108"></script>
 
   <script>
   (function () {
