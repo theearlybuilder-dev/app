@@ -9584,6 +9584,13 @@ document.addEventListener("keydown", (e) => {
   if (window.EB && window.EB.ready) {
     try {
       await window.EB.ready;
+      // Wait for any in-flight Google redirect sign-in to finish writing the
+      // Firestore doc — otherwise consumePendingGoogleRedirect() races the
+      // async ensureUserDoc() call and returns null, and the new-user branch
+      // below (welcome screen) never fires.
+      if (window.EB.googleRedirectReady) {
+        try { await window.EB.googleRedirectReady; } catch {}
+      }
       const fbUser = window.EB.currentUser();
       const googleRedirect = window.EB.consumePendingGoogleRedirect
         ? window.EB.consumePendingGoogleRedirect()

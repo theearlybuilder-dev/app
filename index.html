@@ -44,6 +44,11 @@
     const readyPromise = new Promise((r) => (readyResolve = r));
     let onUserChangeCb = null;
     let pendingGoogleRedirect = null; // { isNew, profile } after a redirect sign-in
+    // Resolves once getRedirectResult below has settled — success, failure, or
+    // "no redirect in flight." boot() awaits this so consuming the pending
+    // redirect can't race the Firestore write inside ensureUserDoc().
+    let googleRedirectReadyResolve;
+    const googleRedirectReadyPromise = new Promise((r) => (googleRedirectReadyResolve = r));
 
     onAuthStateChanged(auth, (u) => {
       currentUser = u;
@@ -88,6 +93,8 @@
         }
       } catch (err) {
         console.warn("[EB] getRedirectResult failed", err);
+      } finally {
+        googleRedirectReadyResolve();
       }
     })();
 
@@ -109,6 +116,7 @@
 
     window.EB = {
       ready: readyPromise,
+      googleRedirectReady: googleRedirectReadyPromise,
       currentUser: () => currentUser,
       onUserChange(cb) { onUserChangeCb = cb; },
 
@@ -205,7 +213,7 @@
     };
   </script>
 
-  <script src="app.js?v=106"></script>
+  <script src="app.js?v=107"></script>
 
   <script>
   (function () {
