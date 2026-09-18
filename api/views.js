@@ -15,6 +15,8 @@ const EVENT_KEYS = {
   onboarding_path_tour: { set: 'onb_path_tour_set', count: 'onb_path_tour' },
   onboarding_complete: { set: 'onb_complete_set', count: 'onb_complete' },
   onboarding_skipped: { set: 'onb_skipped_set', count: 'onb_skipped' },
+  sim_1_done: { set: 'sim_1_done_set', count: 'sim_1_done' },
+  sim_2_done: { set: 'sim_2_done_set', count: 'sim_2_done' },
 };
 
 export default async function handler(req, res) {

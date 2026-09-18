@@ -49,6 +49,7 @@ const CAREERS = [
   { id: "architect", label: "Architect", group: "Creative", subgroup: "Design & Architecture", plain: "Designs buildings people will live and work in for decades.", tag: "design firm, urban projects" },
   { id: "indusdesign", label: "Industrial Designer", group: "Creative", subgroup: "Design & Architecture", plain: "Designs physical products — chairs, phones, cars. Form meets manufacturing.", tag: "consumer hardware studio" },
   { id: "gamedesign", label: "Game Designer", group: "Creative", subgroup: "Design & Architecture", plain: "Designs how a game feels to play — rules, levels, moment-to-moment fun.", tag: "mid-size game studio" },
+  { id: "fashion", label: "Fashion Designer", group: "Creative", subgroup: "Design & Architecture", plain: "Designs clothes people actually wear — sketch, fit, fabric, factory. Long cycles, one show at a time.", tag: "ready-to-wear brand, associate designer" },
 
   // Medicine & Health
   { id: "doctor", label: "Doctor", group: "People & Impact", subgroup: "Medicine & Health", plain: "Diagnoses and treats patients. Years of training, high stakes, real lives.", tag: "hospital medicine, residency" },
@@ -112,7 +113,7 @@ const SUBGROUP_WHY = {
   "Education & Coaching": "You get real satisfaction from someone else getting better because of you.",
   "Craft & Trades": "You'd rather make something real with your hands than move ideas around on a screen.",
 };
-const SIM_READY = new Set(["ib", "swe", "doctor", "founder", "marketing", "teacher", "ml", "law", "chef", "consult", "architect", "econ", "quant", "journalist", "director", "designer", "pm", "astro"]);
+const SIM_READY = new Set(["ib", "swe", "doctor", "founder", "marketing", "teacher", "ml", "law", "chef", "consult", "architect", "econ", "quant", "journalist", "director", "designer", "pm", "astro", "fashion"]);
 
 const INTERESTS_QUIZ = {
   key: "interests",
@@ -600,6 +601,20 @@ const CAREER_FIT = {
     ["weaknesses","perfectionism",-1,3],
     ["workstyle","team",1,2],["workstyle","flexible",1,2],["workstyle","detail",1,2],["workstyle","specialist",1,1],
   ],
+  fashion: [
+    // DEFINING: creative + hands (fittings, drape, sample rooms) + detail
+    // (a bad measurement kills a whole run). Long cycles, thin margins, and
+    // a boss's taste that overrides yours until you earn otherwise — so
+    // stability/money/balance are all punished.
+    ["interests","creative",1,6],["interests","practical",1,3],["interests","entrepreneurial",1,1],
+    ["strengths","creativity",1,6],["strengths","hands",1,4],["strengths","empathy",1,2],
+    ["values","creativity_val",1,5],["values","prestige",1,2],["values","variety",1,2],
+    ["values","freedom",1,1],["values","impact",1,1],
+    ["values","stability",-1,4],["values","balance",-1,4],["values","money",-1,3],
+    ["values","feedback_speed",-1,2],
+    ["weaknesses","detail_bad",-1,5],["weaknesses","perfectionism",-1,3],
+    ["workstyle","team",1,1],["workstyle","fast",1,2],["workstyle","detail",1,3],["workstyle","careful",1,2],["workstyle","specialist",1,1],
+  ],
 
   // ── Medicine & Health ─────────────────────────────
   nurse: [
@@ -781,6 +796,7 @@ const CAREER_FIT_EXT = {
   architect:  [["strengths","spatial",1,6]],
   indusdesign:[["strengths","spatial",1,5]],
   gamedesign: [["strengths","spatial",1,3]],
+  fashion:    [["strengths","spatial",1,4]],
 
   // Medicine & Health
   doctor:     [["strengths","pattern_rec",1,3],["weaknesses","emotional_carry",-1,4]],
@@ -1614,6 +1630,7 @@ function generatePlan(scoredCareers, dims) {
     director: "Make a 3-minute short film on your phone. Get 5 people to watch it and give honest feedback.",
     architect: "Sketch or model your dream building for a real site near you. Study one architect you admire deeply.",
     chef: "Work in a real kitchen for a week (even a small café) during vacation. See if the pace suits you.",
+    fashion: "Take one garment you own apart at the seams, then rebuild it. Sketch a small capsule (5 pieces) around a real person you know and get them to try the mockups on. Watch what the fabric does that your sketch didn't show.",
   }[top.id] || "Find someone who works in your top field and ask for 15 minutes of their time — just one honest conversation.";
 
   // Only use a value-specific plan when the top value clears 55 — otherwise
@@ -3895,6 +3912,273 @@ const SIM_SCRIPTS = {
       s11: { time: "9:15 AM (Thu)",
         scene: "You wake up to a chart made from last night's pictures. The star is fading in a pattern nobody has written about. It might be a real discovery, or a smudge on a mirror. Finding out will take eight months, four more nights like this one, and a lot of people telling you you're wrong. This is the job.",
         stat: { label: "Day 2", tone: "neutral" },
+        choices: [] }
+    }
+  },
+  fashion: {
+    intro: "You're an associate designer at a mid-size ready-to-wear womenswear brand in NYC. Fashion week is 3 weeks out. Today Nadia — the creative director — wants sign-off on hero looks, the sample room is in full swing, and the mill in Milan has been quiet on your signature print.",
+    start: "s1",
+    scenes: {
+      // THREE THREADS: Nadia (your CD, whose taste currently outranks yours),
+      // Marisol (the 20-year pattern maker whose word carries more than your
+      // sketch in that room), and the Milan mill (a print that's already late).
+      // How you leave each one in the morning changes both the words AND the
+      // options you get in the afternoon.
+      s1: { time: "8:30 AM",
+        scene: "Morning board review. You pinned three sketches for the hero coat overnight. Nadia glances at the wall, taps the camel version — 'This one's fine, keep going' — and turns to leave. The other two haven't been looked at.",
+        stat: { label: "First read of your work", tone: "neutral" },
+        choices: [
+          { text: "'Before you leave — 5 min on all three? The second one is where I actually pushed the silhouette.'", mins: 15, tone: 88, sets: { showedAll: true }, next: "s2" },
+          { text: "'Great, on it.' Take the camel note and get out of her way.", mins: 3, tone: 42, mark: { id: "onlyCamel", note: "you let Nadia pick the safe sketch without seeing your best" }, next: "s2" },
+          { text: "'Quick — for the finale look, which direction do you want me leaning?'", mins: 8, tone: 82, sets: { askedDirection: true }, next: "s2" }
+        ] },
+      // THREAD (Marisol) opens. She has 20 years on you. In this room her word
+      // outranks your sketch until you earn otherwise.
+      s2: { time: "9:45 AM",
+        scene: "First muslin fit on the hero coat. Marisol — pattern maker, 20 years, holds the sample room together — is at your elbow. The model raises her arm and the sleeve pulls at the armhole every time. Marisol, flat: 'That's the sleeve as you drew it.'",
+        stat: { label: "Marisol vs. your sketch", tone: "bad" },
+        choices: [
+          { text: "Accept it. Redraw the sketch to match what the muslin does.", mins: 20, tone: 38, mark: { id: "acceptedSleeve", note: "you let a bad sleeve stand because a 20-year pattern maker said it was yours" }, next: "s3" },
+          { text: "'I know that's what I drew — but the arm has to raise. Can we drop the armhole a centimeter and try again?'", mins: 35, tone: 88, sets: { pushedSleeve: true }, next: "s3" },
+          { text: "Pull the original sketch out, walk through it with her. If you drew it wrong, own it in front of her.", mins: 25, tone: 86, sets: { workedWithMarisol: true }, next: "s3" }
+        ] },
+      // THREAD (mill) opens.
+      s3: { time: "11:15 AM",
+        scene: "Milan on the phone. The floral you specced — the print on six of the show looks — is delayed 3 weeks. Fashion week is in 3 weeks and 2 days.",
+        stat: { label: "Signature print, late", tone: "bad" },
+        choices: [
+          { text: "Kill the print. Repick from stock fabric this afternoon. Not the show you drew, but a show you can ship.", mins: 45, tone: 76, sets: { pickedBackup: true }, next: "s4" },
+          { text: "Push the mill: air-freight, pay double, get it in 10 days.", mins: 20, tone: 56, mark: { id: "betOnMill", note: "you bet the whole show on a mill that already slipped once" }, next: "s4" },
+          { text: "Take it to Nadia now. Her call, not yours.", mins: 15, tone: 82, sets: { escalatedFabric: true }, next: "s4" }
+        ] },
+      // THREAD (merch) opens as a piece of overheard information — you can
+      // walk into it or duck it. Ducking will get named later.
+      s4: { time: "12:45 PM",
+        scene: "Lunch at your desk. Priya, the junior, leans over. 'Just overheard in the sample room — merch is quietly asking Nadia to swap two of your show pieces for retail-safe versions.' 25 minutes before your next fitting.",
+        stat: { label: "Merch, from the side", tone: "neutral" },
+        choices: [
+          { text: "'Not my fight right now.' Head down.", mins: 0, tone: 30, mark: { id: "duckedMerch", note: "you heard merch was carving up your show pieces and put your head down" }, next: "s5" },
+          { text: "Walk to merch yourself. Ask which two and why.", mins: 25, tone: 80, sets: { talkedToMerch: true }, next: "s5" },
+          { text: "Text Nadia: 'Heard merch wants swaps. Want me to hold on tech packs for those two?'", mins: 5, tone: 84, sets: { askedNadia: true }, next: "s5" }
+        ] },
+      s5: { time: "2:00 PM",
+        scene: "Tech packs for the factory — five pieces due tomorrow EOD. The hero coat has a hand-bound buttonhole detail. Factory quote is back: $118 per unit with, $54 without. Nadia signed the sketch, not the cost.",
+        stat: { label: "$118 vs $54", tone: "neutral" },
+        choices: [
+          { text: "Keep the detail. Put both cost lines in the pack, flag it for Nadia and merch.", mins: 40, tone: 86, sets: { flaggedCost: true }, next: "s6" },
+          { text: "Quietly swap to a machine buttonhole. Cost solved. Nobody has to know.", mins: 20, tone: 28, mark: { id: "quietSwap", note: "you swapped a hand-bound buttonhole for machine work and didn't tell your CD" }, next: "s6" },
+          { text: "Call the factory: 'What if we bind by hand on 4 pieces, machine on the rest?' Negotiate.", mins: 35, tone: 82, next: "s6" }
+        ] },
+      s6: { time: "3:30 PM",
+        scene: (ctx) => ctx.has("pickedBackup")
+          ? "Strike-offs land from Milan on the fabrics you still have on order. The red on look 8 came back orange. Nadia's out at a fabric library. Rejecting means a 5-day delay on that fabric."
+          : "Strike-offs land from Milan. The red on look 8 came back orange. Nadia's out at a fabric library. Rejecting means a 5-day delay on that fabric.",
+        stat: { label: "Red reads orange", tone: "bad" },
+        choices: [
+          { text: "Reject. Log it. Move on.", mins: 15, tone: 82, next: "s7" },
+          { text: "Sign it off. It'll read fine under runway lighting.", mins: 5, tone: 26, mark: { id: "acceptedBadRed", note: "you signed off on a red that read orange because Nadia wasn't in the room" }, next: "s7" },
+          { text: "Pin the swatch next to the styled look, photograph it, text Nadia.", mins: 15, tone: 88, next: "s7" }
+        ] },
+      // THREAD (Marisol) BITES: acceptedSleeve blows up in front of the fit
+      // team. Recovery ('name it before the room does') only exists BECAUSE
+      // you took the bad option earlier. pushedSleeve / workedWithMarisol pay
+      // off quietly.
+      s7: { time: "4:45 PM",
+        scene: (ctx) => ctx.has("acceptedSleeve")
+          ? "Second fit. The model raises her arm mid-turn and the seam pulls, right where it did this morning, in front of Nadia's fit lead. The room goes quiet for two seconds. Marisol doesn't say anything. This is yours to name."
+          : ctx.has("pushedSleeve")
+            ? "Second fit. Marisol brings the redo out flat, doesn't say anything, and it sits clean when the model raises her arm. She catches your eye once — the closest thing to a nod she gives anyone."
+            : ctx.has("workedWithMarisol")
+              ? "Second fit. The redo sits clean. Marisol, quietly: 'Good.' That's a lot from her."
+              : "Second fit. Marisol has a redo. It sits clean. She doesn't look at you.",
+        stat: (ctx) => ctx.has("acceptedSleeve") ? { label: "Yours to name", tone: "bad" } : { label: "The fit holds", tone: "good" },
+        choices: (ctx) => {
+          if (ctx.has("acceptedSleeve")) {
+            return [
+              { text: "Call it now: 'Sleeve's wrong — Marisol, can we drop the armhole and re-run tonight?'", mins: 45, tone: 88, mark: { id: "salvagedSleeve", note: "you named your own mistake in front of the fit team before anyone else did" }, next: "s8" },
+              { text: "'The fabric's giving. Let me look at it after.' Move on.", mins: 10, tone: 20, next: "s8" },
+              { text: "'That's on me — I saw it this morning and let it stand.' Full owning, in the room.", mins: 15, tone: 84, mark: { id: "salvagedSleeve", note: "you owned in front of the room that you'd let the sleeve stand this morning" }, next: "s8" }
+            ];
+          }
+          return [
+            { text: "Thank Marisol out loud. Move to the next look.", mins: 10, tone: 86, next: "s8" },
+            { text: "Ask her to walk you through what she changed, so you'll draw it right next time.", mins: 20, tone: 92, next: "s8" },
+            { text: "Nod, keep moving. The fit's still on schedule.", mins: 5, tone: 60, next: "s8" }
+          ];
+        } },
+      // THREAD (Nadia + quietSwap + duckedMerch) BITES. If you did the quiet
+      // swap she reads it in your own tech pack. If you ducked merch she
+      // hears it from someone else and asks you cold.
+      s8: { time: "6:15 PM",
+        scene: (ctx) => {
+          if (ctx.has("quietSwap"))
+            return "Nadia's walkthrough. She stops at the hero coat tech pack, reads the buttonhole line. 'This says machine. When did we decide that?' She's looking at you.";
+          if (ctx.has("duckedMerch") && !ctx.has("askedNadia") && !ctx.has("talkedToMerch"))
+            return "Nadia's walkthrough. She glances at your board, then: 'Merch wants to pull two of your pieces for retail-safe versions. You hear anything about this?'";
+          if (ctx.has("showedAll") || ctx.has("askedDirection"))
+            return "Nadia's walkthrough. She goes straight to the sketch you'd hoped she would: 'This is the one. Push it further before we cut in the good wool.'";
+          if (ctx.has("onlyCamel"))
+            return "Nadia's walkthrough. She stops at the camel: 'It's fine, but where's the risk in your board? Show me what else you had.'";
+          return "Nadia's walkthrough. She goes bed to bed, quick, sharp notes. Nothing you can't answer.";
+        },
+        stat: (ctx) => (ctx.has("quietSwap") || (ctx.has("duckedMerch") && !ctx.has("askedNadia") && !ctx.has("talkedToMerch")))
+          ? { label: "She's onto something", tone: "bad" }
+          : { label: "The walkthrough", tone: "neutral" },
+        choices: (ctx) => {
+          if (ctx.has("quietSwap")) {
+            return [
+              { text: "'The cost doubled. I swapped it — I should have flagged you first. Want me to reverse it?'", mins: 15, tone: 84, mark: { id: "ownedSwap", note: "you owned the quiet buttonhole swap the moment Nadia asked" }, next: "s9" },
+              { text: "'Factory said the hand-bind wasn't feasible on this run.' Cover.", mins: 10, tone: 10, mark: { id: "coveredSwap", note: "you lied to your CD about a factory constraint that wasn't real" }, next: "s9" },
+              { text: "'Merch pushed back on the cost. I made the call.' Half-truth.", mins: 10, tone: 28, next: "s9" }
+            ];
+          }
+          if (ctx.has("duckedMerch") && !ctx.has("askedNadia") && !ctx.has("talkedToMerch")) {
+            return [
+              { text: "'Priya mentioned it at lunch. I didn't chase it — I should have.'", mins: 10, tone: 78, mark: { id: "ownedDuck", note: "you owned that you'd heard the merch play and let it sit" }, next: "s9" },
+              { text: "'First I'm hearing of it.' Play it cool.", mins: 5, tone: 18, mark: { id: "liedAboutMerch", note: "you told your CD you hadn't heard something you had" }, next: "s9" },
+              { text: "'Yeah — want me to walk over now and find out which two?'", mins: 20, tone: 82, next: "s9" }
+            ];
+          }
+          return [
+            { text: "Take her notes fast, restate them, get out of her way.", mins: 15, tone: 82, next: "s9" },
+            { text: "Push back on the one note where you actually disagree.", mins: 20, tone: 78, next: "s9" },
+            { text: "Ask which look she wants photographed first for the run-of-show.", mins: 10, tone: 84, next: "s9" }
+          ];
+        } },
+      // THREAD (mill) BITES: if you bet on Milan, they call back with worse
+      // news. escalatedFabric means Nadia already handled it. pickedBackup
+      // means you sleep.
+      s9: { time: "8:00 PM",
+        scene: (ctx) => ctx.has("betOnMill")
+          ? "Milan calls back. Not 10 days — 14, best case. Fashion week is in 20. Six looks depend on this print. You have to tell Nadia tonight or in the morning."
+          : ctx.has("escalatedFabric")
+            ? "Nadia sends the fabric call back to you: 'Killed the print. Repicked. Three stock options in your inbox — pick one and spec it by tomorrow.' Cleaner than you left it."
+            : ctx.has("pickedBackup")
+              ? "The backup fabric you picked at lunch is confirmed by the vendor. Boring but real. You'll sleep tonight."
+              : "The print thread is quiet for now. That doesn't mean it's fine.",
+        stat: (ctx) => ctx.has("betOnMill") ? { label: "Bill comes due", tone: "bad" } : { label: "Print thread", tone: "neutral" },
+        choices: (ctx) => {
+          if (ctx.has("betOnMill")) {
+            return [
+              { text: "Tell Nadia tonight. Send stock-print options by 10 PM so she has something to say yes to.", mins: 90, tone: 86, mark: { id: "salvagedMill", note: "you told Nadia the mill slipped again the same night you found out" }, next: "s10" },
+              { text: "Tell her in the morning. She's had a day.", mins: 15, tone: 26, mark: { id: "sleptOnMill", note: "you sat on a 14-day slip overnight" }, next: "s10" },
+              { text: "Push the mill one more time — someone in Milan at their 6 AM.", mins: 60, tone: 60, next: "s10" }
+            ];
+          }
+          return [
+            { text: "Head over to the sample room. See what Marisol needs pinned before she leaves.", mins: 30, tone: 86, next: "s10" },
+            { text: "Sketch two more options for the finale look while it's quiet.", mins: 60, tone: 80, next: "s10" },
+            { text: "Order dinner. Sit down for the first time today.", mins: 20, tone: 72, next: "s10" }
+          ];
+        } },
+      s10: { time: "10:15 PM",
+        scene: (ctx) => ctx.has("acceptedBadRed")
+          ? "You're the last one in. The red swatch is still on your desk. It looks more orange under your desk lamp than it did in daylight. Nadia sees it first thing in the morning."
+          : "You're the last one in. Priya left a Post-it on your monitor: 'Fabric library has vintage silk twills — worth a look tomorrow?' The lights hum. Fashion week is 20 days out.",
+        stat: (ctx) => ctx.has("acceptedBadRed") ? { label: "Overnight regret", tone: "bad" } : { label: "Late shift", tone: "neutral" },
+        choices: (ctx) => {
+          const arr = [
+            { text: "Head home. You've been in 14 hours.", mins: 0, tone: 72, next: "s11" },
+            { text: "Stay another hour to sketch the finale — the light in here is finally quiet.", mins: 60, tone: 76, next: "s11" }
+          ];
+          if (ctx.has("acceptedBadRed"))
+            arr.push({ text: "Email Nadia now with the swatch photo and an honest note: 'This reads orange. Rejecting in the morning if you agree.'", mins: 20, tone: 90, mark: { id: "salvagedRed", note: "you flagged the bad red overnight instead of hoping nobody would notice" }, next: "s11" });
+          return arr;
+        } },
+      s11: { time: "7:45 AM (Wed)",
+        scene: "You're back at the board. Nadia's already in — she gets in before anyone. Show is 20 days out. Fittings start at 10.",
+        stat: { label: "Day 2", tone: "neutral" },
+        choices: [
+          { text: "Walk over with a coffee and the finale sketches.", mins: 10, tone: 86, next: "s12" },
+          { text: "Get your board perfect before she sees it.", mins: 30, tone: 62, next: "s12" },
+          { text: "Wait for her to come to you.", mins: 0, tone: 40, next: "s12" }
+        ] },
+      // The day, read back to you. Every thread you left open — or made right —
+      // gets named.
+      s12: { time: "9:30 AM (Wed)",
+        scene: (ctx) => {
+          const threads = [];
+          // Nadia
+          if (ctx.has("showedAll") || ctx.has("askedDirection"))
+            threads.push("a CD who now knows what your board can hold");
+          else if (ctx.has("onlyCamel"))
+            threads.push("a CD still guessing what you can actually do");
+          // Marisol / sleeve
+          if (ctx.has("salvagedSleeve"))
+            threads.push("a sleeve you named yourself before the room did");
+          else if (ctx.has("acceptedSleeve"))
+            threads.push("a sleeve that pulled in front of the fit team because you didn't push back this morning");
+          else if (ctx.has("pushedSleeve") || ctx.has("workedWithMarisol"))
+            threads.push("a pattern maker who might, someday, take your side in a room");
+          // mill / print
+          if (ctx.has("pickedBackup") || ctx.has("escalatedFabric"))
+            threads.push("a print thread that closed the same day it opened");
+          else if (ctx.has("salvagedMill"))
+            threads.push("a mill slip you owned the night you found out");
+          else if (ctx.has("sleptOnMill"))
+            threads.push("a 14-day slip your CD hasn't heard about yet");
+          else if (ctx.has("betOnMill"))
+            threads.push("a mill you bet the show on");
+          // merch
+          if (ctx.has("talkedToMerch") || ctx.has("askedNadia"))
+            threads.push("a merch conversation you walked into instead of hearing about");
+          else if (ctx.has("ownedDuck"))
+            threads.push("a merch call you owned that you'd almost let slide");
+          else if (ctx.has("liedAboutMerch"))
+            threads.push("a small lie about what Priya told you at lunch");
+          else if (ctx.has("duckedMerch"))
+            threads.push("a merch play still moving without you in it");
+          // buttonhole
+          if (ctx.has("flaggedCost"))
+            threads.push("a $118 buttonhole your CD gets to say yes or no to");
+          else if (ctx.has("ownedSwap"))
+            threads.push("a swap you named to Nadia the moment she asked");
+          else if (ctx.has("coveredSwap"))
+            threads.push("a factory story that wasn't quite true");
+          else if (ctx.has("quietSwap"))
+            threads.push("a swap you made and didn't flag");
+          // red
+          if (ctx.has("salvagedRed"))
+            threads.push("a red swatch you flagged overnight");
+          else if (ctx.has("acceptedBadRed"))
+            threads.push("an orange 'red' Nadia hasn't seen yet");
+
+          const hid = (ctx.has("acceptedSleeve") && !ctx.has("salvagedSleeve"))
+            || (ctx.has("betOnMill") && !ctx.has("salvagedMill"))
+            || ctx.has("sleptOnMill")
+            || (ctx.has("quietSwap") && !ctx.has("ownedSwap"))
+            || ctx.has("coveredSwap")
+            || ctx.has("liedAboutMerch")
+            || (ctx.has("acceptedBadRed") && !ctx.has("salvagedRed"));
+          const clean = !hid && (ctx.has("showedAll") || ctx.has("askedDirection") || ctx.has("pushedSleeve") || ctx.has("workedWithMarisol") || ctx.has("salvagedSleeve") || ctx.has("pickedBackup") || ctx.has("escalatedFabric") || ctx.has("salvagedMill") || ctx.has("talkedToMerch") || ctx.has("askedNadia") || ctx.has("ownedSwap") || ctx.has("flaggedCost") || ctx.has("salvagedRed"));
+
+          const opener = "Nadia takes a coffee. 'Fittings in 30. Show me where we are.' You have the board.";
+          const middle = threads.length
+            ? ` 20 days from a runway, and you walk in with ${oxford(threads)}.`
+            : " 20 days from a runway.";
+          const close = clean
+            ? " Nothing on your board is something you're hoping she doesn't look at too closely. This is the job."
+            : hid
+              ? " Part of what's on your board is something you're hoping she doesn't look at too closely. This is the job."
+              : " You'll never know how much of the show you shaped. This is the job.";
+          return opener + middle + close;
+        },
+        stat: (ctx) => {
+          const debts = [
+            ctx.has("acceptedSleeve") && !ctx.has("salvagedSleeve"),
+            ctx.has("quietSwap") && !ctx.has("ownedSwap"),
+            ctx.has("coveredSwap"),
+            ctx.has("liedAboutMerch"),
+            ctx.has("acceptedBadRed") && !ctx.has("salvagedRed"),
+            ctx.has("sleptOnMill"),
+            ctx.has("betOnMill") && !ctx.has("salvagedMill")
+          ].filter(Boolean).length;
+          return debts >= 2
+            ? { label: "The bill comes due", tone: "bad" }
+            : debts === 0
+              ? { label: "A day you'd run again", tone: "good" }
+              : { label: "Day 2", tone: "neutral" };
+        },
         choices: [] }
     }
   }
@@ -9220,6 +9504,11 @@ async function finishSim() {
     { career: state.currentCareer.label, verdict: v, date: new Date().toISOString() },
   ];
   state.lastVerdict = { career: state.currentCareer.label, verdict: v };
+  try {
+    const n = state.completedSims.length;
+    if (n >= 1) fetch('/api/views?event=sim_1_done', { method: 'POST', keepalive: true }).catch(() => {});
+    if (n >= 2) fetch('/api/views?event=sim_2_done', { method: 'POST', keepalive: true }).catch(() => {});
+  } catch (e) {}
   // Report references simInsights and Compare references all sims — new sim = stale
   state.report = null;
   state.compareResult = null;
