@@ -9735,13 +9735,28 @@ document.addEventListener("click", (e) => {
         const cloud = await window.EB.loadData();
         if (cloud) {
           state.user = cloud.profile || fallbackProfile;
-          state.quizAnswers = cloud.quizAnswers || {};
-          state.completedSims = cloud.completedSims || [];
-          state.report = (cloud.report && cloud.report.schemaVersion === REPORT_SCHEMA_VERSION) ? cloud.report : null;
-          state.dismissedCareers = cloud.dismissedCareers || [];
+          // Merge cloud with any local-namespaced data for this email. Cloud
+          // may be empty on a fresh device or if the last write blipped, in
+          // which case anything still in this browser's localStorage under
+          // cc_u:{email}:* must survive.
+          const email = state.user?.email || fbUser?.email || null;
+          const localQ = store.get(dataKey("quizAnswers", email), {});
+          const localS = store.get(dataKey("sims", email), []);
+          const localD = store.get(dataKey("dismissed", email), []);
+          state.quizAnswers = mergeQuizAnswers(cloud.quizAnswers, localQ);
+          state.completedSims = mergeCompletedSims(cloud.completedSims, localS);
+          state.report = (cloud.report && cloud.report.schemaVersion === REPORT_SCHEMA_VERSION)
+            ? cloud.report
+            : loadReport(email);
+          const cloudD = Array.isArray(cloud.dismissedCareers) ? cloud.dismissedCareers : [];
+          state.dismissedCareers = cloudD.length ? cloudD : localD;
           state.onboarded = inferOnboardedFromCloud(cloud);
           state.onboardingPath = cloud.onboardingPath || null;
           state.onboardingStep = typeof cloud.onboardingStep === "number" ? cloud.onboardingStep : 0;
+          const localHadExtra =
+            state.completedSims.length > ((cloud.completedSims || []).length) ||
+            Object.keys(state.quizAnswers).length > Object.keys(cloud.quizAnswers || {}).length;
+          if (localHadExtra) flushCloudSync();
         } else {
           state.user = fallbackProfile;
         }
@@ -9814,13 +9829,25 @@ document.addEventListener("click", (e) => {
           const cloud = await window.EB.loadData();
           if (cloud) {
             state.user = cloud.profile || { name: email.split("@")[0], email, grade: "10", joined: new Date().toISOString() };
-            state.quizAnswers = cloud.quizAnswers || {};
-            state.completedSims = cloud.completedSims || [];
-            state.report = (cloud.report && cloud.report.schemaVersion === REPORT_SCHEMA_VERSION) ? cloud.report : null;
-            state.dismissedCareers = cloud.dismissedCareers || [];
+            // Same merge-not-clobber rule as the Google path — protects any
+            // sim/quiz answer that made it to localStorage but not Firestore.
+            const localQ = store.get(dataKey("quizAnswers", email), {});
+            const localS = store.get(dataKey("sims", email), []);
+            const localD = store.get(dataKey("dismissed", email), []);
+            state.quizAnswers = mergeQuizAnswers(cloud.quizAnswers, localQ);
+            state.completedSims = mergeCompletedSims(cloud.completedSims, localS);
+            state.report = (cloud.report && cloud.report.schemaVersion === REPORT_SCHEMA_VERSION)
+              ? cloud.report
+              : loadReport(email);
+            const cloudD = Array.isArray(cloud.dismissedCareers) ? cloud.dismissedCareers : [];
+            state.dismissedCareers = cloudD.length ? cloudD : localD;
             state.onboarded = inferOnboardedFromCloud(cloud);
             state.onboardingPath = cloud.onboardingPath || null;
             state.onboardingStep = typeof cloud.onboardingStep === "number" ? cloud.onboardingStep : 0;
+            const localHadExtra =
+              state.completedSims.length > ((cloud.completedSims || []).length) ||
+              Object.keys(state.quizAnswers).length > Object.keys(cloud.quizAnswers || {}).length;
+            if (localHadExtra) flushCloudSync();
           } else {
             state.user = { name: email.split("@")[0], email, grade: "10", joined: new Date().toISOString() };
             state.onboarded = true;
