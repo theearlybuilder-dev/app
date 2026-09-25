@@ -9,78 +9,84 @@ const EYE_ICON = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" st
 // ============================================================
 // `group` = coarse category (used by prose-fallback templates).
 // `subgroup` = fine-grained field shown in the picker & report.
+// `timeTolerance` controls how hard being off-schedule dents the fit score:
+//   strict  — the day has a hard clock (service, patient, deadline, call time).
+//             Grace ±15m, max −15 late, max +6 early.
+//   normal  — real cost to lateness but not catastrophic. Grace ±20m, max −8/+4.
+//   elastic — the work IS taking your time; rushing teaches the wrong lesson.
+//             Grace ±45m, max −3 late, +2 early. Deep-research/deep-craft jobs.
 const CAREERS = [
   // Finance & Markets
-  { id: "ib", label: "Investment Banker", group: "Business & Money", subgroup: "Finance & Markets", plain: "Helps big companies buy other companies. Long hours, high pay, lots of spreadsheets.", tag: "M&A analyst at a bulge bracket bank" },
-  { id: "quant", label: "Quant Trader", group: "Business & Money", subgroup: "Finance & Markets", plain: "Uses math and code to trade stocks and make (or lose) money fast.", tag: "prop desk, systematic strategies" },
-  { id: "trader", label: "Public Markets Trader", group: "Business & Money", subgroup: "Finance & Markets", plain: "Buys and sells stocks, bonds, or currencies all day. Fast decisions, real money.", tag: "sell-side trading desk" },
-  { id: "accountant", label: "Accountant", group: "Business & Money", subgroup: "Finance & Markets", plain: "Keeps a company's numbers honest and audited. Detail-heavy, deadline-driven.", tag: "Big Four audit / senior associate" },
-  { id: "actuary", label: "Actuary", group: "Business & Money", subgroup: "Finance & Markets", plain: "Uses statistics to price risk for insurance and pensions. Long exams, stable pay.", tag: "life / P&C insurer" },
+  { id: "ib", label: "Investment Banker", group: "Business & Money", subgroup: "Finance & Markets", plain: "Helps big companies buy other companies. Long hours, high pay, lots of spreadsheets.", tag: "M&A analyst at a bulge bracket bank", timeTolerance: "strict" },
+  { id: "quant", label: "Quant Trader", group: "Business & Money", subgroup: "Finance & Markets", plain: "Uses math and code to trade stocks and make (or lose) money fast.", tag: "prop desk, systematic strategies", timeTolerance: "strict" },
+  { id: "trader", label: "Public Markets Trader", group: "Business & Money", subgroup: "Finance & Markets", plain: "Buys and sells stocks, bonds, or currencies all day. Fast decisions, real money.", tag: "sell-side trading desk", timeTolerance: "strict" },
+  { id: "accountant", label: "Accountant", group: "Business & Money", subgroup: "Finance & Markets", plain: "Keeps a company's numbers honest and audited. Detail-heavy, deadline-driven.", tag: "Big Four audit / senior associate", timeTolerance: "strict" },
+  { id: "actuary", label: "Actuary", group: "Business & Money", subgroup: "Finance & Markets", plain: "Uses statistics to price risk for insurance and pensions. Long exams, stable pay.", tag: "life / P&C insurer", timeTolerance: "normal" },
 
   // Strategy & Consulting
-  { id: "consult", label: "Management Consultant", group: "Business & Money", subgroup: "Strategy & Consulting", plain: "Companies hire you to solve their biggest problems. Lots of travel, slide decks, meetings.", tag: "MBB firm, client on-site" },
-  { id: "strategist", label: "Corporate Strategist", group: "Business & Money", subgroup: "Strategy & Consulting", plain: "Figures out where a company should place its next bet. Fewer clients, deeper dives.", tag: "in-house strategy team, Fortune 500" },
+  { id: "consult", label: "Management Consultant", group: "Business & Money", subgroup: "Strategy & Consulting", plain: "Companies hire you to solve their biggest problems. Lots of travel, slide decks, meetings.", tag: "MBB firm, client on-site", timeTolerance: "strict" },
+  { id: "strategist", label: "Corporate Strategist", group: "Business & Money", subgroup: "Strategy & Consulting", plain: "Figures out where a company should place its next bet. Fewer clients, deeper dives.", tag: "in-house strategy team, Fortune 500", timeTolerance: "normal" },
 
   // Entrepreneurship & Product
-  { id: "founder", label: "Startup Founder", group: "Business & Money", subgroup: "Entrepreneurship & Product", plain: "Starts a company from scratch. High risk, high freedom, mostly chaos.", tag: "early-stage founder, pre-revenue" },
-  { id: "pm", label: "Product Manager", group: "Business & Money", subgroup: "Entrepreneurship & Product", plain: "Decides what an app or product should do next. Talks to everyone all day.", tag: "B2C app, growth stage" },
-  { id: "vc", label: "Venture Capitalist", group: "Business & Money", subgroup: "Entrepreneurship & Product", plain: "Picks which startups to fund. Half judgement, half hustle, long feedback loop.", tag: "early-stage VC firm" },
-  { id: "growth", label: "Growth Lead", group: "Business & Money", subgroup: "Entrepreneurship & Product", plain: "Runs experiments to make more users show up and stick. Half marketing, half data.", tag: "growth team at a scale-up" },
+  { id: "founder", label: "Startup Founder", group: "Business & Money", subgroup: "Entrepreneurship & Product", plain: "Starts a company from scratch. High risk, high freedom, mostly chaos.", tag: "early-stage founder, pre-revenue", timeTolerance: "normal" },
+  { id: "pm", label: "Product Manager", group: "Business & Money", subgroup: "Entrepreneurship & Product", plain: "Decides what an app or product should do next. Talks to everyone all day.", tag: "B2C app, growth stage", timeTolerance: "strict" },
+  { id: "vc", label: "Venture Capitalist", group: "Business & Money", subgroup: "Entrepreneurship & Product", plain: "Picks which startups to fund. Half judgement, half hustle, long feedback loop.", tag: "early-stage VC firm", timeTolerance: "normal" },
+  { id: "growth", label: "Growth Lead", group: "Business & Money", subgroup: "Entrepreneurship & Product", plain: "Runs experiments to make more users show up and stick. Half marketing, half data.", tag: "growth team at a scale-up", timeTolerance: "normal" },
 
   // Marketing & Brand
-  { id: "marketing", label: "Brand Marketer", group: "Business & Money", subgroup: "Marketing & Brand", plain: "Builds how people feel about a brand. Half creative, half data.", tag: "D2C brand, performance + creative" },
-  { id: "pr", label: "PR Lead", group: "Business & Money", subgroup: "Marketing & Brand", plain: "Shapes what the press and public say about a company. Crisis calls at 2am.", tag: "in-house comms, growth-stage" },
-  { id: "smm", label: "Social Media Manager", group: "Business & Money", subgroup: "Marketing & Brand", plain: "Runs a brand's voice on TikTok, IG, X. Trends move faster than approval chains.", tag: "consumer brand, always-on" },
+  { id: "marketing", label: "Brand Marketer", group: "Business & Money", subgroup: "Marketing & Brand", plain: "Builds how people feel about a brand. Half creative, half data.", tag: "D2C brand, performance + creative", timeTolerance: "normal" },
+  { id: "pr", label: "PR Lead", group: "Business & Money", subgroup: "Marketing & Brand", plain: "Shapes what the press and public say about a company. Crisis calls at 2am.", tag: "in-house comms, growth-stage", timeTolerance: "strict" },
+  { id: "smm", label: "Social Media Manager", group: "Business & Money", subgroup: "Marketing & Brand", plain: "Runs a brand's voice on TikTok, IG, X. Trends move faster than approval chains.", tag: "consumer brand, always-on", timeTolerance: "strict" },
 
   // Software & Engineering
-  { id: "swe", label: "Software Engineer", group: "Tech & Science", subgroup: "Software & Engineering", plain: "Writes code to build apps, websites, or systems. Deep focus work.", tag: "product team at a scale-up" },
-  { id: "dataeng", label: "Data Engineer", group: "Tech & Science", subgroup: "Software & Engineering", plain: "Builds the pipes that move data from where it's made to where it's used.", tag: "platform team at a data-heavy company" },
-  { id: "secureng", label: "Security Engineer", group: "Tech & Science", subgroup: "Software & Engineering", plain: "Finds ways attackers could break in, then closes them. Paranoid by profession.", tag: "product security, mid-size tech" },
+  { id: "swe", label: "Software Engineer", group: "Tech & Science", subgroup: "Software & Engineering", plain: "Writes code to build apps, websites, or systems. Deep focus work.", tag: "product team at a scale-up", timeTolerance: "normal" },
+  { id: "dataeng", label: "Data Engineer", group: "Tech & Science", subgroup: "Software & Engineering", plain: "Builds the pipes that move data from where it's made to where it's used.", tag: "platform team at a data-heavy company", timeTolerance: "normal" },
+  { id: "secureng", label: "Security Engineer", group: "Tech & Science", subgroup: "Software & Engineering", plain: "Finds ways attackers could break in, then closes them. Paranoid by profession.", tag: "product security, mid-size tech", timeTolerance: "normal" },
 
   // Data, AI & Research
-  { id: "ml", label: "AI / ML Engineer", group: "Tech & Science", subgroup: "Data, AI & Research", plain: "Trains computers to learn from data — like the systems behind ChatGPT.", tag: "applied ML at a tech company" },
-  { id: "econ", label: "Economist", group: "Tech & Science", subgroup: "Data, AI & Research", plain: "Studies how money, jobs, and markets work at the country level.", tag: "central bank / policy research" },
-  { id: "astro", label: "Astrophysicist", group: "Tech & Science", subgroup: "Data, AI & Research", plain: "Studies stars, planets, and space using big telescopes and lots of data.", tag: "research astronomer at a university" },
-  { id: "datasci", label: "Data Scientist", group: "Tech & Science", subgroup: "Data, AI & Research", plain: "Turns messy data into decisions. Half statistician, half storyteller.", tag: "analytics team at a product company" },
-  { id: "researchsci", label: "Research Scientist", group: "Tech & Science", subgroup: "Data, AI & Research", plain: "Publishes new science. Grants, papers, and long payoffs.", tag: "R&D lab / university" },
+  { id: "ml", label: "AI / ML Engineer", group: "Tech & Science", subgroup: "Data, AI & Research", plain: "Trains computers to learn from data — like the systems behind ChatGPT.", tag: "applied ML at a tech company", timeTolerance: "normal" },
+  { id: "econ", label: "Economist", group: "Tech & Science", subgroup: "Data, AI & Research", plain: "Studies how money, jobs, and markets work at the country level.", tag: "central bank / policy research", timeTolerance: "elastic" },
+  { id: "astro", label: "Astrophysicist", group: "Tech & Science", subgroup: "Data, AI & Research", plain: "Studies stars, planets, and space using big telescopes and lots of data.", tag: "research astronomer at a university", timeTolerance: "elastic" },
+  { id: "datasci", label: "Data Scientist", group: "Tech & Science", subgroup: "Data, AI & Research", plain: "Turns messy data into decisions. Half statistician, half storyteller.", tag: "analytics team at a product company", timeTolerance: "normal" },
+  { id: "researchsci", label: "Research Scientist", group: "Tech & Science", subgroup: "Data, AI & Research", plain: "Publishes new science. Grants, papers, and long payoffs.", tag: "R&D lab / university", timeTolerance: "elastic" },
 
   // Design & Architecture
-  { id: "designer", label: "Product Designer", group: "Tech & Science", subgroup: "Design & Architecture", plain: "Designs how apps look and feel. Sketches, prototypes, lots of feedback.", tag: "UX/UI at a product startup" },
-  { id: "architect", label: "Architect", group: "Creative", subgroup: "Design & Architecture", plain: "Designs buildings people will live and work in for decades.", tag: "design firm, urban projects" },
-  { id: "indusdesign", label: "Industrial Designer", group: "Creative", subgroup: "Design & Architecture", plain: "Designs physical products — chairs, phones, cars. Form meets manufacturing.", tag: "consumer hardware studio" },
-  { id: "gamedesign", label: "Game Designer", group: "Creative", subgroup: "Design & Architecture", plain: "Designs how a game feels to play — rules, levels, moment-to-moment fun.", tag: "mid-size game studio" },
-  { id: "fashion", label: "Fashion Designer", group: "Creative", subgroup: "Design & Architecture", plain: "Designs clothes people actually wear — sketch, fit, fabric, factory. Long cycles, one show at a time.", tag: "ready-to-wear brand, associate designer" },
+  { id: "designer", label: "Product Designer", group: "Tech & Science", subgroup: "Design & Architecture", plain: "Designs how apps look and feel. Sketches, prototypes, lots of feedback.", tag: "UX/UI at a product startup", timeTolerance: "normal" },
+  { id: "architect", label: "Architect", group: "Creative", subgroup: "Design & Architecture", plain: "Designs buildings people will live and work in for decades.", tag: "design firm, urban projects", timeTolerance: "elastic" },
+  { id: "indusdesign", label: "Industrial Designer", group: "Creative", subgroup: "Design & Architecture", plain: "Designs physical products — chairs, phones, cars. Form meets manufacturing.", tag: "consumer hardware studio", timeTolerance: "normal" },
+  { id: "gamedesign", label: "Game Designer", group: "Creative", subgroup: "Design & Architecture", plain: "Designs how a game feels to play — rules, levels, moment-to-moment fun.", tag: "mid-size game studio", timeTolerance: "normal" },
+  { id: "fashion", label: "Fashion Designer", group: "Creative", subgroup: "Design & Architecture", plain: "Designs clothes people actually wear — sketch, fit, fabric, factory. Long cycles, one show at a time.", tag: "ready-to-wear brand, associate designer", timeTolerance: "normal" },
 
   // Medicine & Health
-  { id: "doctor", label: "Doctor", group: "People & Impact", subgroup: "Medicine & Health", plain: "Diagnoses and treats patients. Years of training, high stakes, real lives.", tag: "hospital medicine, residency" },
-  { id: "nurse", label: "Nurse", group: "People & Impact", subgroup: "Medicine & Health", plain: "Front-line patient care. Long shifts on your feet, life-and-death moments.", tag: "hospital floor nurse" },
-  { id: "therapist", label: "Therapist", group: "People & Impact", subgroup: "Medicine & Health", plain: "Helps people work through hard things by talking. Deep listening as a job.", tag: "clinical psychologist, private practice" },
-  { id: "dentist", label: "Dentist", group: "People & Impact", subgroup: "Medicine & Health", plain: "Fixes teeth. Precise handwork, own your own practice, predictable hours.", tag: "private practice dentist" },
-  { id: "vet", label: "Veterinarian", group: "People & Impact", subgroup: "Medicine & Health", plain: "Doctor for animals. Ranges from puppies to livestock, emotional and physical.", tag: "small-animal clinic" },
+  { id: "doctor", label: "Doctor", group: "People & Impact", subgroup: "Medicine & Health", plain: "Diagnoses and treats patients. Years of training, high stakes, real lives.", tag: "hospital medicine, residency", timeTolerance: "strict" },
+  { id: "nurse", label: "Nurse", group: "People & Impact", subgroup: "Medicine & Health", plain: "Front-line patient care. Long shifts on your feet, life-and-death moments.", tag: "hospital floor nurse", timeTolerance: "strict" },
+  { id: "therapist", label: "Therapist", group: "People & Impact", subgroup: "Medicine & Health", plain: "Helps people work through hard things by talking. Deep listening as a job.", tag: "clinical psychologist, private practice", timeTolerance: "normal" },
+  { id: "dentist", label: "Dentist", group: "People & Impact", subgroup: "Medicine & Health", plain: "Fixes teeth. Precise handwork, own your own practice, predictable hours.", tag: "private practice dentist", timeTolerance: "strict" },
+  { id: "vet", label: "Veterinarian", group: "People & Impact", subgroup: "Medicine & Health", plain: "Doctor for animals. Ranges from puppies to livestock, emotional and physical.", tag: "small-animal clinic", timeTolerance: "strict" },
 
   // Law, Policy & Public Service
-  { id: "law", label: "Corporate Lawyer", group: "People & Impact", subgroup: "Law, Policy & Public Service", plain: "Writes and negotiates contracts for big deals. Detail-obsessed and deadline-driven.", tag: "M&A practice, big firm" },
-  { id: "policy", label: "Policy Analyst", group: "People & Impact", subgroup: "Law, Policy & Public Service", plain: "Researches how laws and rules should change. Slow-moving, high-leverage.", tag: "think tank / govt agency" },
-  { id: "diplomat", label: "Diplomat", group: "People & Impact", subgroup: "Law, Policy & Public Service", plain: "Represents a country abroad. Postings move every few years.", tag: "foreign service officer" },
+  { id: "law", label: "Corporate Lawyer", group: "People & Impact", subgroup: "Law, Policy & Public Service", plain: "Writes and negotiates contracts for big deals. Detail-obsessed and deadline-driven.", tag: "M&A practice, big firm", timeTolerance: "strict" },
+  { id: "policy", label: "Policy Analyst", group: "People & Impact", subgroup: "Law, Policy & Public Service", plain: "Researches how laws and rules should change. Slow-moving, high-leverage.", tag: "think tank / govt agency", timeTolerance: "normal" },
+  { id: "diplomat", label: "Diplomat", group: "People & Impact", subgroup: "Law, Policy & Public Service", plain: "Represents a country abroad. Postings move every few years.", tag: "foreign service officer", timeTolerance: "strict" },
 
   // Media, Writing & Film
-  { id: "journalist", label: "Journalist", group: "People & Impact", subgroup: "Media, Writing & Film", plain: "Digs up stories that matter. Interviews, writing, tight deadlines.", tag: "news reporter at a major outlet" },
-  { id: "director", label: "Film Director", group: "Creative", subgroup: "Media, Writing & Film", plain: "Turns a script into a movie. Leads a huge team through months of chaos.", tag: "narrative feature, mid-budget" },
-  { id: "novelist", label: "Novelist", group: "Creative", subgroup: "Media, Writing & Film", plain: "Writes books. Mostly alone, mostly for years before anyone reads it.", tag: "working novelist, mid-list" },
-  { id: "musician", label: "Musician", group: "Creative", subgroup: "Media, Writing & Film", plain: "Makes music for a living. Craft + business + touring stamina.", tag: "independent recording artist" },
-  { id: "actor", label: "Actor", group: "Creative", subgroup: "Media, Writing & Film", plain: "Performs on stage or screen. Constant auditions, sparse steady work.", tag: "working actor, film + theatre" },
-  { id: "photographer", label: "Photographer", group: "Creative", subgroup: "Media, Writing & Film", plain: "Sees things others don't and captures them. Freelance rhythm.", tag: "editorial / commercial photographer" },
+  { id: "journalist", label: "Journalist", group: "People & Impact", subgroup: "Media, Writing & Film", plain: "Digs up stories that matter. Interviews, writing, tight deadlines.", tag: "news reporter at a major outlet", timeTolerance: "strict" },
+  { id: "director", label: "Film Director", group: "Creative", subgroup: "Media, Writing & Film", plain: "Turns a script into a movie. Leads a huge team through months of chaos.", tag: "narrative feature, mid-budget", timeTolerance: "strict" },
+  { id: "novelist", label: "Novelist", group: "Creative", subgroup: "Media, Writing & Film", plain: "Writes books. Mostly alone, mostly for years before anyone reads it.", tag: "working novelist, mid-list", timeTolerance: "elastic" },
+  { id: "musician", label: "Musician", group: "Creative", subgroup: "Media, Writing & Film", plain: "Makes music for a living. Craft + business + touring stamina.", tag: "independent recording artist", timeTolerance: "normal" },
+  { id: "actor", label: "Actor", group: "Creative", subgroup: "Media, Writing & Film", plain: "Performs on stage or screen. Constant auditions, sparse steady work.", tag: "working actor, film + theatre", timeTolerance: "strict" },
+  { id: "photographer", label: "Photographer", group: "Creative", subgroup: "Media, Writing & Film", plain: "Sees things others don't and captures them. Freelance rhythm.", tag: "editorial / commercial photographer", timeTolerance: "normal" },
 
   // Education & Coaching
-  { id: "teacher", label: "Teacher", group: "People & Impact", subgroup: "Education & Coaching", plain: "Explains hard ideas so 30 kids get them. Endless energy required.", tag: "high school teacher, public school" },
-  { id: "professor", label: "University Professor", group: "People & Impact", subgroup: "Education & Coaching", plain: "Teaches at university and does research. Long path, real autonomy after tenure.", tag: "tenure-track faculty" },
-  { id: "coach", label: "Coach", group: "People & Impact", subgroup: "Education & Coaching", plain: "Trains athletes or teams. Half tactician, half psychologist.", tag: "sport coach, competitive level" },
+  { id: "teacher", label: "Teacher", group: "People & Impact", subgroup: "Education & Coaching", plain: "Explains hard ideas so 30 kids get them. Endless energy required.", tag: "high school teacher, public school", timeTolerance: "strict" },
+  { id: "professor", label: "University Professor", group: "People & Impact", subgroup: "Education & Coaching", plain: "Teaches at university and does research. Long path, real autonomy after tenure.", tag: "tenure-track faculty", timeTolerance: "normal" },
+  { id: "coach", label: "Coach", group: "People & Impact", subgroup: "Education & Coaching", plain: "Trains athletes or teams. Half tactician, half psychologist.", tag: "sport coach, competitive level", timeTolerance: "strict" },
 
   // Craft & Trades
-  { id: "chef", label: "Chef", group: "Creative", subgroup: "Craft & Trades", plain: "Runs a professional kitchen. Physical, precise, unforgiving.", tag: "head chef, fine dining" },
-  { id: "carpenter", label: "Carpenter", group: "Creative", subgroup: "Craft & Trades", plain: "Builds and finishes real things in wood. Hands, tools, visible results.", tag: "custom / finish carpentry" },
-  { id: "mechanic", label: "Mechanic", group: "Creative", subgroup: "Craft & Trades", plain: "Diagnoses and fixes what other people can't. Grease, tools, satisfaction.", tag: "auto shop / specialty vehicles" },
-  { id: "pilot", label: "Pilot", group: "Creative", subgroup: "Craft & Trades", plain: "Flies commercial aircraft. Precision under pressure, life on a schedule.", tag: "commercial airline pilot" },
+  { id: "chef", label: "Chef", group: "Creative", subgroup: "Craft & Trades", plain: "Runs a professional kitchen. Physical, precise, unforgiving.", tag: "head chef, fine dining", timeTolerance: "strict" },
+  { id: "carpenter", label: "Carpenter", group: "Creative", subgroup: "Craft & Trades", plain: "Builds and finishes real things in wood. Hands, tools, visible results.", tag: "custom / finish carpentry", timeTolerance: "normal" },
+  { id: "mechanic", label: "Mechanic", group: "Creative", subgroup: "Craft & Trades", plain: "Diagnoses and fixes what other people can't. Grease, tools, satisfaction.", tag: "auto shop / specialty vehicles", timeTolerance: "normal" },
+  { id: "pilot", label: "Pilot", group: "Creative", subgroup: "Craft & Trades", plain: "Flies commercial aircraft. Precision under pressure, life on a schedule.", tag: "commercial airline pilot", timeTolerance: "strict" },
 ];
 const CAREER_GROUPS = ["Business & Money", "Tech & Science", "People & Impact", "Creative"];
 const CAREER_SUBGROUPS = [
@@ -5065,7 +5071,7 @@ function buildLocalVerdict(career, tones, log = [], timing = null) {
   // Time management is a real part of doing the job, so it moves the number —
   // but it's a modifier, not a third pillar. Running long is penalised harder
   // than running early: in every one of these careers, the day has an end.
-  const timeAdj = timing && timing.scored ? timeAdjustment(timing.drift) : 0;
+  const timeAdj = timing && timing.scored ? timeAdjustment(timing.drift, career.timeTolerance) : 0;
   score += timeAdj;
 
   score = Math.max(15, Math.min(99, score));
@@ -5149,12 +5155,22 @@ function buildLocalVerdict(career, tones, log = [], timing = null) {
   };
 }
 
-// Score modifier for how the day's clock ended up. Zero at ±20 min (nobody hits
-// a schedule exactly); worst case -8 for a badly blown day, best case +4 for
-// finishing with real time in hand.
-function timeAdjustment(drift) {
-  if (drift > 20) return -Math.min(8, Math.round((drift - 20) / 22));
-  if (drift < -20) return Math.min(4, Math.round((-drift - 20) / 30));
+// Score modifier for how the day's clock ended up. Tolerance is set per career
+// on the CAREERS entry — strict jobs (chef service, patient care, deal filings,
+// flight departures) treat lateness as real damage; elastic jobs (novels, deep
+// research, architectural design) treat "taking your time" as the job itself.
+// "normal" is the middle ground and the default when a career has no field set.
+//   strict  → grace ±15m,  max −10 late, max +5 early  (cap hits ~2h 30m late)
+//   normal  → grace ±20m,  max −6  late, max +3 early  (cap hits ~2h 30m late)
+//   elastic → grace ±45m,  max −3  late, max +2 early  (cap hits ~4h late)
+function timeAdjustment(drift, tolerance) {
+  const cfg = tolerance === "strict"
+    ? { grace: 15, latePer: 15, lateMax: 10, earlyPer: 25, earlyMax: 5 }
+    : tolerance === "elastic"
+      ? { grace: 45, latePer: 60, lateMax: 3, earlyPer: 60, earlyMax: 2 }
+      : { grace: 20, latePer: 22, lateMax: 6, earlyPer: 30, earlyMax: 3 };
+  if (drift > cfg.grace) return -Math.min(cfg.lateMax, Math.round((drift - cfg.grace) / cfg.latePer));
+  if (drift < -cfg.grace) return Math.min(cfg.earlyMax, Math.round((-drift - cfg.grace) / cfg.earlyPer));
   return 0;
 }
 
@@ -7172,6 +7188,81 @@ function requiredSimsRemaining() {
 }
 
 // ============================================================
+// "TRY THIS CAREER NEXT" SUGGESTIONS
+// ============================================================
+// Given the career they just finished + its verdict, pick two playable careers
+// that keep momentum. Data-driven off CAREERS (group + subgroup) and SIM_READY
+// so new careers are picked up automatically once they're marked playable.
+function getNextCareerSuggestions(currentLabel, verdict, count = 2) {
+  const dims = scoreDimensions();
+  const hasQuizData = dims && Object.keys(dims).length > 0;
+  const doneLabels = new Set((state.completedSims || []).map(s => s.career));
+  const current = CAREERS.find(c => c.label === currentLabel) || null;
+  const currentGroup = current?.group || null;
+  const currentSubgroup = current?.subgroup || null;
+
+  const pool = CAREERS.filter(c =>
+    SIM_READY.has(c.id) &&
+    c.label !== currentLabel &&
+    !doneLabels.has(c.label)
+  );
+  if (!pool.length) return [];
+
+  const scored = pool.map(c => ({
+    career: c,
+    fit: hasQuizData && CAREER_FIT[c.id] ? fitCareer(c.id, dims) : 50,
+    sameSubgroup: !!currentSubgroup && c.subgroup === currentSubgroup,
+    sameGroup: !!currentGroup && c.group === currentGroup,
+  }));
+
+  const score = typeof verdict?.score === "number" ? verdict.score : 60;
+  const likedIt = score >= 65;
+  const out = [];
+  const takenIds = new Set();
+  const pushFrom = (list, angle) => {
+    const pick = list.find(s => !takenIds.has(s.career.id));
+    if (pick) { takenIds.add(pick.career.id); out.push({ ...pick, angle }); }
+  };
+  const byFit = arr => arr.slice().sort((a, b) => b.fit - a.fit);
+
+  if (likedIt) {
+    // Slot 1 — go deeper: same subgroup preferred, else same group.
+    pushFrom(byFit(scored.filter(s => s.sameSubgroup)), "deeper");
+    if (out.length < 1) pushFrom(byFit(scored.filter(s => s.sameGroup)), "deeper");
+    // Slot 2 — stretch: best quiz-fit from a different group.
+    pushFrom(byFit(scored.filter(s => !s.sameGroup)), "stretch");
+  } else {
+    // Slot 1 — contrast: best quiz-fit from a different group.
+    pushFrom(byFit(scored.filter(s => !s.sameGroup)), "contrast");
+    // Slot 2 — same lane, different role: same group, different subgroup.
+    pushFrom(byFit(scored.filter(s => s.sameGroup && !s.sameSubgroup)), "sameLane");
+    if (out.length < 2) pushFrom(byFit(scored.filter(s => s.sameGroup)), "sameLane");
+  }
+
+  // Fallback fill from the remaining pool by fit.
+  if (out.length < count) {
+    for (const s of byFit(scored)) {
+      if (out.length >= count) break;
+      if (!takenIds.has(s.career.id)) {
+        takenIds.add(s.career.id);
+        out.push({ ...s, angle: "alt" });
+      }
+    }
+  }
+  return out.slice(0, count);
+}
+
+function nextSuggestionHook(angle) {
+  switch (angle) {
+    case "deeper":   return "Same direction, different role";
+    case "stretch":  return "Different world — see if the pattern holds";
+    case "contrast": return "Try the opposite — helps you triangulate";
+    case "sameLane": return "Same field, different day";
+    default:         return "Worth a look next";
+  }
+}
+
+// ============================================================
 // DASHBOARD
 // ============================================================
 function renderDashboard() {
@@ -7656,6 +7747,16 @@ function renderSim() {
             </div>
           </div>
         ` : ""}
+        ${(() => {
+          const tol = timeToleranceCopy(career.timeTolerance);
+          const grace = career.timeTolerance === "strict" ? 15 : career.timeTolerance === "elastic" ? 45 : 20;
+          return `
+            <div class="mono" style="margin-top:10px;font-size:10.5px;letter-spacing:.12em;color:var(--faint);text-transform:uppercase;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span style="color:${tol.accent};font-weight:700;">${tol.badge}</span>
+              <span style="color:var(--sub);text-transform:none;letter-spacing:.02em;font-family:var(--font-sans);">Off-schedule = <strong style="color:var(--ink);">more than ${grace} minutes</strong> past the end. Below that is normal — nobody hits a schedule exactly.</span>
+            </div>
+          `;
+        })()}
       </div>
 
       ${s.script.intro && s.log.length === 0 ? `
@@ -7720,8 +7821,12 @@ function renderSim() {
 
 // One-time explainer for the day clock. Shown when a shift starts, dismissable
 // for good via the checkbox (stored outside the per-account namespace — it's a
-// UI preference, not progress).
+// UI preference, not progress). The per-career penalty block is ALWAYS refreshed
+// here so a returning user who dismissed the general note earlier still sees
+// today's tolerance if we choose to re-surface the modal for them.
 function renderTimeNote() {
+  const career = state.currentCareer || {};
+  const tol = timeToleranceCopy(career.timeTolerance);
   return `
     <div class="modal-backdrop" data-action="close-time-note">
       <div class="modal time-note" role="dialog" aria-modal="true" aria-labelledby="time-note-title">
@@ -7729,6 +7834,10 @@ function renderTimeNote() {
         <h3 id="time-note-title">The clock is running.</h3>
         <p>Some options show how long they take — <span class="time-note-chip mono">25m</span>, <span class="time-note-chip mono">1h 30m</span>. That's real time out of your day, and the simulation runs on it.</p>
         <p>Go thorough and you'll fall behind. Move fast and you bank time, but you might miss something. Neither is automatically right — <strong>the point is what you choose to spend it on.</strong></p>
+        <div style="margin:18px 0 6px;padding:14px 16px;background:var(--bg-alt);border-left:3px solid ${tol.accent};border-radius:8px;">
+          <div class="mono" style="font-size:10.5px;letter-spacing:.14em;color:${tol.accent};margin-bottom:6px;font-weight:700;">FOR ${esc((career.label || "THIS CAREER").toUpperCase())} · ${tol.badge}</div>
+          <div style="font-size:14px;line-height:1.55;color:var(--ink);">${tol.body}</div>
+        </div>
         <p class="time-note-sub">Your clock sits at the top of the shift, next to how far ahead or behind schedule you are.</p>
         <label class="time-note-check">
           <input type="checkbox" id="time-note-hide" />
@@ -7738,6 +7847,26 @@ function renderTimeNote() {
       </div>
     </div>
   `;
+}
+
+// Per-career copy for the time-tolerance block. Numbers here are the actual
+// thresholds used inside `timeAdjustment` — keep them in sync when tuning.
+function timeToleranceCopy(tolerance) {
+  if (tolerance === "strict") return {
+    badge: "STRICT CLOCK",
+    accent: "var(--red)",
+    body: `The day has a hard end. If you finish <strong>more than 15 minutes</strong> past when the shift is supposed to end, your score starts to drop — up to <strong>−10 points</strong> for a badly blown day (about 2h 30m past the end). Being genuinely ahead of schedule helps up to <strong>+5</strong>. In this career, running long <em>is</em> a call — and a costly one.`,
+  };
+  if (tolerance === "elastic") return {
+    badge: "ELASTIC CLOCK",
+    accent: "var(--green)",
+    body: `This job runs long by nature — the work <em>is</em> taking your time. Only a real overrun (<strong>more than 45 minutes</strong> past the end) starts to cost you, and even then only lightly (max <strong>−3</strong>). Rushing isn't rewarded here.`,
+  };
+  return {
+    badge: "NORMAL CLOCK",
+    accent: "var(--amber)",
+    body: `Time is part of the score, but there's room. You'd need to finish <strong>more than 20 minutes</strong> past the end for it to start costing you, up to <strong>−6 points</strong>. Genuinely banking time helps up to <strong>+3</strong>.`,
+  };
 }
 
 // ============================================================
@@ -7759,6 +7888,7 @@ function renderVerdict() {
     { k: "Watch out for", v: (verdict.drained && verdict.drained[0]) || "—", accent: false },
     { k: "Best fit for",  v: verdict.fitFor || "—", accent: true },
   ];
+  const nextSuggestions = getNextCareerSuggestions(career, verdict, 2);
   return `
     ${renderNav()}
     <div class="container wide rise">
@@ -7774,6 +7904,22 @@ function renderVerdict() {
         <h1 class="verdict-headline" style="max-width:640px;margin:18px auto 0;">${esc(verdict.headline)}</h1>
         ${verdict.dayRead ? `<p style="font-size:16px;line-height:1.6;color:var(--sub);max-width:560px;margin:14px auto 0;">${esc(verdict.dayRead)}</p>` : ""}
       </div>
+
+      <!-- Try this career next -->
+      ${nextSuggestions.length ? `
+        <div class="mb-lg" style="max-width:720px;margin-left:auto;margin-right:auto;">
+          <div class="mono" style="font-size:11px;letter-spacing:.16em;color:var(--brand);text-transform:uppercase;margin-bottom:12px;text-align:center;font-weight:700;">Try one of these next →</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(260px, 1fr));gap:12px;">
+            ${nextSuggestions.map(s => `
+              <button class="card" data-action="start-sim" data-career-id="${esc(s.career.id)}" style="text-align:left;padding:18px 20px;cursor:pointer;border:1px solid var(--line);background:var(--bg);transition:all .15s ease;font-family:inherit;color:inherit;display:flex;flex-direction:column;gap:6px;" onmouseover="this.style.borderColor='var(--brand)';this.style.transform='translateY(-1px)';" onmouseout="this.style.borderColor='var(--line)';this.style.transform='none';">
+                <div class="mono" style="font-size:10px;letter-spacing:.14em;color:var(--faint);text-transform:uppercase;">${esc(s.career.subgroup || s.career.group || "")}</div>
+                <div style="font-family:var(--font-sans);font-weight:700;font-size:17px;letter-spacing:-0.01em;line-height:1.3;">${esc(s.career.label)}</div>
+                <div style="font-size:13px;color:var(--sub);line-height:1.45;">${esc(nextSuggestionHook(s.angle))}</div>
+              </button>
+            `).join("")}
+          </div>
+        </div>
+      ` : ""}
 
       <!-- 3-up quick read -->
       <div class="verdict-quick mb-lg">
@@ -8942,6 +9088,16 @@ function softRender() {
   const scrollY = window.scrollY;
   app.innerHTML = html;
   window.scrollTo({ top: scrollY });
+  // On sim, follow the latest scene into view so the reader isn't stuck
+  // looking at earlier entries when new content appears below. Prefer the
+  // "now" scene; fall back to the loading spinner while it fetches.
+  if (state.screen === "sim") {
+    requestAnimationFrame(() => {
+      const target = document.querySelector(".sim-entry.now")
+                  || document.querySelector(".sim-entry.loading");
+      if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }
   persist();
 }
 
