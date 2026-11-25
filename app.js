@@ -10664,6 +10664,10 @@ document.addEventListener("click", (e) => {
     state.quizAnswers = { ...state.quizAnswers, [key]: {} };
     // Retaking a quiz means the report is stale
     state.report = null;
+    // Persist the cleared state (this path used to rely on go(), which doesn't
+    // save) so a retake is consistent across reload rather than resurrecting the
+    // old answers from storage.
+    persist();
     go(`quiz:${key}`);
   }
   else if (action === "quiz-nav") {
