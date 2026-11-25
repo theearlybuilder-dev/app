@@ -6891,6 +6891,17 @@ function persist() {
 // call flushCloudSync() to bypass the debounce — losing a sim because the
 // user closed the tab within 1.5s is not acceptable.
 let _cloudSyncTimer = null;
+// Cloud writes use setDoc(merge:true), which REPLACES array fields (completedSims,
+// etc.) wholesale rather than merging them. So ANY sync fired while state is empty
+// — e.g. a cold return where loadData() blipped and left completedSims = [] — would
+// overwrite the user's real cloud array with []. That is how FINISHED sims were
+// vanishing after "logging off for a while": not a failed save, a destructive one.
+// Guard: never write to the cloud until a load has actually SUCCEEDED (or the
+// account was just created). Until then persist() still saves to localStorage, and
+// the next successful load merges that local work back up — so nothing is lost and
+// nothing good is ever clobbered.
+let _cloudHydrated = false;
+function markCloudHydrated() { _cloudHydrated = true; }
 function _syncPayload() {
   return {
     profile: state.user || null,
@@ -6905,6 +6916,8 @@ function _syncPayload() {
 }
 function scheduleCloudSync() {
   if (!window.EB || !window.EB.currentUser || !window.EB.currentUser()) return;
+  // Don't risk clobbering good cloud data with an unhydrated (empty) state.
+  if (!_cloudHydrated) return;
   if (_cloudSyncTimer) clearTimeout(_cloudSyncTimer);
   _cloudSyncTimer = setTimeout(() => {
     _cloudSyncTimer = null;
@@ -6913,6 +6926,7 @@ function scheduleCloudSync() {
 }
 async function flushCloudSync() {
   if (!window.EB || !window.EB.currentUser || !window.EB.currentUser()) return { ok: false, error: "no user" };
+  if (!_cloudHydrated) return { ok: false, error: "not hydrated" };
   if (_cloudSyncTimer) { clearTimeout(_cloudSyncTimer); _cloudSyncTimer = null; }
   return _doCloudSave(_syncPayload());
 }
@@ -10395,6 +10409,13 @@ document.addEventListener("click", (e) => {
     // Save this user's data under their namespace before clearing state
     persist();
     if (window.EB) { try { window.EB.signOut(); } catch {} }
+    // Signing out ends the hydrated session: cancel any pending debounced sync
+    // (its payload would be built AFTER the reset below, i.e. empty) and require
+    // the next account to re-load before it may write. The data just saved by
+    // persist() lives in this user's namespaced localStorage and merges back up
+    // on their next sign-in.
+    if (_cloudSyncTimer) { clearTimeout(_cloudSyncTimer); _cloudSyncTimer = null; }
+    _cloudHydrated = false;
     state.user = null;
     // Reset in-memory state to what the guest would see
     state.quizAnswers = store.get(dataKey("quizAnswers", null), {});
@@ -10507,11 +10528,15 @@ document.addEventListener("click", (e) => {
           state.onboarded = inferOnboardedFromCloud(cloud);
           state.onboardingPath = cloud.onboardingPath || null;
           state.onboardingStep = typeof cloud.onboardingStep === "number" ? cloud.onboardingStep : 0;
+          // Load succeeded — safe to sync to the cloud from here on.
+          markCloudHydrated();
           const localHadExtra =
             state.completedSims.length > ((cloud.completedSims || []).length) ||
             Object.keys(state.quizAnswers).length > Object.keys(cloud.quizAnswers || {}).length;
           if (localHadExtra) flushCloudSync();
         } else {
+          // Cloud read failed right after sign-in — keep cloud sync paused
+          // (not hydrated) so we never overwrite real data with empty state.
           state.user = fallbackProfile;
         }
         if (!state.user) {
@@ -10575,6 +10600,9 @@ document.addEventListener("click", (e) => {
           state.onboarded = false;
           state.onboardingPath = null;
           state.onboardingStep = 0;
+          // Brand-new account — the empty doc we just created IS the source of
+          // truth, so syncing from here is correct.
+          markCloudHydrated();
           trackEvent("onboarding_start");
           go("welcome");
         } else {
@@ -10598,12 +10626,22 @@ document.addEventListener("click", (e) => {
             state.onboarded = inferOnboardedFromCloud(cloud);
             state.onboardingPath = cloud.onboardingPath || null;
             state.onboardingStep = typeof cloud.onboardingStep === "number" ? cloud.onboardingStep : 0;
+            // Load succeeded — safe to sync to the cloud from here on.
+            markCloudHydrated();
             const localHadExtra =
               state.completedSims.length > ((cloud.completedSims || []).length) ||
               Object.keys(state.quizAnswers).length > Object.keys(cloud.quizAnswers || {}).length;
             if (localHadExtra) flushCloudSync();
           } else {
+            // Cloud read failed right after sign-in. Stay unhydrated so a later
+            // sync can't overwrite the user's real cloud data with empty state,
+            // and surface whatever this browser has locally in the meantime.
             state.user = { name: email.split("@")[0], email, grade: "10", joined: new Date().toISOString() };
+            state.quizAnswers = mergeQuizAnswers(store.get(dataKey("quizAnswers", email), {}), state.quizAnswers);
+            state.completedSims = mergeCompletedSims(store.get(dataKey("sims", email), []), state.completedSims);
+            state.report = state.report || loadReport(email);
+            const _localD = store.get(dataKey("dismissed", email), []);
+            if (_localD.length) state.dismissedCareers = _localD;
             state.onboarded = true;
           }
           go("dashboard");
@@ -10772,6 +10810,8 @@ document.addEventListener("keydown", (e) => {
           state.onboarded = inferOnboardedFromCloud(cloud);
           state.onboardingPath = cloud.onboardingPath || null;
           state.onboardingStep = typeof cloud.onboardingStep === "number" ? cloud.onboardingStep : 0;
+          // Load succeeded — safe to let syncs write to the cloud from here on.
+          markCloudHydrated();
           // If local had anything cloud didn't, push it up right away so the
           // merged view is durable — otherwise the next hydrate from another
           // device would still see the old cloud state.
@@ -10779,6 +10819,26 @@ document.addEventListener("keydown", (e) => {
             state.completedSims.length > (cloud.completedSims || []).length ||
             Object.keys(state.quizAnswers).length > Object.keys(cloud.quizAnswers || {}).length;
           if (localHadExtra) flushCloudSync();
+        } else {
+          // Cloud read FAILED or returned nothing for a signed-in user. This is
+          // the dangerous moment the old code had no guard for. Do NOT mark
+          // hydrated — that keeps scheduleCloudSync/flushCloudSync from writing
+          // our empty state over the user's real cloud data. Show whatever this
+          // browser has locally so they aren't staring at a wiped dashboard, and
+          // leave the cloud untouched until a later load succeeds.
+          const _email = fbUser?.email || state.user?.email || null;
+          state.user = state.user || {
+            name: fbUser.displayName || (fbUser.email || "").split("@")[0],
+            email: fbUser.email,
+            grade: "10",
+            joined: new Date().toISOString(),
+          };
+          state.quizAnswers = mergeQuizAnswers(store.get(dataKey("quizAnswers", _email), {}), state.quizAnswers);
+          state.completedSims = mergeCompletedSims(store.get(dataKey("sims", _email), []), state.completedSims);
+          state.report = state.report || loadReport(_email);
+          const _localD = store.get(dataKey("dismissed", _email), []);
+          if (_localD.length) state.dismissedCareers = _localD;
+          console.warn("[boot] cloud load returned empty — showing local data, cloud sync paused until a load succeeds");
         }
         if (googleRedirect) {
           if (googleRedirect.isNew) {
