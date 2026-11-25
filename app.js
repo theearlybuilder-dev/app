@@ -50,6 +50,11 @@ const CAREERS = [
   { id: "datasci", label: "Data Scientist", group: "Tech & Science", subgroup: "Data, AI & Research", plain: "Turns messy data into decisions. Half statistician, half storyteller.", tag: "analytics team at a product company", timeTolerance: "normal" },
   { id: "researchsci", label: "Research Scientist", group: "Tech & Science", subgroup: "Data, AI & Research", plain: "Publishes new science. Grants, papers, and long payoffs.", tag: "R&D lab / university", timeTolerance: "elastic" },
 
+  // Natural Sciences
+  { id: "marinebio", label: "Marine Biologist", group: "Tech & Science", subgroup: "Natural Sciences", plain: "Studies life in the ocean — reefs, whales, plankton. Part boat and wetsuit, part lab and grant forms.", tag: "reef ecologist, research institute", timeTolerance: "normal" },
+  { id: "forensic", label: "Forensic Scientist", group: "Tech & Science", subgroup: "Natural Sciences", plain: "Tests the evidence from crimes — DNA, blood, fibres — then defends it in court. Slow and careful, nothing like TV.", tag: "government crime lab", timeTolerance: "strict" },
+  { id: "climate", label: "Climate Scientist", group: "Tech & Science", subgroup: "Natural Sciences", plain: "Measures how the planet is changing and what it means. Half data and models, half trying to be heard.", tag: "climate research institute", timeTolerance: "normal" },
+
   // Design & Architecture
   { id: "designer", label: "Product Designer", group: "Tech & Science", subgroup: "Design & Architecture", plain: "Designs how apps look and feel. Sketches, prototypes, lots of feedback.", tag: "UX/UI at a product startup", timeTolerance: "normal" },
   { id: "architect", label: "Architect", group: "Creative", subgroup: "Design & Architecture", plain: "Designs buildings people will live and work in for decades.", tag: "design firm, urban projects", timeTolerance: "elastic" },
@@ -96,6 +101,7 @@ const CAREER_SUBGROUPS = [
   "Marketing & Brand",
   "Software & Engineering",
   "Data, AI & Research",
+  "Natural Sciences",
   "Design & Architecture",
   "Medicine & Health",
   "Law, Policy & Public Service",
@@ -112,6 +118,7 @@ const SUBGROUP_WHY = {
   "Marketing & Brand": "You care about how things feel to real people and can hold creative and analytical in the same head.",
   "Software & Engineering": "You'd rather build a working system than talk about one, and you don't mind long stretches of quiet focus.",
   "Data, AI & Research": "You want to understand things deeply and are patient enough for long feedback loops.",
+  "Natural Sciences": "You want to understand the real world — oceans, crimes, the climate — and you're patient with slow, careful proof that pays off years later.",
   "Design & Architecture": "You care how things look, feel, and work — and can hold shape, function, and constraint at once.",
   "Medicine & Health": "You want to help people in a concrete, physical way and can hold responsibility under pressure.",
   "Law, Policy & Public Service": "You care about rules and their consequences, and can argue precisely without losing the plot.",
@@ -119,12 +126,12 @@ const SUBGROUP_WHY = {
   "Education & Coaching": "You get real satisfaction from someone else getting better because of you.",
   "Craft & Trades": "You'd rather make something real with your hands than move ideas around on a screen.",
 };
-const SIM_READY = new Set(["ib", "swe", "doctor", "founder", "marketing", "teacher", "ml", "law", "chef", "consult", "architect", "econ", "quant", "journalist", "director", "designer", "pm", "astro", "fashion"]);
+const SIM_READY = new Set(["ib", "swe", "doctor", "founder", "marketing", "teacher", "ml", "law", "chef", "consult", "architect", "econ", "quant", "journalist", "director", "designer", "pm", "astro", "fashion", "marinebio", "forensic", "climate"]);
 
 const INTERESTS_QUIZ = {
   key: "interests",
   title: "What actually interests you?",
-  subtitle: "12 quick questions. No wrong answers.",
+  subtitle: "15 quick questions. No wrong answers.",
   scale: ["Not me at all", "Kinda not me", "Neutral", "Kinda me", "Very me"],
   items: [
     { q: "I like breaking down messy problems into logical steps." },
@@ -140,6 +147,12 @@ const INTERESTS_QUIZ = {
     { q: "I lose track of time when I'm making art, music, or writing." },
     { q: "I want to understand how something works, not just use it." },
     { q: "I get pulled into arguments about what's fair and how rules should actually work." },
+    // Domain interest — without these two, tech and finance careers could only
+    // be inferred from generic logic/money signals, so anyone who rated
+    // themselves sharp and wanted to earn well got ML/quant with zero actual
+    // interest in code or markets.
+    { q: "I'd happily spend a free afternoon coding, building an app, or tinkering with a computer." },
+    { q: "I follow the stock market, investing, or how companies make money — for fun, not because I have to." },
   ],
 };
 
@@ -231,6 +244,8 @@ const QUIZ_TAGS = {
     { entrepreneurial: 2, social: 1 }, { creative: 2 }, { investigative: 2 },
     // New: fairness/rules pull — also reinforces investigative curiosity.
     { justice_systems: 2, investigative: 1 },
+    // Domain interests: code/tech and markets/money.
+    { tech: 2 }, { markets: 2 },
   ],
   strengths: [
     { logic: 2 }, { writing: 2 }, { speaking: 2 }, { creativity: 2 },
@@ -305,7 +320,8 @@ const CAREER_FIT = {
     ["values","money",1,5],["values","growth",1,3],["values","feedback_speed",1,3],
     ["values","prestige",1,2],["values","stability",-1,3],["values","balance",-1,2],
     ["weaknesses","focus_bad",-1,5],["weaknesses","procrastination",-1,2],
-    ["workstyle","solo",1,2],["workstyle","detail",1,2],["workstyle","specialist",1,2],
+    // The P&L is the job — someone who wants "steady, safe wins" will hate it.
+    ["workstyle","solo",1,2],["workstyle","detail",1,2],["workstyle","specialist",1,2],["workstyle","risk",1,4],
   ],
   founder: [
     // DEFINING: entrepreneurial interest, leadership, freedom-value. These are
@@ -386,6 +402,39 @@ const CAREER_FIT = {
     ["values","feedback_speed",-1,4],
     ["weaknesses","focus_bad",-1,4],["weaknesses","boredom",-1,4],["weaknesses","procrastination",-1,2],
     ["workstyle","solo",1,2],["workstyle","theory",1,5],["workstyle","careful",1,2],["workstyle","specialist",1,2],
+  ],
+  marinebio: [
+    // DEFINING: investigative interest (the questions), practical (fieldwork is
+    // physical, hands-on), impact (why people stay for the pay). MUST tolerate
+    // low money + short contracts the way astro must tolerate academia.
+    ["interests","investigative",1,6],["interests","practical",1,4],["interests","analytical",1,2],
+    ["strengths","focus",1,4],["strengths","hands",1,3],["strengths","writing",1,3],["strengths","logic",1,2],
+    ["values","impact",1,4],["values","growth",1,3],["values","freedom",1,2],
+    ["values","money",-1,4],["values","stability",-1,4],["values","prestige",-1,1],["values","feedback_speed",-1,4],
+    ["weaknesses","boredom",-1,4],["weaknesses","focus_bad",-1,3],["weaknesses","procrastination",-1,2],
+    ["workstyle","theory",1,3],["workstyle","careful",1,3],["workstyle","doing",1,2],["workstyle","specialist",1,2],
+  ],
+  forensic: [
+    // DEFINING: detail (a contaminated sample or broken chain of custody voids
+    // everything), focus, investigative. Stability is a real draw (government
+    // lab). variety goes NEGATIVE — it's the same careful procedure all day.
+    ["interests","investigative",1,5],["interests","analytical",1,3],["interests","practical",1,2],
+    ["strengths","logic",1,4],["strengths","focus",1,5],["strengths","speaking",1,2],
+    ["values","stability",1,4],["values","impact",1,3],["values","money",-1,1],
+    ["values","variety",-1,3],["values","prestige",-1,1],["values","feedback_speed",-1,2],
+    ["weaknesses","detail_bad",-1,6],["weaknesses","boredom",-1,4],["weaknesses","procrastination",-1,3],
+    ["workstyle","structured",1,3],["workstyle","careful",1,4],["workstyle","detail",1,4],["workstyle","specialist",1,2],["workstyle","solo",1,1],
+  ],
+  climate: [
+    // DEFINING: impact (the defining driver — nobody does this for the pay),
+    // investigative, analytical. Writing + speaking matter: half the job is
+    // being believed. Slow feedback (feedback_speed negative).
+    ["interests","investigative",1,5],["interests","analytical",1,4],["interests","practical",1,1],
+    ["strengths","logic",1,4],["strengths","writing",1,4],["strengths","focus",1,3],["strengths","speaking",1,3],
+    ["values","impact",1,6],["values","growth",1,3],["values","freedom",1,1],["values","prestige",1,1],
+    ["values","money",-1,2],["values","feedback_speed",-1,4],
+    ["weaknesses","focus_bad",-1,3],["weaknesses","procrastination",-1,2],
+    ["workstyle","theory",1,4],["workstyle","careful",1,3],["workstyle","bigpicture",1,2],["workstyle","specialist",1,1],
   ],
   doctor: [
     // DEFINING: focus (long shifts, hard cases), investigative (diagnosis is a
@@ -783,25 +832,50 @@ const CAREER_FIT = {
 // NOTE: values entries are deliberately NOT allowed here — they all live in
 // CAREER_FIT above so a career's values can be read in one place. Adding a
 // ["values",...] row here would double-count against the base vector.
+// pattern_rec is capped at 3-4 for careers that already weight logic 5-6: its
+// quiz item also feeds logic and it cross-blends from logic, so a high weight
+// here triple-counts one generic, flattering self-rating. At 5-6 that single
+// question was the biggest lever on quant/ML fit (+13 pts) for everyone.
+// tech / markets are the domain-interest items — the only direct evidence that
+// someone actually wants to work with code or money markets.
 const CAREER_FIT_EXT = {
   // Finance & Markets
-  quant:      [["strengths","pattern_rec",1,6]],
-  trader:     [["strengths","pattern_rec",1,4]],
-  actuary:    [["strengths","pattern_rec",1,3]],
+  quant:      [["strengths","pattern_rec",1,3],["interests","markets",1,6],["interests","tech",1,3]],
+  trader:     [["strengths","pattern_rec",1,3],["interests","markets",1,6]],
+  actuary:    [["strengths","pattern_rec",1,3],["interests","markets",1,2]],
+  ib:         [["interests","markets",1,5]],
+  accountant: [["interests","markets",1,2]],
+
+  // Strategy & Consulting
+  consult:    [["interests","markets",1,2]],
+  strategist: [["interests","markets",1,2]],
+
+  // Entrepreneurship & Product
+  vc:         [["interests","markets",1,4],["interests","tech",1,2]],
+  pm:         [["interests","tech",1,3]],
+  growth:     [["interests","tech",1,2]],
 
   // Software & Engineering
-  secureng:   [["strengths","pattern_rec",1,5]],
+  swe:        [["interests","tech",1,6]],
+  dataeng:    [["interests","tech",1,5]],
+  secureng:   [["strengths","pattern_rec",1,4],["interests","tech",1,6]],
 
   // Data, AI & Research
-  ml:         [["strengths","pattern_rec",1,5]],
-  datasci:    [["strengths","pattern_rec",1,5]],
+  ml:         [["strengths","pattern_rec",1,3],["interests","tech",1,6]],
+  datasci:    [["strengths","pattern_rec",1,3],["interests","tech",1,4]],
+  econ:       [["interests","markets",1,4]],
   astro:      [["strengths","pattern_rec",1,3]],
+
+  // Natural Sciences
+  marinebio:  [["strengths","pattern_rec",1,3],["interests","tech",1,2]],
+  forensic:   [["interests","justice_systems",1,5],["strengths","pattern_rec",1,4],["weaknesses","emotional_carry",-1,2]],
+  climate:    [["interests","tech",1,4],["strengths","pattern_rec",1,3],["interests","justice_systems",1,2]],
 
   // Design & Architecture
   designer:   [["strengths","spatial",1,3]],
   architect:  [["strengths","spatial",1,6]],
   indusdesign:[["strengths","spatial",1,5]],
-  gamedesign: [["strengths","spatial",1,3]],
+  gamedesign: [["strengths","spatial",1,3],["interests","tech",1,3]],
   fashion:    [["strengths","spatial",1,4]],
 
   // Medicine & Health
@@ -842,6 +916,7 @@ const DIM_LABELS = {
     social: "connecting with people", practical: "hands-on building",
     entrepreneurial: "starting new things", investigative: "deep understanding",
     justice_systems: "fairness and how rules work",
+    tech: "coding and technology", markets: "markets and money",
   },
   strengths: {
     logic: "logic and reasoning", writing: "writing clearly",
@@ -935,46 +1010,79 @@ const CROSS_BLEND = {
   },
 };
 
+// How much of a person's overall answer level to remove before career
+// matching. People answer Likert scales in very different styles — some rate
+// everything 4-5, some everything 2-3 — and matching on absolute levels let
+// that style pick the career (all-high answers → Product Designer ~90% of the
+// time, because it has almost no "must be LOW on X" weights). Centering each
+// quiz on the person's own average makes matching run on what stands out FOR
+// THEM. Partial, not full, so a genuinely all-round-strong profile still
+// counts for something.
+const RESPONSE_STYLE_CENTERING = 0.75;
+
+// Cross-blend reads from a snapshot of the pre-blend scores. Blending in place
+// made the result order-dependent and let paired dims compound (logic nudged
+// analytical, then the already-nudged analytical nudged logic's neighbours).
+function applyCrossBlend(dims) {
+  const snap = {};
+  for (const cat of Object.keys(dims)) snap[cat] = { ...dims[cat] };
+  for (const [category, dimBlends] of Object.entries(CROSS_BLEND)) {
+    for (const [dim, sources] of Object.entries(dimBlends)) {
+      if (snap[category][dim] === undefined) continue;
+      let adj = 0;
+      for (const [srcCat, srcDim, w] of sources) {
+        const v = snap[srcCat]?.[srcDim];
+        if (v === undefined) continue;
+        adj += (v - 50) * w;
+      }
+      dims[category][dim] = Math.max(0, Math.min(100, Math.round(snap[category][dim] + adj)));
+    }
+  }
+  return dims;
+}
+
 function scoreDimensions() {
   const dims = { interests: {}, strengths: {}, weaknesses: {}, values: {}, workstyle: {} };
+  const rel = { interests: {}, strengths: {}, weaknesses: {}, values: {}, workstyle: {} };
   for (const key of ["interests","strengths","weaknesses","values"]) {
     const tags = QUIZ_TAGS[key];
     const ans = state.quizAnswers[key] || {};
     const raw = {}, maxRaw = {};
+    let ansSum = 0, ansCount = 0;
     for (let i = 0; i < tags.length; i++) {
       if (ans[i] === undefined) continue;
+      ansSum += ans[i]; ansCount++;
       for (const [dim, weight] of Object.entries(tags[i])) {
         maxRaw[dim] = (maxRaw[dim] || 0) + 4 * weight;
         raw[dim] = (raw[dim] || 0) + ans[i] * weight;
       }
     }
+    // Person's average answer on this quiz as a 0-100 level; 50 = scale midpoint.
+    const levelShift = ansCount ? (ansSum / ansCount / 4 * 100 - 50) * RESPONSE_STYLE_CENTERING : 0;
     for (const dim of Object.keys(maxRaw)) {
-      dims[key][dim] = maxRaw[dim] ? Math.round((raw[dim] || 0) / maxRaw[dim] * 100) : 0;
+      const score = maxRaw[dim] ? (raw[dim] || 0) / maxRaw[dim] * 100 : 0;
+      dims[key][dim] = Math.round(score);
+      rel[key][dim] = Math.max(0, Math.min(100, Math.round(score - levelShift)));
     }
   }
   const wsAns = state.quizAnswers.workstyle || {};
   const wsQuiz = QUIZZES.find(q => q.key === "workstyle");
   for (let i = 0; i < wsQuiz.items.length; i++) {
-    if (wsAns[i]) dims.workstyle[wsAns[i]] = 1;
+    if (wsAns[i]) dims.workstyle[wsAns[i]] = rel.workstyle[wsAns[i]] = 1;
   }
-  for (const [category, dimBlends] of Object.entries(CROSS_BLEND)) {
-    for (const [dim, sources] of Object.entries(dimBlends)) {
-      if (dims[category][dim] === undefined) continue;
-      let adj = 0;
-      for (const [srcCat, srcDim, w] of sources) {
-        const v = dims[srcCat]?.[srcDim];
-        if (v === undefined) continue;
-        adj += (v - 50) * w;
-      }
-      dims[category][dim] = Math.max(0, Math.min(100, Math.round(dims[category][dim] + adj)));
-    }
-  }
+  applyCrossBlend(dims);
+  applyCrossBlend(rel);
+  // `dims` keeps the absolute scores users see ("money: 88%"); career matching
+  // uses the style-corrected view. Non-enumerable so code iterating the
+  // categories of `dims` never trips over it.
+  Object.defineProperty(dims, "_rel", { value: rel, enumerable: false });
   return dims;
 }
 
 function fitCareer(careerId, dims) {
   const fit = CAREER_FIT[careerId];
   if (!fit) return 50;
+  dims = dims._rel || dims;
   let numerator = 0, denominator = 0;
   for (const [group, dim, dir, weight] of fit) {
     let userVal;
@@ -1560,9 +1668,9 @@ function getWatchouts(dims) {
 function whyCareerFits(careerId, dims) {
   const fit = CAREER_FIT[careerId];
   const aligned = fit.filter(([g, d, dir]) => dir === 1).map(([g, d, dir, w]) => {
-    const uv = g === "workstyle" ? (dims.workstyle[d] ? 100 : 0) : (dims[g][d] || 0);
+    const uv = g === "workstyle" ? (dims.workstyle[d] ? 100 : 0) : dims[g][d];
     return { g, d, w, uv, score: uv * w };
-  }).filter(x => x.uv >= 40).sort((a, b) => b.score - a.score);
+  }).filter(x => x.uv !== undefined && x.uv >= 40).sort((a, b) => b.score - a.score);
   if (aligned.length === 0) return "A moderate overall match — not your strongest signal, but not a bad fit.";
   const top = aligned[0];
   const label = top.g === "workstyle" ? "preferred way of working" : (DIM_LABELS[top.g]?.[top.d] || top.d);
@@ -1577,13 +1685,20 @@ function whyAvoid(careerId, dims) {
   // clash dims (dir=-1) count only if uv is genuinely high (>50). A big weight
   // on a requirement the user actually meets is NOT a reason to avoid.
   const misaligned = fit.map(([g, d, dir, w]) => {
-    const uv = g === "workstyle" ? (dims.workstyle[d] ? 100 : 0) : (dims[g][d] || 0);
+    // An unanswered dim is unknown, not zero — never cite it as a mismatch.
+    const uv = g === "workstyle" ? (dims.workstyle[d] ? 100 : 0) : dims[g][d];
     const alignment = dir === 1 ? uv : 100 - uv;
-    const real = dir === 1 ? uv < 50 : uv > 50;
+    const real = uv !== undefined && (dir === 1 ? uv < 50 : uv > 50);
     return { g, d, dir, w, uv, gap: (100 - alignment) * w, real };
   }).filter(x => x.real).sort((a, b) => b.gap - a.gap);
   const top = misaligned[0];
   if (!top) return "A weak overall match — no single dealbreaker, just doesn't play to your strengths.";
+  if (top.g === "workstyle") {
+    const opts = QUIZZES.find(q => q.key === "workstyle").items.flatMap(it => it.opts);
+    const want = opts.find(o => o.tag === top.d)?.label;
+    const picked = opts.find(o => o.tag === WORKSTYLE_OPPOSITE[top.d])?.label;
+    if (want && picked) return `Rewards "${want.toLowerCase()}" — you picked "${picked.toLowerCase()}".`;
+  }
   const label = top.g === "workstyle" ? "way of working" : (DIM_LABELS[top.g]?.[top.d] || top.d);
   if (top.dir === 1) return `Needs strong ${label}, which scored low for you.`;
   return `Would clash with your ${label}.`;
@@ -1637,6 +1752,9 @@ function generatePlan(scoredCareers, dims) {
     architect: "Sketch or model your dream building for a real site near you. Study one architect you admire deeply.",
     chef: "Work in a real kitchen for a week (even a small café) during vacation. See if the pace suits you.",
     fashion: "Take one garment you own apart at the seams, then rebuild it. Sketch a small capsule (5 pieces) around a real person you know and get them to try the mockups on. Watch what the fabric does that your sketch didn't show.",
+    marinebio: "Spend an hour at a tide pool, river, or aquarium and write down 10 things you notice that most people walk past. Then read one short article on how ocean data is actually collected — and notice if the slow, patient part still appeals.",
+    forensic: "Take one everyday 'what happened here?' — a spill, a scratch, a missing snack — and write the case for it using only what you can see, not what you assume. Then watch one real courtroom cross-examination online and see how hard 'I'm certain' is to defend.",
+    climate: "Pull one month of temperature or rainfall data for your town (it's free online) and chart it against ten years ago. Then try explaining what it does and doesn't prove to someone in three sentences — that gap is the job.",
   }[top.id] || "Find someone who works in your top field and ask for 15 minutes of their time — just one honest conversation.";
 
   // Only use a value-specific plan when the top value clears 55 — otherwise
@@ -4179,6 +4297,394 @@ const SIM_SCRIPTS = {
         },
         choices: [] }
     }
+  },
+
+  marinebio: {
+    intro: "You study coral reefs. A heat wave is cooking the reef you've watched for six years, and the coral is turning bone-white. You have one day of boat time to measure the damage before a storm shuts the water for a week. Your gear is old, your contract ends in three months, and a film crew is on board wanting pretty shots. No right answers — just pick how you'd naturally work.",
+    start: "s1",
+    scenes: {
+      // Four running threads: the boat captain Rui (brief him early and he
+      // watches your back later), the camera housing (dive on a worn seal and
+      // it bites mid-swim), the resort's money, and the volunteer Mara.
+      s1: { time: "7:00 AM",
+        scene: "The dock. Rui is loading the boat. The sky's clear but the weather page says wind by early afternoon. You need a plan for five dive sites.",
+        stat: { label: "One day of water", tone: "neutral" },
+        choices: [
+          { text: "Write the full dive plan now — every site, depth, and minute.", mins: 50, tone: 54, next: "s2" },
+          { text: "Rough order, stay ready to change it on the water.", mins: 20, tone: 84, next: "s2" },
+          { text: "Ask Rui: 'What does a sky like this usually do by lunch?'", mins: 10, tone: 86, sets: { askedRui: true }, next: "s2" }
+        ] },
+      s2: { time: "7:40 AM",
+        scene: "The seal on the underwater camera housing looks worn. If it leaks at depth, the camera floods and you lose today's photo record of the reef.",
+        stat: { label: "Gear you can't trust", tone: "bad" },
+        choices: [
+          { text: "Strip it, re-grease the seal, test it in a bucket first.", mins: 45, tone: 86, sets: { fixedHousing: true }, next: "s3" },
+          { text: "It held last week. Tape it and go.", mins: 5, tone: 28, mark: { id: "riskedHousing", note: "you dived on a worn seal to save forty minutes" }, next: "s3" },
+          { text: "Leave the camera. Count the coral by eye and write it down.", mins: 15, tone: 56, sets: { noCamera: true }, next: "s3" }
+        ] },
+      s3: { time: "8:15 AM",
+        scene: "Email: your funding runs out in three months. A resort chain offers easy money to write a glossy report calling their house reef 'healthy and thriving.'",
+        stat: { label: "Rent vs. the truth", tone: "neutral" },
+        choices: [
+          { text: "Deal with it tonight. The reef can't wait and the offer smells wrong.", mins: 5, tone: 82, next: "s4" },
+          { text: "'I'll do it — with the real numbers, even if you don't like them.'", mins: 20, tone: 80, sets: { honestReport: true }, next: "s4" },
+          { text: "Take it and write what they want. You need to eat.", mins: 15, tone: 24, mark: { id: "soldReport", note: "you agreed to call a sick reef healthy for the money" }, next: "s4" }
+        ] },
+      s4: { time: "9:00 AM",
+        scene: "Mara, a first-time volunteer, is green and shaking on the back deck. First dive in twenty minutes and she won't say she's scared.",
+        stat: { label: "Someone's scared", tone: "neutral" },
+        choices: [
+          { text: "Sit with her, run the hand signals again, slow her breathing.", mins: 25, tone: 86, sets: { calmedMara: true }, next: "s5" },
+          { text: "'Stay on the boat and log numbers for me. No shame in that.'", mins: 10, tone: 74, next: "s5" },
+          { text: "'You'll be fine once you're under.' Gear up.", mins: 5, tone: 38, mark: { id: "rushedMara", note: "you sent a frightened first-timer down without settling her" }, next: "s5" }
+        ] },
+      s5: { time: "9:30 AM",
+        scene: (ctx) => ctx.has("riskedHousing")
+          ? "You drop in. The reef is worse than the photos — half of it bleached white. Ten minutes down, a bead of water creeps inside the camera housing."
+          : ctx.has("noCamera")
+            ? "You drop in. The reef is worse than the photos — half of it bleached white. No camera, so every number lives in the notebook strapped to your wrist."
+            : "You drop in. The reef is worse than the photos — half of it bleached white. Forty minutes of air, and the camera is working.",
+        stat: { label: "Half of it, gone", tone: "bad" },
+        choices: (ctx) => {
+          if (ctx.has("riskedHousing")) return [
+            { text: "Surface now and save the flooding camera. Lose the swim.", mins: 20, tone: 58, mark: { id: "lostData", note: "the worn seal flooded and cut your dive short" }, next: "s6" },
+            { text: "Keep swimming — grab the worst patch before it dies completely.", mins: 20, tone: 50, mark: { id: "lostData", note: "the camera drowned mid-swim and took half your photos" }, next: "s6" }
+          ];
+          const arr = [
+            { text: "Swim the whole line, measure every section properly.", mins: 40, tone: 86, sets: { fullSurvey: true }, next: "s6" },
+            { text: "Grab the worst patch only — it tells the story fastest.", mins: 20, tone: 48, next: "s6" }
+          ];
+          if (!ctx.has("noCamera")) arr.splice(1, 0, { text: "Photograph fast, measure later from the pictures.", mins: 25, tone: 72, next: "s6" });
+          return arr;
+        } },
+      s6: { time: "10:45 AM",
+        scene: "Back on deck. The film crew wants you to hold up a bright, healthy coral and smile — a 'hopeful shot' — framed so the bleached reef behind you doesn't show.",
+        stat: { label: "A pretty lie", tone: "neutral" },
+        choices: [
+          { text: "'I'll show you the real reef. Hope isn't a staged photo.'", mins: 20, tone: 86, sets: { honestFilm: true }, next: "s7" },
+          { text: "Do the shot, then make them film the bleaching too.", mins: 25, tone: 68, next: "s7" },
+          { text: "Give them the smile. The footage funds next year.", mins: 15, tone: 34, mark: { id: "stagedShot", note: "you posed a healthy-reef photo over a dying one" }, next: "s7" }
+        ] },
+      s7: { time: "12:30 PM",
+        scene: "On the last shallow dive you spot it: one patch of coral, still alive and coloured, right in the hottest water. Either it's a tough survivor worth studying — or your thermometer is wrong.",
+        stat: { label: "Too good to be true", tone: "neutral" },
+        choices: [
+          { text: "Mark it, photograph it, check your thermometer before getting excited.", mins: 25, tone: 88, next: (flags) => flags.askedRui ? "s8_tip" : "s8_solo" },
+          { text: "Message the team chat right now: 'survivor coral — anyone seen this?'", mins: 10, tone: 50, next: (flags) => flags.askedRui ? "s8_tip" : "s8_solo" },
+          { text: "Take a tiny cutting to grow and test back in the lab.", mins: 20, tone: 84, sets: { sample: true }, next: (flags) => flags.askedRui ? "s8_tip" : "s8_solo" }
+        ] },
+      s8_solo: { time: "1:40 PM",
+        scene: "Wind's up early and the swell is building. Maybe twenty minutes of safe water left, and two things still on your list. Nobody's watching the horizon but you.",
+        stat: { label: "20 minutes · alone", tone: "bad" },
+        choices: [
+          { text: "Everything into the survivor patch — it's the one thing that matters.", mins: 20, tone: 86, next: "s9" },
+          { text: "Split the time, get thin data on both.", mins: 20, tone: 42, next: "s9" },
+          { text: "Call it now. Safer to come back than botch it half-scared.", mins: 10, tone: 62, next: "s9" }
+        ] },
+      s8_tip: { time: "1:40 PM",
+        scene: "Wind's up early. Rui leans down from the wheel: 'There's a calm pocket behind the point for about fifteen minutes. One clean dive if you want it — your call.'",
+        stat: { label: "15 minutes · a tip-off", tone: "neutral" },
+        choices: [
+          { text: "'Yes — take me to the pocket. One clean dive on the survivor.'", mins: 20, tone: 84, next: "s9" },
+          { text: "'Stay here, I don't want to lose the main site.'", mins: 20, tone: 58, next: "s9" },
+          { text: "'Your call, Rui — you know this water better than me.'", mins: 15, tone: 82, next: "s9" }
+        ] },
+      s9: { time: "3:15 PM",
+        scene: (ctx) => ctx.has("lostData")
+          ? "Anchor up, heading in. You've got thin notes and a drowned camera. Everything you measured today still has to be backed up and written down before you forget why you did it."
+          : "Anchor up, heading in. You've got a boat full of data and no idea yet what it means. It all has to be backed up and written down before you forget the details.",
+        stat: { label: "Day's catch", tone: "neutral" },
+        choices: (ctx) => {
+          const arr = [
+            { text: "Back it up twice, write half a page on how the day went, then rest.", mins: 40, tone: 86, next: "s10" },
+            { text: "Crunch the numbers now while it's fresh. Sleep after.", mins: 90, tone: 56, next: "s10" }
+          ];
+          if (ctx.has("sample"))
+            arr.push({ text: "Email the survivor coral to a lab that can gene-test the cutting you took.", mins: 25, tone: 84, next: "s10" });
+          else
+            arr.push({ text: "Kick yourself for not grabbing a cutting of that survivor coral.", mins: 10, tone: 44, next: "s10" });
+          return arr;
+        } },
+      s10: { time: "8:10 AM (Fri)",
+        scene: (ctx) => {
+          const threads = [];
+          if (ctx.has("soldReport")) threads.push("a report you promised would call a dying reef healthy");
+          else if (ctx.has("honestReport")) threads.push("a report you'll write straight, money or not");
+          if (ctx.has("stagedShot")) threads.push("a staged photo that hides what you saw");
+          else if (ctx.has("honestFilm")) threads.push("footage that shows the reef as it really is");
+          if (ctx.has("rushedMara")) threads.push("a volunteer you pushed under before she was ready");
+          else if (ctx.has("calmedMara")) threads.push("a first-timer who surfaced grinning");
+          if (ctx.has("lostData")) threads.push("a day's photos lost to a seal you didn't fix");
+          else if (ctx.has("fullSurvey")) threads.push("a clean survey of the whole reef");
+          if (ctx.has("sample")) threads.push("one coral that wouldn't die, now growing in a tank");
+          const hid = ctx.has("soldReport") || ctx.has("stagedShot") || ctx.has("lostData");
+          const close = hid
+            ? " Some of what you're carrying off this boat you'd rather nobody checked too closely. This is the job."
+            : " Nothing you're carrying off this boat is something you'd hide. This is the job.";
+          const middle = threads.length ? ` You walk up the jetty with ${oxford(threads)}.` : "";
+          return "The storm hit overnight and the water's shut for a week. The reef you love is half gone and won't come back in your lifetime — but the data might change what gets protected next." + middle + close;
+        },
+        stat: (ctx) => {
+          const debts = [ctx.has("soldReport"), ctx.has("stagedShot"), ctx.has("lostData")].filter(Boolean).length;
+          return debts >= 2 ? { label: "The bill comes due", tone: "bad" }
+            : debts === 0 ? { label: "A day you'd run again", tone: "good" }
+            : { label: "Day 2", tone: "neutral" };
+        },
+        choices: [] }
+    }
+  },
+
+  forensic: {
+    intro: "You're a scientist at a government crime lab. On TV you'd be solving a murder by lunch. Really you have eighty cases waiting, equipment that's always booked, and a defence lawyer this afternoon who's paid to make you look wrong. You test evidence — you don't chase anyone. Today, one small sample could decide whether a real person goes to prison. No right answers — just pick how you'd naturally work.",
+    start: "s1",
+    scenes: {
+      // Three running threads: Detective Okafor (who wants a 'yes' you can't
+      // give), the sample itself (rush it and contamination bites in court),
+      // and the 2 PM hearing on an older case you worked months ago.
+      s1: { time: "8:30 AM",
+        scene: "Eighty case files in the queue. Detective Okafor calls: a break-in that's in the news, and he wants his sample pushed to the front 'today, as a favour.'",
+        stat: { label: "Eighty cases, one shove", tone: "neutral" },
+        choices: [
+          { text: "'It goes in the queue like everyone's. I'll tell you the minute it's done.'", mins: 15, tone: 86, next: "s2" },
+          { text: "Bump it up, but log exactly why, so the order is defensible.", mins: 20, tone: 82, sets: { loggedBump: true }, next: "s2" },
+          { text: "Quietly jump it to the front and say nothing.", mins: 10, tone: 36, mark: { id: "secretBump", note: "you jumped a case for a detective and left no reason on record" }, next: "s2" }
+        ] },
+      s2: { time: "9:15 AM",
+        scene: "The sample is tiny and already half-degraded. You get essentially one clean attempt at it. The bench next to you was used an hour ago and hasn't been wiped.",
+        stat: { label: "One shot at it", tone: "bad" },
+        choices: [
+          { text: "Wipe the whole bench, fresh gloves, new tools, then start.", mins: 35, tone: 88, sets: { cleanBench: true }, next: "s3" },
+          { text: "Looks fine. Lay your kit down and get going — time matters.", mins: 5, tone: 26, mark: { id: "dirtyBench", note: "you worked a one-shot sample on a bench you didn't clean" }, next: "s3" },
+          { text: "Move to the far bench you know is clean, even though it's cramped.", mins: 15, tone: 80, sets: { cleanBench: true }, next: "s3" }
+        ] },
+      s3: { time: "10:30 AM",
+        scene: "Halfway through, you realise you forgot to run the control — the blank test that proves your own kit wasn't carrying someone else's DNA. Redoing it costs you an hour.",
+        stat: { label: "No control run yet", tone: "neutral" },
+        choices: [
+          { text: "Stop and run the control now. Without it, the result means nothing.", mins: 60, tone: 90, sets: { ranControl: true }, next: "s4" },
+          { text: "Finish first, run the control after — if there's time.", mins: 20, tone: 44, mark: { id: "skippedControl", note: "you ran the test without proving your own kit was clean" }, next: "s4" },
+          { text: "Flag it to your supervisor and ask how they want it handled.", mins: 25, tone: 76, sets: { ranControl: true }, next: "s4" }
+        ] },
+      s4: { time: "11:45 AM",
+        scene: "You testify at 2 PM on a different case from months ago. You can prep your old notes now, or keep grinding today's queue.",
+        stat: { label: "Court in two hours", tone: "neutral" },
+        choices: [
+          { text: "Re-read every note so your words match the file exactly.", mins: 50, tone: 86, sets: { prepped: true }, next: "s5" },
+          { text: "Skim the summary. You remember the big strokes.", mins: 15, tone: 50, next: "s5" },
+          { text: "Skip prep — the queue is on fire and the facts are the facts.", mins: 0, tone: 32, mark: { id: "noPrep", note: "you walked toward a cross-examination without opening the file" }, next: "s5" }
+        ] },
+      s5: { time: "12:40 PM",
+        scene: (ctx) => ctx.has("skippedControl") || ctx.has("dirtyBench")
+          ? "The result is in: a partial match to a suspect. But without a clean control and bench, you can't be sure the match isn't your own lab's contamination."
+          : "The result is in: a partial match to a suspect — not a perfect one. It raises the odds it's him, but it is not proof on its own.",
+        stat: { label: "A partial match", tone: "neutral" },
+        choices: [
+          { text: "Write it exactly as it is: 'consistent with, not conclusive.'", mins: 30, tone: 90, sets: { wroteHonest: true }, next: "s6" },
+          { text: "Round it up to 'a match.' Cleaner for everyone reading it.", mins: 15, tone: 22, mark: { id: "overstated", note: "you wrote 'match' when the science only said 'consistent with'" }, next: "s6" },
+          { text: "Write it straight and add a line on exactly what would make it conclusive.", mins: 40, tone: 88, sets: { wroteHonest: true }, next: "s6" }
+        ] },
+      s6: { time: "1:15 PM",
+        scene: "Okafor reads it over your shoulder. 'So it's him, right? I can make the arrest?' He wants a yes you don't have.",
+        stat: { label: "The push for 'yes'", tone: "bad" },
+        choices: [
+          { text: "'It's consistent with him. That's what I can say — no more.'", mins: 15, tone: 88, next: (flags) => flags.loggedBump ? "s7_clean" : "s7" },
+          { text: "'Probably. Off the record.' Give him the nod he wants.", mins: 10, tone: 28, mark: { id: "gaveNod", note: "you told a detective 'probably him' off the record" }, next: (flags) => flags.loggedBump ? "s7_clean" : "s7" },
+          { text: "Walk him through what 'partial match' actually means, slowly.", mins: 25, tone: 84, next: (flags) => flags.loggedBump ? "s7_clean" : "s7" }
+        ] },
+      s7: { time: "1:35 PM",
+        scene: "A second sample arrives stamped URGENT from a third detective. Your queue hasn't moved and you leave for court in twenty-five minutes.",
+        stat: { label: "Another front-of-line favour", tone: "neutral" },
+        choices: [
+          { text: "'It joins the queue. Everyone's case is urgent to someone.'", mins: 10, tone: 84, next: "s8" },
+          { text: "Log it, note the time it arrived, and head to court.", mins: 15, tone: 82, next: "s8" },
+          { text: "Shove it in front too — you're already bending the order today.", mins: 10, tone: 34, mark: { id: "secondBump", note: "you jumped the queue a second time, no record" }, next: "s8" }
+        ] },
+      s7_clean: { time: "1:35 PM",
+        scene: "A second URGENT sample arrives. Because you logged your reasons this morning, your supervisor already trusts your call on ordering — she tells the detective to take it up with her, not you.",
+        stat: { label: "Your paper trail holds", tone: "good" },
+        choices: [
+          { text: "Thank her, log the new sample, head to court clean.", mins: 15, tone: 86, next: "s8" },
+          { text: "Offer to fit it in tomorrow first thing, in writing.", mins: 10, tone: 82, next: "s8" }
+        ] },
+      s8: { time: "2:05 PM",
+        scene: (ctx) => {
+          const weak = ctx.has("skippedControl") || ctx.has("dirtyBench") || ctx.has("overstated");
+          if (ctx.has("noPrep") && weak)
+            return "Court. The defence lawyer opens your old report, finds a gap, and asks why your lab's steps weren't fully documented. You didn't re-read the file, and today's work has its own holes.";
+          if (weak)
+            return "Court on the old case goes fine. But you know today's result, waiting back at the lab, has a weakness a lawyer like this one would find in minutes.";
+          if (ctx.has("noPrep"))
+            return "Court. The defence lawyer asks a precise question about a date in your notes. You didn't re-read the file and have to reach for it.";
+          return "Court. The defence lawyer tries three ways to make you say you're '100% certain.' You prepped — you know exactly where the limits of your evidence are.";
+        },
+        stat: (ctx) => (ctx.has("noPrep") && (ctx.has("skippedControl") || ctx.has("overstated")))
+          ? { label: "Exposed on the stand", tone: "bad" }
+          : { label: "Cross-examination", tone: "neutral" },
+        choices: (ctx) => {
+          const arr = [
+            { text: "Answer only what you can prove. 'Consistent with' is not 'certain.'", mins: 30, tone: 90, next: "s9" },
+            { text: "Hold firm but admit the one thing you genuinely don't know.", mins: 30, tone: 88, next: "s9" },
+            { text: "Give a little — say 'match' to sound confident and end the grilling.", mins: 20, tone: 24, mark: { id: "caved", note: "you overstated your certainty under pressure in court" }, next: "s9" }
+          ];
+          if (ctx.has("noPrep"))
+            arr.push({ text: "Ask the judge for a moment to check your notes before answering.", mins: 20, tone: 78, mark: { id: "recovered", note: "you stopped and checked rather than guessing on the stand" }, next: "s9" });
+          return arr;
+        } },
+      s9: { time: "4:30 PM",
+        scene: (ctx) => (ctx.has("skippedControl") || ctx.has("dirtyBench"))
+          ? "Back at the lab. Your supervisor asks for today's partial-match case for a routine check. You know the missing control is the first thing she'll look for."
+          : "Back at the lab. Your supervisor pulls today's partial-match case for a routine check — the normal second pair of eyes before anything leaves the building.",
+        stat: { label: "Second pair of eyes", tone: "neutral" },
+        choices: (ctx) => {
+          const arr = [
+            { text: "Hand it over and walk her through every step, flaws included.", mins: 35, tone: 88, next: "s10" },
+            { text: "Hand it over and say nothing extra. Let her find what she finds.", mins: 15, tone: 60, next: "s10" }
+          ];
+          if (ctx.has("skippedControl"))
+            arr.push({ text: "Pull the sample and run the control you skipped before she opens it.", mins: 60, tone: 86, mark: { id: "fixedControl", note: "you ran the missing control before it ever reached court" }, next: "s10" });
+          if (ctx.has("overstated"))
+            arr.push({ text: "Change 'match' back to 'consistent with' before it goes out.", mins: 20, tone: 88, mark: { id: "fixedWording", note: "you walked back the word 'match' before it hardened into fact" }, next: "s10" });
+          return arr;
+        } },
+      s10: { time: "6:15 PM",
+        scene: (ctx) => {
+          const threads = [];
+          if (ctx.has("fixedControl")) threads.push("a control you almost skipped but ran in time");
+          else if (ctx.has("skippedControl")) threads.push("a result built without proving your kit was clean");
+          else if (ctx.has("ranControl")) threads.push("a test you can prove was clean start to finish");
+          if (ctx.has("caved") || ctx.has("overstated") && !ctx.has("fixedWording")) threads.push("a word stronger than your evidence");
+          else if (ctx.has("fixedWording")) threads.push("a wording you corrected before it left the lab");
+          else if (ctx.has("wroteHonest")) threads.push("a report that says exactly what it can and can't prove");
+          if (ctx.has("secretBump") || ctx.has("secondBump")) threads.push("a queue you reordered off the record");
+          else if (ctx.has("loggedBump")) threads.push("a paper trail that holds up");
+          const hid = ctx.has("skippedControl") && !ctx.has("fixedControl") || (ctx.has("overstated") && !ctx.has("fixedWording")) || ctx.has("caved") || ctx.has("secretBump");
+          const close = hid
+            ? " Somewhere in today is a shortcut a good lawyer could pull on, and a real person's freedom sits on the other end of it. This is the job."
+            : " Nothing you did today would fall apart if a lawyer pulled on it. A real person's freedom sat on that, and you treated it that way. This is the job.";
+          const middle = threads.length ? ` Seventy-nine cases still wait, and you carry out of here ${oxford(threads)}.` : " Seventy-nine cases still wait.";
+          return "You log off. No case got 'solved' today the way it does on TV — one partial result, carefully worded, went up the chain." + middle + close;
+        },
+        stat: (ctx) => {
+          const debts = [
+            ctx.has("skippedControl") && !ctx.has("fixedControl"),
+            (ctx.has("overstated") && !ctx.has("fixedWording")) || ctx.has("caved"),
+            ctx.has("secretBump")
+          ].filter(Boolean).length;
+          return debts >= 2 ? { label: "The bill comes due", tone: "bad" }
+            : debts === 0 ? { label: "A day that holds up", tone: "good" }
+            : { label: "Day 2", tone: "neutral" };
+        },
+        choices: [] }
+    }
+  },
+
+  climate: {
+    intro: "You're a scientist at a climate research institute. Overnight your town broke its all-time heat record, and by noon three people want you: a reporter chasing a scary headline, a city official who wants a yes-or-no answer, and a student who wants you to sign a bold public letter. Your real job is slow, careful data. The hard part is being heard without saying more than you know. No right answers — just pick how you'd naturally work.",
+    start: "s1",
+    scenes: {
+      // Three running threads: the reporter (wants a one-liner you can't give
+      // cleanly), the city's sea-wall decision, and your own model — check it
+      // early with Dev and it holds; skip the check and a critic finds the bug.
+      s1: { time: "8:00 AM",
+        scene: "Your inbox is full before coffee. The heat record is everywhere. Your model's output for the summer looks stronger than you expected — which could be real, or could be a bug.",
+        stat: { label: "Three people, one you", tone: "neutral" },
+        choices: [
+          { text: "Re-run the model and check the odd number against last year's first.", mins: 60, tone: 88, sets: { checkedModel: true }, next: "s2" },
+          { text: "Ask your colleague Dev to sanity-check the number with you.", mins: 30, tone: 86, sets: { askedDev: true }, next: "s2" },
+          { text: "Trust it for now. Deal with the people first, the number later.", mins: 10, tone: 44, mark: { id: "trustedBug", note: "you let an unchecked number ride while you handled the noise" }, next: "s2" }
+        ] },
+      s2: { time: "9:30 AM",
+        scene: "The reporter calls: 'One line for the front page — are we doomed? Is this the new normal?' She wants something dramatic, and she's on deadline.",
+        stat: { label: "A headline-shaped hole", tone: "neutral" },
+        choices: [
+          { text: "'Records like this get more likely as it warms — here's what that does and doesn't mean.'", mins: 30, tone: 88, sets: { honestQuote: true }, next: "s3" },
+          { text: "'Yes, we're headed for disaster.' It's roughly true and it'll get read.", mins: 10, tone: 34, mark: { id: "scaredQuote", note: "you gave a doom one-liner you can't fully stand behind" }, next: "s3" },
+          { text: "'I'll email you two careful sentences you can quote in full.'", mins: 25, tone: 84, sets: { honestQuote: true }, next: "s3" }
+        ] },
+      s3: { time: "11:00 AM",
+        scene: "The city official is blunt: 'Do we build the sea wall or not? I need a yes or no by Friday, not a range.' Your data gives odds, not a yes or no.",
+        stat: { label: "Yes/no from a maybe", tone: "bad" },
+        choices: [
+          { text: "'I can't give you a yes. I can give you the odds and the cost of being wrong each way.'", mins: 45, tone: 88, sets: { gaveOdds: true }, next: "s4" },
+          { text: "'Yes, build it.' Pick the safe answer and move on.", mins: 15, tone: 40, mark: { id: "fakeCertainty", note: "you gave a flat yes the data doesn't actually support" }, next: "s4" },
+          { text: "Offer to come present the options to the council yourself.", mins: 30, tone: 84, sets: { gaveOdds: true, offeredCouncil: true }, next: "s4" }
+        ] },
+      s4: { time: "12:45 PM",
+        scene: "A grant that funds your team is due tonight. A separate offer sits in your inbox: steady money from a foundation funded by an oil company, with a quiet request to 'frame findings constructively.'",
+        stat: { label: "Money with strings", tone: "neutral" },
+        choices: [
+          { text: "Grind the honest grant tonight. Decline the strings.", mins: 40, tone: 86, next: "s5" },
+          { text: "Take the foundation money but refuse the 'framing' line in writing.", mins: 30, tone: 70, sets: { tookFunding: true }, next: "s5" },
+          { text: "Take it and quietly soften next year's wording. The team needs to eat.", mins: 20, tone: 26, mark: { id: "soldFraming", note: "you took money that came with a quiet edit to your findings" }, next: "s5" }
+        ] },
+      s5: { time: "2:00 PM",
+        scene: "The student group's public letter is good — but one line says this heat wave was 'directly caused' by a specific policy. The science says 'made more likely,' not 'directly caused.' They want your name on it today.",
+        stat: { label: "Your name, their line", tone: "neutral" },
+        choices: [
+          { text: "'I'll sign if we change one word: made more likely, not directly caused.'", mins: 25, tone: 88, sets: { fixedLetter: true }, next: "s6" },
+          { text: "Sign as-is. The cause is close enough and the moment matters.", mins: 10, tone: 30, mark: { id: "signedOverstated", note: "you put your name on a claim stronger than the evidence" }, next: "s6" },
+          { text: "Decline, but offer to help them write a version you can stand behind.", mins: 30, tone: 82, sets: { fixedLetter: true }, next: "s6" }
+        ] },
+      s6: { time: "3:30 PM",
+        scene: "Dev drops by with his own numbers for the same summer. They don't match yours — his are lower. One of you has a mistake, and your stronger figure is the one already being quoted around town.",
+        stat: { label: "Your numbers disagree", tone: "bad" },
+        choices: [
+          { text: "Sit down together now and find whose number is wrong.", mins: 60, tone: 90, sets: { comparedDev: true }, next: (flags) => (flags.checkedModel || flags.askedDev) ? "s7_solid" : "s7_shaky" },
+          { text: "Defend yours — it's already out there and you're fairly sure.", mins: 20, tone: 34, mark: { id: "defendedBug", note: "you defended your figure instead of checking it against Dev's" }, next: (flags) => (flags.checkedModel || flags.askedDev) ? "s7_solid" : "s7_shaky" },
+          { text: "Pull both numbers from public view until you agree.", mins: 30, tone: 78, next: (flags) => (flags.checkedModel || flags.askedDev) ? "s7_solid" : "s7_shaky" }
+        ] },
+      s7_solid: { time: "4:45 PM",
+        scene: "Because you checked the model this morning, the disagreement resolves fast: your number holds, Dev's missed a correction. Then a politician quotes you on TV — accurately, for once, but to argue against doing anything.",
+        stat: { label: "Right number, wrong mouth", tone: "neutral" },
+        choices: [
+          { text: "Post the full context yourself, plainly, before it spreads twisted.", mins: 35, tone: 86, next: "s8" },
+          { text: "Let it go — correcting every misuse is a full-time job you don't have.", mins: 10, tone: 56, next: "s8" },
+          { text: "Email the politician's office the actual figures and what they mean.", mins: 25, tone: 80, next: "s8" }
+        ] },
+      s7_shaky: { time: "4:45 PM",
+        scene: "You never checked the model this morning, so it takes two hours to find it: a bug inflated your number — the one already quoted around town. A rival researcher has just posted that your figure 'doesn't add up.'",
+        stat: { label: "The bug surfaces publicly", tone: "bad" },
+        choices: [
+          { text: "Correct it publicly and fast: 'They're right, here's the fixed number.'", mins: 40, tone: 88, mark: { id: "ownedError", note: "you owned the bug in public the moment it surfaced" }, next: "s8" },
+          { text: "Quietly swap the number on your site and hope nobody links the two.", mins: 20, tone: 24, mark: { id: "hidError", note: "you edited a wrong number out quietly instead of correcting it" }, next: "s8" },
+          { text: "Argue the rival is nitpicking while you figure out the fix.", mins: 30, tone: 30, mark: { id: "hidError", note: "you fought the correction in public before fixing the error" }, next: "s8" }
+        ] },
+      s8: { time: "6:30 PM",
+        scene: "The grant is still due at midnight. You've been pulled in five directions all day and the actual writing — the slow, careful part that is the real job — hasn't started.",
+        stat: { label: "The real work, last", tone: "neutral" },
+        choices: [
+          { text: "Shut the inbox, put your head down, write the honest version.", mins: 90, tone: 88, next: "s9" },
+          { text: "Write fast and loose — submit something rather than nothing.", mins: 45, tone: 42, mark: { id: "rushedGrant", note: "you filed a sloppy grant because the day ate your time" }, next: "s9" },
+          { text: "Ask for the one-day extension and do it right tomorrow morning.", mins: 15, tone: 72, next: "s9" }
+        ] },
+      s9: { time: "11:40 PM",
+        scene: (ctx) => {
+          const threads = [];
+          if (ctx.has("hidError")) threads.push("a wrong number you tried to make quietly disappear");
+          else if (ctx.has("ownedError")) threads.push("a bug you owned in public the same day it appeared");
+          else if (ctx.has("checkedModel") || ctx.has("askedDev")) threads.push("a number you checked before anyone leaned on it");
+          if (ctx.has("scaredQuote")) threads.push("a doom headline with your name near it");
+          else if (ctx.has("honestQuote")) threads.push("a quote that survives being read in full");
+          if (ctx.has("fakeCertainty")) threads.push("a yes you gave the city that the data didn't");
+          else if (ctx.has("gaveOdds")) threads.push("a city that got honest odds instead of a fake yes");
+          if (ctx.has("signedOverstated")) threads.push("your name on a line stronger than the science");
+          else if (ctx.has("fixedLetter")) threads.push("a student letter you made accurate before signing");
+          if (ctx.has("soldFraming")) threads.push("funding that bought a say in your wording");
+          const hid = ctx.has("hidError") || ctx.has("scaredQuote") || ctx.has("fakeCertainty") || ctx.has("signedOverstated") || ctx.has("soldFraming");
+          const close = hid
+            ? " You were trying to be heard today, and more than once you let the message run ahead of what you can prove. That's the trap. This is the job."
+            : " You were careful all day in a world that rewards loud and certain. It's slower and it's lonelier, and it's the only version worth your name. This is the job.";
+          const middle = threads.length ? ` Behind you sits ${oxford(threads)}.` : "";
+          return "Grant submitted. Nothing you measured today changed by tonight — the planet keeps warming at the pace it was this morning, and the real answer to any of it is years of work away." + middle + close;
+        },
+        stat: (ctx) => {
+          const debts = [ctx.has("hidError"), ctx.has("fakeCertainty") || ctx.has("scaredQuote"), ctx.has("signedOverstated") || ctx.has("soldFraming")].filter(Boolean).length;
+          return debts >= 2 ? { label: "The bill comes due", tone: "bad" }
+            : debts === 0 ? { label: "A day you'd run again", tone: "good" }
+            : { label: "Day 2", tone: "neutral" };
+        },
+        choices: [] }
+    }
   }
 };
 
@@ -4478,6 +4984,66 @@ const CAREER_INSIGHTS = {
       "Don't measure yourself against the one person in your year who got famous",
       "Don't treat public talks as a chore — they're how the funding and the next generation happen",
       "Don't stay in a group where nobody has time to teach you — the first years decide the rest"
+    ]
+  },
+  marinebio: {
+    reality: "A biology degree, then usually a 5-6 year PhD paid around $30-40K, then years of short contracts chasing grants and field seasons. Research jobs are few and heavily oversubscribed — a single opening can draw 100+ applicants. Pay is low: research assistants often earn under $40K, and even senior roles rarely match tech or medicine. The diving and the whales are maybe 10% of it; the rest is data, coding, and funding forms. People stay because the ocean won't let them go, not because it pays.",
+    fitFor: "someone who loves a question more than a paycheck, is happy outdoors in bad weather, and can be patient through years of slow data for one real finding.",
+    energized: ["Being in the water with the thing you study", "A long dataset finally showing a pattern", "Fieldwork in places most people never see", "Work that actually protects something real", "Teaching a volunteer to love the ocean too", "Finding life surviving where it shouldn't"],
+    drained: ["Short contracts and moving for every job", "Watching classmates earn triple elsewhere", "Grant applications that mostly get rejected", "A storm or broken gear wasting a field day you waited months for", "Results that take years to confirm", "Pressure to make a dying ecosystem sound fine"],
+    dos: [
+      "Get genuinely good at statistics and coding — that's most of the real job, not the wetsuit",
+      "Write up your field notes the same day, before the details blur",
+      "Check your own instruments before you trust a surprising number",
+      "Say yes to sharing data with other teams — the ocean's too big to be territorial",
+      "Build a backup skill (data, teaching) because the research jobs are scarce"
+    ],
+    donts: [
+      "Don't let anyone pay you to call a sick ecosystem healthy — your name is all you've got",
+      "Don't send a nervous volunteer underwater before they're genuinely ready",
+      "Don't skip safety or maintenance to save an hour — the sea doesn't forgive it",
+      "Don't fall for the Blue Planet daydream — know the pay and the odds before you commit",
+      "Don't measure your worth against the one classmate who got a permanent job first"
+    ]
+  },
+  forensic: {
+    reality: "A science degree (biology or chemistry), then a lab role that's far quieter than TV. Pay is modest — US technicians earn roughly $50-75K, higher with experience and testimony work. The real day is a long queue of cases, careful repetitive testing, and strict rules about contamination and chain of custody. You don't carry a badge or chase suspects. You will be cross-examined by defence lawyers paid to make you look wrong, and a single careless step can throw out evidence a real case depends on.",
+    fitFor: "someone who can do the same careful procedure the hundredth time exactly as well as the first, stays calm under a hostile question, and never overstates what they actually found.",
+    energized: ["Evidence that quietly answers a real question", "A clean, careful result you can defend anywhere", "Steady work that matters to real people", "Holding your ground under cross-examination", "Catching your own mistake before anyone else can", "Knowing the science, not the pressure, decided it"],
+    drained: ["A backlog that never gets shorter", "Detectives pushing you to say more than you can", "The grim nature of some of the evidence", "Being blamed when the science can't give a clean yes", "Repetitive, exacting lab work all day", "A lawyer twisting one honest 'I'm not certain'"],
+    dos: [
+      "Treat contamination as the enemy — fresh gloves, clean bench, every single time",
+      "Run your controls even when you're slammed; without them a result means nothing",
+      "Write 'consistent with' when that's the truth, never 'match' to sound confident",
+      "Log why you did things in what order — a paper trail protects you in court",
+      "Re-read your own file before you testify, however busy the queue is"
+    ],
+    donts: [
+      "Don't let a detective or a deadline talk you past what the evidence shows",
+      "Don't cut a corner to clear your queue — a thrown-out result can free the wrong person or jail the right-looking one",
+      "Don't overstate your certainty on the stand to end an uncomfortable grilling",
+      "Don't hide a mistake — flag it; a quiet error found later is far worse",
+      "Don't jump the queue as a favour without recording exactly why"
+    ]
+  },
+  climate: {
+    reality: "A science degree, usually a PhD, then a mix of research, modelling, and short funded projects. Pay is middling for the training — often $70-100K — well below what the same data and coding skills earn in tech or finance. The work is slow and careful, but the pressure is public: reporters want it scary, officials want a simple yes, activists want certainty, and critics pounce on any overstatement. Much of the job is being heard accurately without ever claiming more than the data shows. Progress is real but measured in years, against a problem moving faster.",
+    fitFor: "someone who cares enough to work on a slow, frustrating problem for a modest wage, and is disciplined enough to stay accurate when everyone around them wants a louder answer.",
+    energized: ["Data that sharpens a blurry picture of the planet", "Work aimed at something that actually matters", "Explaining a hard idea so a normal person gets it", "Being quoted accurately for once", "A model that finally matches the real measurements", "Helping a city make a smarter decision"],
+    drained: ["Grant deadlines and funding that's never secure", "Being misquoted by politicians and headlines", "People wanting certainty your data can't give", "Pay far below your skills' market value", "Progress measured in years against a fast problem", "Pressure to soften or sharpen findings for someone's agenda"],
+    dos: [
+      "Check a surprising result against last year's before you ever publish it",
+      "Say 'more likely,' not 'directly caused,' when that's what the science supports",
+      "Give decision-makers the odds and the cost of being wrong, not a fake yes-or-no",
+      "Correct your own errors loudly and fast — it builds the trust the field runs on",
+      "Learn to explain your work in three plain sentences; being heard is half the job"
+    ],
+    donts: [
+      "Don't trade a scary headline for your credibility — you only get one",
+      "Don't put your name on a claim stronger than your evidence, even for a good cause",
+      "Don't take money that comes with a quiet say over your findings",
+      "Don't hide a bug — a quietly deleted number is the thing critics never forgive",
+      "Don't expect fast wins; this is a career-length problem, not a project"
     ]
   },
   doctor: {
@@ -6242,7 +6808,7 @@ const _initEmail = _initUser?.email || null;
 // cached reports look stale. `loadReport` silently discards any cached report
 // whose stamp doesn't match; the report screen auto-regenerates from fresh
 // quiz answers on next visit.
-const REPORT_SCHEMA_VERSION = 4;
+const REPORT_SCHEMA_VERSION = 5; // 5: matching engine recalibrated (tech/markets items, response-style centering)
 function loadReport(email) {
   const r = store.get(dataKey("report", email), null);
   if (!r || r.schemaVersion !== REPORT_SCHEMA_VERSION) return null;
@@ -6757,6 +7323,9 @@ const CAREER_ICON = {
   architect: `<path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4M10 10h4M10 14h4M10 18h4"/>`,
   chef: `<path d="M17 21a1 1 0 0 0 1-1v-5.35c1.36-.9 2.35-2.6 2.35-4.5A4.5 4.5 0 0 0 16 5.5a4.5 4.5 0 0 0-8 0A4.5 4.5 0 0 0 3.65 10c0 1.9.99 3.6 2.35 4.5V20a1 1 0 0 0 1 1z"/><path d="M6 17h12"/>`,
   astro: `<path d="M10.06 12.49l-6.18 1.32a.93.93 0 0 1-1.11-.7l-.54-2.15a1.07 1.07 0 0 1 .69-1.27l13.5-4.44"/><path d="M13.56 11.75l4.33-.92"/><path d="M16 21l-3.1-6.21"/><path d="M16.49 5.94a2 2 0 0 1 1.45-2.43l1.09-.27a1 1 0 0 1 1.21.73l1.52 6.06a1 1 0 0 1-.73 1.21l-1.09.27a2 2 0 0 1-2.43-1.45z"/><path d="M6.16 8.63l1.11 4.46"/><path d="M8 21l3.1-6.21"/>`,
+  marinebio: `<path d="M6.5 12c.94-3.46 4.94-6 8.5-6 3.56 0 6.06 2.54 7 6-.94 3.47-3.44 6-7 6s-7.56-2.53-8.5-6Z"/><path d="M18 12v.5"/><path d="M16 17.93a9.77 9.77 0 0 1 0-11.86"/><path d="M7 10.67C7 8 5.58 5.97 2.73 5.5c-1 1.5-1 5 .23 6.5-1.24 1.5-1.24 5-.23 6.5C5.58 18.03 7 16 7 13.33"/><path d="M10.46 7.26C10.2 5.88 9.17 4.24 8 3h5.8a2 2 0 0 1 1.98 1.67l.23 1.4"/><path d="M16.01 17.93 15.8 19.4A2 2 0 0 1 13.8 21H8c1.17-1.24 2.2-2.88 2.46-4.26"/>`,
+  forensic: `<path d="M2 12C2 6.5 6.5 2 12 2a10 10 0 0 1 8 4"/><path d="M5 19.5C5.5 18 6 15 6 12c0-.7.12-1.37.34-2"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M9 6.8a6 6 0 0 1 9 5.2c0 .47 0 1.17-.02 2"/>`,
+  climate: `<path d="M12 9a4 4 0 0 0-2 7.5"/><path d="M12 3v2"/><path d="m6.6 18.4-1.4 1.4"/><path d="M20 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/><path d="M4 13H2"/><path d="M6.34 7.34 4.93 5.93"/>`,
 };
 function careerIcon(id, size = 20) {
   const p = CAREER_ICON[id];
@@ -7174,11 +7743,18 @@ function getRequiredSimCareers() {
   if (quizzesDone < 5) return [];
   const dims = scoreDimensions();
   const dismissed = new Set(state.dismissedCareers || []);
-  return CAREERS
+  const ranked = CAREERS
     .filter(c => CAREER_FIT[c.id] && SIM_READY.has(c.id) && !dismissed.has(c.id))
     .map(c => ({ id: c.id, label: c.label, fit: fitCareer(c.id, dims) }))
-    .sort((a, b) => b.fit - a.fit)
-    .slice(0, 2);
+    .sort((a, b) => b.fit - a.fit);
+  // Never make someone sit through a career whose DEFINING interest (weight 5+)
+  // they rated "not me" — e.g. AI/ML for someone who said coding isn't them.
+  // Other strengths can still rank it high on paper, and it stays in the
+  // report, but it shouldn't be one of the two sims they're required to play.
+  const ruledOut = (id) => CAREER_FIT[id].some(([g, d, dir, w]) =>
+    g === "interests" && dir === 1 && w >= 5 && dims.interests[d] !== undefined && dims.interests[d] <= 25);
+  const eligible = ranked.filter(c => !ruledOut(c.id));
+  return (eligible.length >= 2 ? eligible : ranked).slice(0, 2);
 }
 
 function requiredSimsRemaining() {
@@ -7509,6 +8085,16 @@ function renderQuizResult() {
           <div class="card" style="padding:28px;">
             <div class="stack-md">
               ${sortedDims.map(([dim, score]) => {
+                // Work style is a set of either/or picks (stored as 1), not a
+                // 0-100 score — rendering it as a bar showed "1% · weak".
+                if (key === "workstyle") {
+                  const opt = quiz.items.flatMap(it => it.opts).find(o => o.tag === dim);
+                  return `
+                  <div style="display:flex;justify-content:space-between;align-items:baseline;">
+                    <span style="font-size:15.5px;font-weight:600;">${esc(opt ? opt.label : cap(dim))}</span>
+                    <span class="mono" style="font-size:12.5px;color:var(--sub);">your pick</span>
+                  </div>`;
+                }
                 const band = bands(score);
                 const gradient = band === "very strong" || band === "strong" ? "var(--grad-brand)" : band === "moderate" ? "var(--grad-warm)" : "var(--sub)";
                 const label = DIM_LABELS[key]?.[dim] || dim.replace(/_/g, " ");
@@ -7603,6 +8189,8 @@ function quizTakeawayFor(key, sortedDims) {
     if (topDim === "practical") return { headline: `You're pulled toward hands-on building.`, body: `Your strongest interest is practical building (${topScore}%). Careers that reward this: engineering, architecture, chef work, surgery. Careers that will frustrate you: purely abstract or advisory roles.` };
     if (topDim === "entrepreneurial") return { headline: `You're pulled toward starting things.`, body: `Your strongest interest is entrepreneurial energy (${topScore}%). Careers that reward this: founding, product management, growth roles, franchise ownership. Careers that will constrain you: heavily-hierarchical corporate roles.` };
     if (topDim === "investigative") return { headline: `You're pulled toward deep understanding.`, body: `Your strongest interest is investigative depth (${topScore}%). Careers that reward this: research, medicine, journalism, quant, PhD paths. Careers that will bore you: fast-moving generalist roles.` };
+    if (topDim === "tech") return { headline: `You're pulled toward code and technology.`, body: `Your strongest interest is building with technology (${topScore}%). Careers that reward this: software engineering, AI/ML, data and security engineering, game design. Careers that will frustrate you: roles where you only talk about what gets built.` };
+    if (topDim === "markets") return { headline: `You're pulled toward markets and money.`, body: `Your strongest interest is how markets and companies make money (${topScore}%). Careers that reward this: trading, investment banking, venture capital, economics. Careers that will feel disconnected: roles far from where the money decisions happen.` };
   }
   if (key === "strengths") return { headline: `Your top strength is ${label}.`, body: `You scored ${topScore}% on ${label}${secondDim ? ` and ${DIM_LABELS.strengths[secondDim]} came in second (${sortedDims[1][1]}%)` : ""}. Careers that pay you well for exactly this combination are the ones where these strengths carry weight day-to-day — and where their absence would be obvious.` };
   if (key === "weaknesses") return { headline: `Your biggest friction: ${label}.`, body: `${label} is your top-flagged weakness (${topScore}%). Careers where this trait would compound (the ones where the trait IS the job, not a side skill) are the ones to filter out first. Careers where you can work around it with structure and external deadlines are still viable.` };
@@ -9145,6 +9733,13 @@ function quizAnswer(value) {
   if (previousAnswer !== undefined && previousAnswer !== val) {
     state.report = null;
   }
+  // Persist EVERY selected answer, not just the last one in the quiz. This was
+  // the bug behind "I lose the assessment answers I selected": intermediate
+  // answers only lived in memory, so logging off / closing the tab / an iOS
+  // background-kill before finishing the quiz threw them all away. persist()
+  // writes localStorage synchronously now and schedules the debounced cloud
+  // sync (which pagehide/visibilitychange then flush on exit).
+  persist();
   if (state.currentQuizIdx < quiz.items.length - 1) {
     state.currentQuizIdx++;
     render();
@@ -9152,8 +9747,7 @@ function quizAnswer(value) {
     state.screen = "dashboard";
     advanceOnboarding();
     render();
-    // Same reason as finishSim — a completed quiz that hasn't reached the
-    // cloud yet is lost work.
+    // Finishing a quiz is a milestone — bypass the 1.5s debounce.
     flushCloudSync();
   }
 }
@@ -9663,6 +10257,10 @@ async function finishSim() {
   state.screen = "verdict";
   advanceOnboarding();
   render();
+  // Write to localStorage FIRST so the sim survives even if the user isn't
+  // signed in, or the cloud write blips. Without this the sim only lives in
+  // memory until reload — which is how completed sims were "going away."
+  persist();
   // Bypass the 1.5s debounce — losing a completed sim because the user
   // closes the verdict screen too fast is the exact bug we're fixing.
   flushCloudSync();
@@ -10157,12 +10755,20 @@ document.addEventListener("keydown", (e) => {
           // Merge instead of clobber — cloud may have empty arrays if it's a
           // fresh device or the last write blipped, in which case any local
           // progress in this browser should survive and be synced back up.
-          state.quizAnswers = mergeQuizAnswers(cloud.quizAnswers, state.quizAnswers);
-          state.completedSims = mergeCompletedSims(cloud.completedSims, state.completedSims);
+          // Pull this browser's email-namespaced localStorage into the merge,
+          // not just the in-memory (guest) state. This is the returning-user
+          // path ("logged off for a while, came back"), so it must recover any
+          // answer/sim that reached localStorage but whose cloud write hadn't
+          // confirmed yet — exactly what the sign-in paths already do.
+          const _email = state.user?.email || fbUser?.email || null;
+          const _localQ = store.get(dataKey("quizAnswers", _email), {});
+          const _localS = store.get(dataKey("sims", _email), []);
+          const _localD = store.get(dataKey("dismissed", _email), []);
+          state.quizAnswers = mergeQuizAnswers(cloud.quizAnswers, mergeQuizAnswers(_localQ, state.quizAnswers));
+          state.completedSims = mergeCompletedSims(cloud.completedSims, mergeCompletedSims(_localS, state.completedSims));
           state.report = (cloud.report && cloud.report.schemaVersion === REPORT_SCHEMA_VERSION) ? cloud.report : state.report;
-          state.dismissedCareers = cloud.dismissedCareers && cloud.dismissedCareers.length
-            ? cloud.dismissedCareers
-            : (state.dismissedCareers || []);
+          const _cloudD = Array.isArray(cloud.dismissedCareers) ? cloud.dismissedCareers : [];
+          state.dismissedCareers = _cloudD.length ? _cloudD : (_localD.length ? _localD : (state.dismissedCareers || []));
           state.onboarded = inferOnboardedFromCloud(cloud);
           state.onboardingPath = cloud.onboardingPath || null;
           state.onboardingStep = typeof cloud.onboardingStep === "number" ? cloud.onboardingStep : 0;
