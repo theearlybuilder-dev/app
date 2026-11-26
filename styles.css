@@ -3491,8 +3491,13 @@ body[data-chrome="sidebar"] #app { flex-direction: row; align-items: stretch; }
   position: fixed;
   inset: 0;
   z-index: 200;
-  display: grid;
-  place-items: center;
+  /* flex + margin:auto on the child centers the modal when it fits AND stays
+     scrollable when it's taller than the viewport. `place-items: center` clipped
+     tall modals off both ends of short phone screens with no way to scroll to the
+     button — leaving the shift's "before you clock in" note impossible to dismiss. */
+  display: flex;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 20px;
   background: color-mix(in srgb, #04050A 66%, transparent);
   backdrop-filter: blur(4px);
@@ -3501,6 +3506,7 @@ body[data-chrome="sidebar"] #app { flex-direction: row; align-items: stretch; }
 .modal {
   width: 100%;
   max-width: 480px;
+  margin: auto;
   padding: 30px 32px 26px;
   border-radius: var(--r-lg);
   background: var(--panel);
