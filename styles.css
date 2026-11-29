@@ -2438,6 +2438,17 @@ body[data-chrome="sidebar"] #app { flex-direction: row; align-items: stretch; }
   border-left: 3px solid var(--red);
   animation: rise-soft .3s ease both;
 }
+.auth-notice {
+  margin-top: 14px;
+  padding: 11px 14px;
+  border-radius: var(--r-sm);
+  background: var(--green-soft);
+  color: var(--green);
+  font-size: 13.5px;
+  line-height: 1.5;
+  border-left: 3px solid var(--green);
+  animation: rise-soft .3s ease both;
+}
 .auth-note {
   margin-top: 18px;
   text-align: center;

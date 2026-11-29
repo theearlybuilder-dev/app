@@ -126,7 +126,7 @@ const SUBGROUP_WHY = {
   "Education & Coaching": "You get real satisfaction from someone else getting better because of you.",
   "Craft & Trades": "You'd rather make something real with your hands than move ideas around on a screen.",
 };
-const SIM_READY = new Set(["ib", "swe", "doctor", "founder", "marketing", "teacher", "ml", "law", "chef", "consult", "architect", "econ", "quant", "journalist", "director", "designer", "pm", "astro", "fashion", "marinebio", "forensic", "climate"]);
+const SIM_READY = new Set(["ib", "swe", "doctor", "founder", "marketing", "teacher", "ml", "law", "chef", "consult", "architect", "econ", "quant", "journalist", "director", "designer", "pm", "astro", "fashion", "marinebio", "forensic", "climate", "pilot"]);
 
 const INTERESTS_QUIZ = {
   key: "interests",
@@ -3066,6 +3066,110 @@ const SIM_SCRIPTS = {
         choices: [] }
     }
   },
+  pilot: {
+    intro: "You're the captain of a passenger jet. 162 people are trusting you to get them home safe. Two flights today: Denver to Chicago this morning, then New York tonight. It's 5:30 AM — report time. Your co-pilot is already at the gate.",
+    start: "s1",
+    scenes: {
+      s1: { time: "5:45 AM",
+        scene: "You read the weather. A line of storms is sitting right over Chicago, where you land. The forecast says they clear in about two hours. Your flight gets there in two and a half. It's close.",
+        stat: { label: "Storms over Chicago", tone: "bad" },
+        choices: [
+          { text: "Take extra fuel. Enough to circle for an hour if the storms are slow to clear.", mins: 15, tone: 88, sets: { extraFuel: true }, next: "s2" },
+          { text: "Fly with the normal fuel. The forecast says it clears — trust it.", mins: 5, tone: 28, next: "s2" },
+          { text: "Push the departure back 45 minutes. Let the worst of it move through first.", mins: 45, tone: 68, next: "s2" }
+        ] },
+      s2: { time: "6:20 AM",
+        scene: "Before anyone boards, you walk a full lap around the plane — your own eyes on every part. Near the tail you find a small dent you don't remember. It might be nothing. It might be a bird strike from the last flight.",
+        stat: { label: "Dent on the tail", tone: "bad" },
+        choices: [
+          { text: "Call a mechanic to check it and sign it off. Even if it delays boarding.", mins: 30, tone: 90, next: "s3" },
+          { text: "It looks minor. Note it in the logbook and fly.", mins: 5, tone: 12, next: "s3" },
+          { text: "Photograph it, ask the mechanic by radio, and do exactly what they say.", mins: 15, tone: 74, next: "s3" }
+        ] },
+      s3: { time: "7:10 AM",
+        scene: "Boarding. A flight attendant leans into the cockpit: a passenger in 14C is shaking and sweating. First time flying, terrified, asking to get off the plane.",
+        stat: { label: "Scared passenger", tone: "neutral" },
+        choices: [
+          { text: "Step back into the cabin. Talk to him yourself for two minutes, calmly.", mins: 10, tone: 88, sets: { calmedPax: true }, next: "s4" },
+          { text: "Send word that you'll keep the ride smooth — but stay in your seat, you're busy.", mins: 2, tone: 46, next: "s4" },
+          { text: "Let him leave if he wants. Never fly someone who's begging to get off.", mins: 8, tone: 68, next: "s4" }
+        ] },
+      s4: { time: "7:45 AM",
+        scene: "Takeoff roll. Still early, still slow, speed building down the runway. A warning light blinks once — then goes dark. The engines sound fine. You have a second to decide.",
+        stat: { label: "A light blinks", tone: "bad" },
+        choices: [
+          { text: "Stop. You're still slow — pull up, taxi back, get it checked.", mins: 40, tone: 86 },
+          { text: "Keep going. One blink, engines fine — sort it out in the air if it returns.", mins: 0, tone: 30 },
+          { text: "Keep going, but have your co-pilot watch that system every second.", mins: 0, tone: 50 }
+        ],
+        next: (flags) => flags.extraFuel ? "s5_fuel" : "s5_tight" },
+      s5_fuel: { time: "9:30 AM",
+        scene: "Near Chicago now. The storms are still parked over the airport — the forecast was wrong. But you took the extra fuel. You can circle and wait, or turn for another city. About 50 minutes of flying in the tank to play with.",
+        stat: { label: "Forecast was wrong", tone: "neutral" },
+        choices: [
+          { text: "Circle and wait. Give the storm 30 minutes to move, then decide.", mins: 30, tone: 84, next: "s6" },
+          { text: "Turn for St. Louis now. Land, refuel, wait it out on the ground.", mins: 40, tone: 74, next: "s6" },
+          { text: "Ask air traffic control for the first gap and dive for it.", mins: 10, tone: 44, next: "s6" }
+        ] },
+      s5_tight: { time: "9:30 AM",
+        scene: "Near Chicago now. The storms are still parked over the airport — the forecast was wrong. You flew with normal fuel, so there's little room to circle. This is the margin you chose not to leave yourself.",
+        stat: { label: "Low on options", tone: "bad" },
+        choices: [
+          { text: "Turn for St. Louis now, while you still have the fuel to do it safely.", mins: 40, tone: 86, next: "s6" },
+          { text: "Circle and hope the storm clears in the few minutes you've got.", mins: 15, tone: 16, next: "s6" },
+          { text: "Tell control you're low on fuel and need to land first, ahead of everyone.", mins: 10, tone: 58, next: "s6" }
+        ] },
+      s6: { time: "10:40 AM",
+        scene: "The storm has slid just off the airport. You line up to land. On the way down, a hard gust shoves the plane sideways, right over the runway. This landing is going to be ugly.",
+        stat: { label: "Gust on the way down", tone: "bad" },
+        choices: [
+          { text: "Go around. Add power, climb back up, circle once, come in clean.", mins: 12, tone: 90 },
+          { text: "Force it down. You're already low — just get it on the ground.", mins: 2, tone: 16 },
+          { text: "Hold the correction. Land if it steadies in the last seconds, go around if not.", mins: 6, tone: 72 }
+        ],
+        next: (flags) => flags.calmedPax ? "s7_backed" : "s7" },
+      s7: { time: "11:00 AM",
+        scene: "Wheels down in Chicago. Safe. As people file off, the man from 14C walks past the cockpit — still pale, saying nothing. He made it. You'll never know if he flies again.",
+        stat: { label: "Landed safe", tone: "good" },
+        choices: [
+          { text: "Nod to him, mean it, and turn to resetting for the next leg.", mins: 2, tone: 74, next: "s8" }
+        ] },
+      s7_backed: { time: "11:00 AM",
+        scene: "Wheels down in Chicago. Safe. The man from 14C stops at the cockpit door. 'Worst two hours of my life,' he says — then almost smiles. 'Thank you for coming back to talk to me.' He's going to fly again.",
+        stat: { label: "Landed safe", tone: "good" },
+        choices: [
+          { text: "Shake his hand, then turn to resetting for the next leg.", mins: 2, tone: 86, next: "s8" }
+        ] },
+      s8: { time: "12:30 PM",
+        scene: "First flight done. Four hours until the New York leg. You're far from home, in a crew room, eating a sandwich you packed. Three weeks straight on this schedule now. You've missed a lot of dinners.",
+        stat: { label: "The life between flights", tone: "neutral" },
+        choices: [
+          { text: "Rest properly. Feet up, eyes shut, 90 minutes. A tired pilot is a danger.", mins: 90, tone: 88, next: "s9" },
+          { text: "Call home. Fifteen minutes with your kid, then put your feet up.", mins: 20, tone: 82, next: "s9" },
+          { text: "Grab a strong coffee and keep moving. You can sleep when you're senior.", mins: 5, tone: 32, next: "s9" }
+        ] },
+      s9: { time: "5:15 PM",
+        scene: "New York leg. Your co-pilot is new — second week on the job. During the climb he runs a checklist out of order and misses a step. He catches it himself, goes red, and apologizes.",
+        stat: { label: "New co-pilot slips", tone: "neutral" },
+        choices: [
+          { text: "'You caught it. That's the job. Let's run it again together, slow.'", mins: 6, tone: 90, next: "s10" },
+          { text: "Take over the radios and checklists yourself for the rest of the flight.", mins: 2, tone: 38, next: "s10" },
+          { text: "Say nothing now. Mention it quietly once you're on the ground.", mins: 1, tone: 56, next: "s10" }
+        ] },
+      s10: { time: "7:40 PM",
+        scene: "Coming into New York at night. Control asks you to keep your speed high and squeeze in ahead of the traffic. It would save ten minutes. But fast and heavy makes for a rushed, tight approach.",
+        stat: { label: "Pressure to rush", tone: "neutral" },
+        choices: [
+          { text: "'Unable.' Fly a normal, steady approach at your own speed.", mins: 10, tone: 88, next: "s11" },
+          { text: "Take the fast approach. You can handle it, and the airline hates delays.", mins: 0, tone: 28, next: "s11" },
+          { text: "Accept the speed, but warn them you'll slow early if it gets tight.", mins: 5, tone: 66, next: "s11" }
+        ] },
+      s11: { time: "9:20 PM",
+        scene: "Wheels down in New York. Everyone home safe — tonight's, and this morning's. You shut the engines off and sit for one quiet second. A hotel tonight, home tomorrow. In twelve years, seniority will let you fly days and sleep in your own bed. Tonight you walk to the hotel. You'd still rather be up there than anywhere else.",
+        stat: { label: "Day done", tone: "good" },
+        choices: [] }
+    }
+  },
   architect: {
     intro: "You're a young architect at a small studio in Portland. Today's job: design a library for a rural elementary school. Kids will use it for the next 30 years. The land is small. The budget is small. What you draw will really get built.",
     start: "s1",
@@ -4926,6 +5030,26 @@ const GENERIC_BY_GROUP = {
 
 // Verdict content per career
 const CAREER_INSIGHTS = {
+  pilot: {
+    reality: "The road is long and you pay for most of it up front. Training runs 1-2 years, and you need 1,500 flying hours before an airline will hire you — often $100K+ out of your own pocket, usually built by working as a flight instructor to log the time. Your first job is at a regional airline. Starting pay there has jumped recently: the better ones now start co-pilots around $90-100 an hour (roughly $75-100K a year, up from the $30-40K it was a decade ago). Climb to captain, then to a major airline, and senior captains earn $200-400K+. But everything runs on seniority — it sets your schedule, your days off, and when you move up. You need a medical pass to fly; lose your health and you can lose the career. Everyone retires at 65.",
+    fitFor: "someone who gets calm when things go wrong, is happy to run the same checklist exactly right every single time, and can accept a life set by a schedule — nights in hotels, holidays away, 5 AM starts — for the view out the front window.",
+    energized: ["The view from 38,000 feet, every day", "A clean landing in a bad crosswind", "A checklist run exactly right", "Being the calm one when something breaks", "Clear sky after a hard approach", "160 strangers trusting you to get it right"],
+    drained: ["Nights and holidays away from home", "A schedule you don't control for years", "Sitting on call, not flying, waiting", "Early starts and jet lag that never fully clears", "The long, expensive climb before the real pay", "A medical exam every year with your job riding on it"],
+    dos: [
+      "Run the checklist every time — the boring repetition is what keeps people alive",
+      "Say the uncomfortable thing out loud — 'I'm not happy with this approach' is a full sentence",
+      "Treat your co-pilot as a second set of eyes, not a junior — the cross-check is the job",
+      "Protect your rest like it's part of the flying, because it is",
+      "Build your hours on someone else's payroll — instructing pays you while you log the time"
+    ],
+    donts: [
+      "Never rush a decision to save ten minutes — no schedule is worth the risk",
+      "Don't let the captain's stripes stop you from admitting you're unsure",
+      "Don't fly a plane you're unhappy with because a delay looks bad — a go-around is free",
+      "Don't skip the walkaround or hurry it — your own eyes are the last check",
+      "Don't gamble on weather or fuel — 'probably fine' is not a plan at 38,000 feet"
+    ]
+  },
   ib: {
     reality: "Hours are brutal — 80-100 per week for 2-3 years. Pay starts at $110-150K plus bonus, $500K-1M by VP level. Path: analyst → associate → VP → MD. Most people quit after 2 years and move to private equity, hedge funds, or startups. It's a golden ticket, but the ticket costs your 20s.",
     fitFor: "someone genuinely obsessed with money, prestige, and being in the room where big decisions happen — who thrives on stress and can grind 80-hour weeks in their 20s without cracking.",
@@ -6840,6 +6964,7 @@ const state = {
   currentQuiz: null,
   currentQuizIdx: 0,
   authMode: "signup",
+  authNotice: null,
   careerFilter: "All",
   currentCareer: null,
   sim: { log: [], current: null, history: [], loading: false, error: null },
@@ -7733,6 +7858,7 @@ function renderLogin() {
                 <button type="button" class="pw-toggle" data-action="toggle-pw" aria-label="Show password">${EYE_ICON}</button>
               </div>
             ` : ""}
+            <div id="auth-notice" class="auth-notice" ${state.authNotice ? "" : `style="display:none"`}>${state.authNotice ? esc(state.authNotice) : ""}</div>
             <div id="auth-error" class="auth-error" style="display:none"></div>
             <div style="height:20px"></div>
             <button class="btn btn-primary btn-block" data-action="auth-submit">
@@ -10476,7 +10602,7 @@ document.addEventListener("click", (e) => {
     }
   }
   else if (action === "onboard-finish") { completeOnboarding(); }
-  else if (action === "auth-mode") { state.authMode = btn.dataset.mode; render(); }
+  else if (action === "auth-mode") { state.authMode = btn.dataset.mode; state.authNotice = null; render(); }
   else if (action === "google-auth") {
     const errEl = document.getElementById("auth-error");
     const showErr = (msg) => { if (errEl) { errEl.textContent = msg; errEl.style.display = "block"; } };
@@ -10569,6 +10695,9 @@ document.addEventListener("click", (e) => {
     const errEl = document.getElementById("auth-error");
     const showErr = (msg) => { errEl.textContent = msg; errEl.style.display = "block"; };
     errEl.style.display = "none";
+    const noticeEl = document.getElementById("auth-notice");
+    if (noticeEl) { noticeEl.style.display = "none"; }
+    state.authNotice = null;
 
     const email = document.getElementById("auth-email")?.value?.trim();
     const password = document.getElementById("auth-password")?.value;
@@ -10592,6 +10721,14 @@ document.addEventListener("click", (e) => {
 
           const res = await window.EB.signUp({ email, password, name, grade });
           if (!res.ok) { showErr(res.error); return; }
+          if (res.needsVerify) {
+            // Account made, but they must click the email link before they can
+            // sign in. Flip to the sign-in view and show a success note.
+            state.authMode = "signin";
+            state.authNotice = "Account created! Click the verification link in your email to continue — then sign in. It can take a minute, and it might land in your spam folder.";
+            render();
+            return;
+          }
           state.user = res.profile;
           state.quizAnswers = {};
           state.completedSims = [];
@@ -10644,7 +10781,11 @@ document.addEventListener("click", (e) => {
             if (_localD.length) state.dismissedCareers = _localD;
             state.onboarded = true;
           }
-          go("dashboard");
+          // A brand-new account verifying and signing in for the first time
+          // hasn't onboarded yet — send them through welcome, same as the old
+          // sign-up flow did before email verification gated the door.
+          if (!state.onboarded) { trackEvent("onboarding_start"); go("welcome"); }
+          else { go("dashboard"); }
         }
       } finally {
         if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = origLabel; }
@@ -10785,7 +10926,15 @@ document.addEventListener("keydown", (e) => {
       const googleRedirect = window.EB.consumePendingGoogleRedirect
         ? window.EB.consumePendingGoogleRedirect()
         : null;
-      if (fbUser) {
+      if (fbUser && !fbUser.emailVerified) {
+        // Signed in but never confirmed their email — don't let them in. Sign
+        // out and fall back to the landing/login screen. (Google sign-ins come
+        // back emailVerified, so this only ever catches email/password accounts
+        // that skipped the verification link.)
+        try { await window.EB.signOut(); } catch {}
+        state.user = null;
+        if (SIDEBAR_SCREENS.has(state.screen)) state.screen = "landing";
+      } else if (fbUser) {
         const cloud = await window.EB.loadData();
         if (cloud) {
           state.user = cloud.profile || state.user || {

@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="icon" type="image/png" href="logo.png" />
-  <link rel="stylesheet" href="styles.css?v=104" />
+  <link rel="stylesheet" href="styles.css?v=105" />
 </head>
 <body>
   <div id="app"></div>
@@ -18,6 +18,7 @@
     import {
       getAuth, onAuthStateChanged,
       createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut,
+      sendEmailVerification,
       updateProfile, GoogleAuthProvider, signInWithPopup,
       signInWithRedirect, getRedirectResult
     } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-auth.js";
@@ -134,7 +135,13 @@
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           }, { merge: true });
-          return { ok: true, profile };
+          // Email verification: send the confirmation link, then sign them
+          // straight back out. Creating an account auto-signs-in in Firebase,
+          // but we don't let them into the app until they've clicked the link —
+          // that's what stops fake or mistyped emails getting through.
+          try { await sendEmailVerification(cred.user); } catch (e) { console.warn("[EB] sendEmailVerification failed", e); }
+          try { await signOut(auth); } catch {}
+          return { ok: true, needsVerify: true, email, profile };
         } catch (err) {
           return { ok: false, error: friendlyError(err) };
         }
@@ -142,7 +149,14 @@
 
       async signIn({ email, password }) {
         try {
-          await signInWithEmailAndPassword(auth, email, password);
+          const cred = await signInWithEmailAndPassword(auth, email, password);
+          // Gate: no unverified account gets in. Resend a fresh link (the old
+          // one may have expired or been lost to spam), then sign back out.
+          if (!cred.user.emailVerified) {
+            try { await sendEmailVerification(cred.user); } catch {}
+            try { await signOut(auth); } catch {}
+            return { ok: false, error: "Please verify your email first. We just sent a new link — check your inbox (and your spam folder)." };
+          }
           return { ok: true };
         } catch (err) {
           return { ok: false, error: friendlyError(err) };
@@ -219,7 +233,7 @@
     };
   </script>
 
-  <script src="app.js?v=116"></script>
+  <script src="app.js?v=118"></script>
 
   <script>
   (function () {
