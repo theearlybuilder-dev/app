@@ -7844,28 +7844,14 @@ function renderLogin() {
             ` : ""}
             <label class="label">Email</label>
             <input class="input" id="auth-email" name="email" type="email" placeholder="you@school.com" autocomplete="email" required />
-            <div style="height:14px"></div>
-            <label class="label">Password</label>
-            <div class="input-pw-wrap">
-              <input class="input" id="auth-password" name="password" type="password" placeholder="${isSignup ? "Min. 6 characters" : "Your password"}" autocomplete="${isSignup ? "new-password" : "current-password"}" required />
-              <button type="button" class="pw-toggle" data-action="toggle-pw" aria-label="Show password">${EYE_ICON}</button>
-            </div>
-            ${isSignup ? `
-              <div style="height:14px"></div>
-              <label class="label">Confirm password</label>
-              <div class="input-pw-wrap">
-                <input class="input" id="auth-confirm" name="confirm" type="password" placeholder="Same as above" autocomplete="new-password" required />
-                <button type="button" class="pw-toggle" data-action="toggle-pw" aria-label="Show password">${EYE_ICON}</button>
-              </div>
-            ` : ""}
             <div id="auth-notice" class="auth-notice" ${state.authNotice ? "" : `style="display:none"`}>${state.authNotice ? esc(state.authNotice) : ""}</div>
             <div id="auth-error" class="auth-error" style="display:none"></div>
             <div style="height:20px"></div>
             <button class="btn btn-primary btn-block" data-action="auth-submit">
-              ${isSignup ? "Create account" : "Sign in"}
+              Email me a sign-in link
             </button>
           </form>
-          <div class="auth-note">Your account and data are stored securely and only visible to you.</div>
+          <div class="auth-note">No password needed — we email you a link that signs you straight in. Your data is stored securely and only visible to you.</div>
         </div>
       </div>
     </div>
@@ -10706,93 +10692,29 @@ document.addEventListener("click", (e) => {
     state.authNotice = null;
 
     const email = document.getElementById("auth-email")?.value?.trim();
-    const password = document.getElementById("auth-password")?.value;
-    if (!email || !password) { showErr("Please fill in all fields."); return; }
+    if (!email) { showErr("Please enter your email."); return; }
 
     if (!window.EB) { showErr("Sign-in isn't ready yet. Refresh the page and try again."); return; }
 
+    // Passwordless: on the "sign up" tab we also grab name + grade so the user
+    // doc gets them on first sign-in. On "sign in" those fields aren't shown and
+    // ensureUserDoc falls back to sensible defaults (only matters for a brand
+    // new account that used the sign-in tab).
+    const name = document.getElementById("auth-name")?.value?.trim() || "";
+    const grade = document.getElementById("auth-grade")?.value || "10";
+
     const submitBtn = document.querySelector('[data-action="auth-submit"]');
     const origLabel = submitBtn ? submitBtn.textContent : "";
-    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = state.authMode === "signup" ? "Creating account…" : "Signing in…"; }
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Sending link…"; }
 
     (async () => {
       try {
-        if (state.authMode === "signup") {
-          const name = document.getElementById("auth-name")?.value?.trim() || email.split("@")[0];
-          const grade = document.getElementById("auth-grade")?.value || "10";
-          const confirm = document.getElementById("auth-confirm")?.value;
-          if (!name) { showErr("Please enter your name."); return; }
-          if (password.length < 6) { showErr("Password must be at least 6 characters."); return; }
-          if (password !== confirm) { showErr("Passwords don't match."); return; }
-
-          const res = await window.EB.signUp({ email, password, name, grade });
-          if (!res.ok) { showErr(res.error); return; }
-          if (res.needsVerify) {
-            // Account made, but they must click the email link before they can
-            // sign in. Flip to the sign-in view and show a success note.
-            state.authMode = "signin";
-            state.authNotice = "Account created! Click the verification link in your email to continue — then sign in. It can take a minute, and it might land in your spam folder.";
-            render();
-            return;
-          }
-          state.user = res.profile;
-          state.quizAnswers = {};
-          state.completedSims = [];
-          state.report = null;
-          state.dismissedCareers = [];
-          state.onboarded = false;
-          state.onboardingPath = null;
-          state.onboardingStep = 0;
-          // Brand-new account — the empty doc we just created IS the source of
-          // truth, so syncing from here is correct.
-          markCloudHydrated();
-          trackEvent("onboarding_start");
-          go("welcome");
-        } else {
-          const res = await window.EB.signIn({ email, password });
-          if (!res.ok) { showErr(res.error); return; }
-          const cloud = await window.EB.loadData();
-          if (cloud) {
-            state.user = cloud.profile || { name: email.split("@")[0], email, grade: "10", joined: new Date().toISOString() };
-            // Same merge-not-clobber rule as the Google path — protects any
-            // sim/quiz answer that made it to localStorage but not Firestore.
-            const localQ = store.get(dataKey("quizAnswers", email), {});
-            const localS = store.get(dataKey("sims", email), []);
-            const localD = store.get(dataKey("dismissed", email), []);
-            state.quizAnswers = mergeQuizAnswers(cloud.quizAnswers, localQ);
-            state.completedSims = mergeCompletedSims(cloud.completedSims, localS);
-            state.report = (cloud.report && cloud.report.schemaVersion === REPORT_SCHEMA_VERSION)
-              ? cloud.report
-              : loadReport(email);
-            const cloudD = Array.isArray(cloud.dismissedCareers) ? cloud.dismissedCareers : [];
-            state.dismissedCareers = cloudD.length ? cloudD : localD;
-            state.onboarded = inferOnboardedFromCloud(cloud);
-            state.onboardingPath = cloud.onboardingPath || null;
-            state.onboardingStep = typeof cloud.onboardingStep === "number" ? cloud.onboardingStep : 0;
-            // Load succeeded — safe to sync to the cloud from here on.
-            markCloudHydrated();
-            const localHadExtra =
-              state.completedSims.length > ((cloud.completedSims || []).length) ||
-              Object.keys(state.quizAnswers).length > Object.keys(cloud.quizAnswers || {}).length;
-            if (localHadExtra) flushCloudSync();
-          } else {
-            // Cloud read failed right after sign-in. Stay unhydrated so a later
-            // sync can't overwrite the user's real cloud data with empty state,
-            // and surface whatever this browser has locally in the meantime.
-            state.user = { name: email.split("@")[0], email, grade: "10", joined: new Date().toISOString() };
-            state.quizAnswers = mergeQuizAnswers(store.get(dataKey("quizAnswers", email), {}), state.quizAnswers);
-            state.completedSims = mergeCompletedSims(store.get(dataKey("sims", email), []), state.completedSims);
-            state.report = state.report || loadReport(email);
-            const _localD = store.get(dataKey("dismissed", email), []);
-            if (_localD.length) state.dismissedCareers = _localD;
-            state.onboarded = true;
-          }
-          // A brand-new account verifying and signing in for the first time
-          // hasn't onboarded yet — send them through welcome, same as the old
-          // sign-up flow did before email verification gated the door.
-          if (!state.onboarded) { trackEvent("onboarding_start"); go("welcome"); }
-          else { go("dashboard"); }
-        }
+        const res = await window.EB.sendEmailLink({ email, name, grade });
+        if (!res.ok) { showErr(res.error); return; }
+        // Link's on its way. Tapping it reloads the app and boot() completes the
+        // sign-in, so there's nothing more to do here but tell them to check.
+        state.authNotice = `Check ${email} — tap the link in that email and you'll be signed straight in. It can take a minute, and it might land in your spam folder.`;
+        render();
       } finally {
         if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = origLabel; }
       }
@@ -10928,10 +10850,27 @@ document.addEventListener("keydown", (e) => {
       if (window.EB.googleRedirectReady) {
         try { await window.EB.googleRedirectReady; } catch {}
       }
+      // Same wait for a passwordless email-link sign-in to finish before we
+      // read currentUser / consume its result.
+      if (window.EB.emailLinkReady) {
+        try { await window.EB.emailLinkReady; } catch {}
+      }
       const fbUser = window.EB.currentUser();
       const googleRedirect = window.EB.consumePendingGoogleRedirect
         ? window.EB.consumePendingGoogleRedirect()
         : null;
+      const emailLinkRes = window.EB.consumePendingEmailLink
+        ? window.EB.consumePendingEmailLink()
+        : { info: null, error: null };
+      const emailLink = emailLinkRes.info; // { isNew, profile } or null
+      // Link was bad/expired and nobody got signed in — drop them on the login
+      // screen with the reason so they can request a fresh one.
+      if (emailLinkRes.error && !fbUser) {
+        state.user = null;
+        state.screen = "login";
+        state.authMode = "signin";
+        state.authNotice = emailLinkRes.error;
+      }
       if (fbUser && !fbUser.emailVerified) {
         // Signed in but never confirmed their email — don't let them in. Sign
         // out and fall back to the landing/login screen. (Google sign-ins come
@@ -10999,8 +10938,12 @@ document.addEventListener("keydown", (e) => {
           if (_localD.length) state.dismissedCareers = _localD;
           console.warn("[boot] cloud load returned empty — showing local data, cloud sync paused until a load succeeds");
         }
-        if (googleRedirect) {
-          if (googleRedirect.isNew) {
+        // A sign-in that just completed on this load — Google redirect or email
+        // link — routes the same way: new accounts to welcome, returning ones
+        // to the dashboard.
+        const freshSignin = googleRedirect || emailLink;
+        if (freshSignin) {
+          if (freshSignin.isNew) {
             state.onboarded = false;
             state.onboardingPath = null;
             state.onboardingStep = 0;
