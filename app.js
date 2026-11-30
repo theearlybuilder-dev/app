@@ -9587,25 +9587,28 @@ function renderWelcome() {
     <div class="onboard-welcome rise">
       <div class="onboard-welcome-inner">
         <div class="onboard-welcome-eyebrow">Welcome, ${firstName}</div>
-        <h1 class="onboard-welcome-h1">Pick your starting point.</h1>
-        <p class="onboard-welcome-sub">Two ways in. Either works — pick whichever feels right.</p>
+        <h1 class="onboard-welcome-h1">Here's how it works.</h1>
+        <p class="onboard-welcome-sub">The Early Builder drops you into a real career for a day. You make the calls a real pro makes — then get an honest verdict on whether it actually fits you.</p>
 
-        <div class="onboard-fork">
-          <button class="onboard-fork-card" data-action="onboard-pick" data-path="quizzes">
-            <div class="onboard-fork-num">01</div>
-            <div class="onboard-fork-title">Take the assessments first</div>
-            <div class="onboard-fork-body">5 quick quizzes (~7 min). We'll recommend careers that actually fit you, then you simulate them.</div>
-            <div class="onboard-fork-cta">Start with quizzes →</div>
-          </button>
-          <button class="onboard-fork-card" data-action="onboard-pick" data-path="sims">
-            <div class="onboard-fork-num">02</div>
-            <div class="onboard-fork-title">Jump straight into a sim</div>
-            <div class="onboard-fork-body">Skip the analysis. Pick a career, live a day in it, get an honest verdict.</div>
-            <div class="onboard-fork-cta">Start with a sim →</div>
-          </button>
+        <div class="onboard-steps">
+          <div class="onboard-step">
+            <div class="onboard-step-num">01</div>
+            <div class="onboard-step-title">Pick a career</div>
+            <div class="onboard-step-body">Choose anything that sounds interesting. No commitment — you can try as many as you like.</div>
+          </div>
+          <div class="onboard-step">
+            <div class="onboard-step-num">02</div>
+            <div class="onboard-step-title">Live a day in it</div>
+            <div class="onboard-step-body">Real decisions and tradeoffs, under real time pressure. What you'd actually face on the job.</div>
+          </div>
+          <div class="onboard-step">
+            <div class="onboard-step-num">03</div>
+            <div class="onboard-step-title">Get your verdict</div>
+            <div class="onboard-step-body">An honest read on the fit. Do a few and the patterns start to show up.</div>
+          </div>
         </div>
 
-        <button class="onboard-welcome-link" data-action="onboard-pick" data-path="tour">Just show me around.</button>
+        <button class="btn btn-primary btn-xl onboard-start-btn" data-action="onboard-pick" data-path="sims">Start your first sim →</button>
       </div>
     </div>
   `;
@@ -9627,8 +9630,11 @@ const ONBOARDING_STEPS = {
   ],
   sims: [
     { target: '.dash2-add', title: 'Pick anything that sounds interesting.', body: 'Skip the analysis. Just try one.', wait: 'sim-done-1' },
-    { target: '.dash2-add', title: 'Try one more.', body: 'Different vibe — the contrast is where the signal lives.', wait: 'sim-done-2' },
-    { target: '.dash2-check-list', title: 'Now do these 5 quick quizzes.', body: "They unlock your Compass report.", wait: 'quiz-done-5' },
+    { target: '.dash2-add', title: 'Try another.', body: 'Different vibe — the contrast is where the signal lives.', wait: 'sim-done-2' },
+    { target: '.dash2-add', title: 'One more.', body: 'Three sims gives you a real spread to compare.', wait: 'sim-done-3' },
+    // Only once 3 sims are done do we point to the quizzes + report. Before
+    // that the tour stays pure sim — "just do more sims."
+    { target: '.dash2-check-list', title: 'Want the full picture?', body: "Do these 5 quick quizzes — they unlock your Compass report.", wait: 'quiz-done-5' },
     { target: '.dash2-report', title: 'Generate your report.', body: 'Everything you just did becomes a real recommendation.', final: true },
   ],
   tour: [
