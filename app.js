@@ -10210,36 +10210,42 @@ async function loadPricing() {
 
 // What this user owns — server is the source of truth, loaded fresh by uid.
 let _entLoadedFor = null;   // uid we've successfully loaded entitlements for
-let _entLoading = false;    // a fetch is in flight
 async function loadEntitlements(uid) {
-  if (!uid || _entLoading) return;
-  _entLoading = true;
+  if (!uid) return;
   try {
     const r = await fetch('/api/entitlements?uid=' + encodeURIComponent(uid));
-    if (r.ok) {
-      const e = await r.json();
-      state.entitlements = {
-        report: !!e.report,
-        allSims: !!e.allSims,
-        sims: Array.isArray(e.sims) ? e.sims : [],
-      };
-      _entLoadedFor = uid;
-      render();
-    }
-  } catch (e) {} finally { _entLoading = false; }
+    if (!r.ok) return;
+    const e = await r.json();
+    state.entitlements = {
+      report: !!e.report,
+      allSims: !!e.allSims,
+      sims: Array.isArray(e.sims) ? e.sims : [],
+    };
+    _entLoadedFor = uid;
+    render();
+  } catch (e) {}
 }
 function refreshEntitlements() {
-  const u = window.EB && window.EB.currentUser && window.EB.currentUser();
   _entLoadedFor = null; // force a reload (e.g. right after a purchase)
+  const u = window.EB && window.EB.currentUser && window.EB.currentUser();
   return loadEntitlements(u && u.uid);
 }
-// Backstop: whenever a paywalled screen renders, make sure entitlements are
-// loaded for the current user. Can't lose a boot race — if they aren't loaded
-// yet, this kicks off the fetch, which re-renders when it lands.
+// Backstop on render: if a paywalled screen draws before entitlements are in,
+// kick off the load (it full-renders when it lands).
 function ensureEntitlements() {
   const u = window.EB && window.EB.currentUser && window.EB.currentUser();
-  if (u && u.uid && _entLoadedFor !== u.uid && !_entLoading) loadEntitlements(u.uid);
+  if (u && u.uid && _entLoadedFor !== u.uid) loadEntitlements(u.uid);
 }
+// Brute-force poller: once the page is up, keep retrying the load until we have
+// entitlements for the signed-in user, then stop. Sidesteps any boot-timing
+// race or a dropped first request — the manual call always works, so this will.
+let _entPollN = 0;
+setTimeout(function entPoll() {
+  const u = window.EB && window.EB.currentUser && window.EB.currentUser();
+  if (u && u.uid && _entLoadedFor === u.uid) return; // loaded — stop polling
+  if (u && u.uid) loadEntitlements(u.uid);
+  if (_entPollN++ < 20) setTimeout(entPoll, 1200);
+}, 600);
 
 // The user's free sim: whichever one they finished first. Prefer the explicit
 // freeSimId, but fall back to their first completed sim — so users who finished
