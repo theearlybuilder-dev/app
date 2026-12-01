@@ -5740,3 +5740,130 @@ body.onboarding-active { overflow-x: hidden; }
   transition: transform .15s ease, filter .15s ease;
 }
 .onboard-tip-next:hover { transform: translateY(-1px); filter: brightness(1.08); }
+
+/* ============================================================
+   PAYWALL — locked cards + buy modal
+   ============================================================ */
+.badge-lock {
+  background: var(--brand-soft, rgba(99,80,214,0.14));
+  color: var(--brand, #6250d6);
+  font-weight: 600;
+}
+.career-card.locked { position: relative; }
+.career-card.locked .career-card-title,
+.career-card.locked .career-card-desc { opacity: 0.6; }
+.career-card.locked:hover { border-color: var(--brand, #6250d6); }
+
+.cs-buy-overlay {
+  position: fixed; inset: 0; z-index: 9999;
+  background: rgba(10, 10, 15, 0.62);
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px; overflow-y: auto;
+}
+.cs-buy-card {
+  background: var(--panel, #fff);
+  border: 1px solid var(--line, rgba(0,0,0,0.1));
+  border-radius: 16px;
+  padding: 28px 26px;
+  width: 100%; max-width: 420px;
+  position: relative;
+  box-shadow: 0 24px 60px rgba(0,0,0,0.35);
+  text-align: center;
+}
+.cs-buy-card-wide { max-width: 560px; text-align: left; }
+.cs-buy-x {
+  position: absolute; top: 12px; right: 14px;
+  background: none; border: none; cursor: pointer;
+  font-size: 24px; line-height: 1; color: var(--ink-soft, #888);
+}
+.cs-buy-x:hover { color: var(--ink, #111); }
+.cs-buy-kicker { font-size: 18px; font-weight: 700; color: var(--ink, #111); margin-bottom: 8px; }
+.cs-buy-sub { font-size: 14px; color: var(--ink-soft, #666); line-height: 1.5; margin: 0 0 18px; }
+.cs-buy-price { font-size: 34px; font-weight: 800; color: var(--brand, #6250d6); margin-bottom: 18px; }
+.cs-buy-pay { width: 100%; justify-content: center; }
+.cs-buy-foot { font-size: 11.5px; color: var(--ink-soft, #888); margin-top: 14px; text-align: center; }
+
+.cs-buy-tiers {
+  display: grid; grid-template-columns: repeat(5, 1fr);
+  gap: 8px; margin-bottom: 18px;
+}
+.cs-tier {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 12px 4px; cursor: pointer;
+  background: var(--panel-alt, rgba(0,0,0,0.03));
+  border: 1.5px solid var(--line, rgba(0,0,0,0.1));
+  border-radius: 12px;
+  font-family: inherit; color: var(--ink, #111);
+  transition: border-color .15s ease, background .15s ease;
+}
+.cs-tier:hover { border-color: var(--brand, #6250d6); }
+.cs-tier.active { border-color: var(--brand, #6250d6); background: var(--brand-soft, rgba(99,80,214,0.12)); }
+.cs-tier-n { font-size: 18px; font-weight: 800; }
+.cs-tier-lbl { font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-soft, #888); }
+.cs-tier-price { font-size: 12px; font-weight: 600; color: var(--brand, #6250d6); margin-top: 2px; }
+.cs-buy-pickhead { font-size: 13px; font-weight: 600; color: var(--ink-soft, #666); margin-bottom: 10px; }
+.cs-buy-allnote {
+  font-size: 14px; color: var(--ink, #111); background: var(--panel-alt, rgba(0,0,0,0.03));
+  border-radius: 12px; padding: 16px; margin-bottom: 18px; text-align: center;
+}
+.cs-buy-pick { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+.cs-pick {
+  padding: 8px 12px; cursor: pointer; font-family: inherit; font-size: 13px;
+  background: var(--panel, #fff); color: var(--ink, #111);
+  border: 1.5px solid var(--line, rgba(0,0,0,0.1)); border-radius: 999px;
+  transition: all .12s ease;
+}
+.cs-pick:hover:not(:disabled) { border-color: var(--brand, #6250d6); }
+.cs-pick.on { border-color: var(--brand, #6250d6); background: var(--brand, #6250d6); color: var(--panel, #fff); }
+.cs-pick:disabled { opacity: 0.4; cursor: not-allowed; }
+@media (max-width: 520px) {
+  .cs-buy-tiers { grid-template-columns: repeat(3, 1fr); }
+}
+
+/* ---- Dedicated checkout page ---- */
+.checkout-page { max-width: 900px; margin: 0 auto; padding-top: 24px; }
+.co-back {
+  background: none; border: none; cursor: pointer; font-family: inherit;
+  font-size: 14px; color: var(--ink-soft, #888); padding: 6px 0; margin-bottom: 8px;
+}
+.co-back:hover { color: var(--ink, #111); }
+.co-h { margin: 0 0 24px; }
+.co-grid { display: grid; grid-template-columns: 1fr 340px; gap: 24px; align-items: start; }
+.co-main {
+  background: var(--panel, #fff); border: 1px solid var(--line, rgba(0,0,0,0.1));
+  border-radius: 16px; padding: 24px;
+}
+.co-item-title { font-size: 17px; font-weight: 600; color: var(--ink, #111); }
+.co-item-desc { font-size: 14px; color: var(--ink-soft, #666); line-height: 1.6; margin-top: 6px; }
+.co-summary {
+  background: var(--panel-alt, #f7f8fa); border: 1px solid var(--line, rgba(0,0,0,0.1));
+  border-radius: 16px; padding: 22px; position: sticky; top: 24px;
+}
+.co-summary-title { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-soft, #888); margin-bottom: 14px; }
+.co-line { display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: var(--ink, #111); padding: 7px 0; }
+.co-line-disc { color: var(--brand-ink, #3A44A8); }
+.co-strike { text-decoration: line-through; color: var(--ink-soft, #999); }
+.co-total { font-size: 18px; font-weight: 700; border-top: 1px solid var(--line, rgba(0,0,0,0.1)); margin-top: 6px; padding-top: 12px; }
+.co-coupon { display: flex; gap: 8px; margin: 14px 0 4px; }
+.co-coupon-input {
+  flex: 1; height: 38px; padding: 0 12px; font-family: inherit; font-size: 14px;
+  background: var(--panel, #fff); color: var(--ink, #111);
+  border: 1px solid var(--line, rgba(0,0,0,0.1)); border-radius: 10px;
+}
+.co-coupon-apply {
+  padding: 0 16px; cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 600;
+  background: transparent; color: var(--ink, #111);
+  border: 1px solid var(--line-strong, var(--line, rgba(0,0,0,0.2))); border-radius: 10px;
+}
+.co-coupon-apply:hover { border-color: var(--brand, #6250d6); color: var(--brand, #6250d6); }
+.co-coupon-clear {
+  background: none; border: none; cursor: pointer; font-family: inherit;
+  font-size: 12px; color: var(--ink-soft, #888); text-decoration: underline;
+}
+.co-coupon-bad { font-size: 12.5px; color: #e24b4a; margin-top: 6px; }
+.co-err { font-size: 13px; color: #e24b4a; margin: 10px 0; }
+.co-pay { width: 100%; justify-content: center; margin-top: 16px; }
+@media (max-width: 760px) {
+  .co-grid { grid-template-columns: 1fr; }
+  .co-summary { position: static; }
+}

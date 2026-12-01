@@ -3,6 +3,22 @@
     "api/views.js": {
       "memory": 128,
       "maxDuration": 5
+    },
+    "api/create-order.js": {
+      "memory": 128,
+      "maxDuration": 10
+    },
+    "api/verify-payment.js": {
+      "memory": 128,
+      "maxDuration": 10
+    },
+    "api/pricing.js": {
+      "memory": 128,
+      "maxDuration": 5
+    },
+    "api/entitlements.js": {
+      "memory": 128,
+      "maxDuration": 5
     }
   },
   "headers": [

@@ -6974,6 +6974,17 @@ const state = {
   compareResult: null,
   reportLoading: false,
   reportError: null,
+
+  // ── Paywall ──────────────────────────────────────────────────
+  // entitlements is a mirror of the server's record (source of truth is Redis,
+  // granted only after a verified payment). Loaded fresh each boot by uid, so
+  // it is NOT written to the Firestore sync payload.
+  entitlements: { report: false, allSims: false, sims: [] },
+  pricing: null,              // geo-priced catalog from /api/pricing
+  // The one sim the user got free (their first completed one). Locked in once
+  // set; everything else then needs a purchase. Persisted + synced.
+  freeSimId: store.get(dataKey("freeSim", _initEmail), null),
+  buyModal: null,             // ephemeral: active buy-modal state
 };
 
 // One-time migration: if the logged-in user has empty user-namespaced data but there IS
@@ -7003,6 +7014,7 @@ function persist() {
   store.set(dataKey("sims", email), state.completedSims);
   store.set(dataKey("report", email), state.report);
   store.set(dataKey("dismissed", email), state.dismissedCareers);
+  store.set(dataKey("freeSim", email), state.freeSimId);
   store.set("cc_onboarded", state.onboarded);
   store.set("cc_onboardingPath", state.onboardingPath);
   store.set("cc_onboardingStep", state.onboardingStep);
@@ -7037,6 +7049,7 @@ function _syncPayload() {
     onboarded: state.onboarded,
     onboardingPath: state.onboardingPath,
     onboardingStep: state.onboardingStep,
+    freeSimId: state.freeSimId,
   };
 }
 function scheduleCloudSync() {
@@ -8351,11 +8364,13 @@ function renderCareers() {
         ${filtered.filter(c => SIM_READY.has(c.id)).map(c => {
           const done = state.completedSims.find(s => s.career === c.label);
           const recommended = requiredIds.has(c.id) && !done;
+          const locked = !done && !simPlayable(c.id);
           return `
-            <button class="career-card ${done ? "done" : ""} ${recommended ? "recommended" : ""}" data-action="start-sim" data-career-id="${esc(c.id)}">
+            <button class="career-card ${done ? "done" : ""} ${recommended ? "recommended" : ""} ${locked ? "locked" : ""}" data-action="start-sim" data-career-id="${esc(c.id)}">
               <div class="career-card-top">
                 ${recommended ? `<span class="badge badge-brand">Recommended</span>` : ""}
                 ${done ? `<span class="badge badge-brand">${done.verdict.score}</span>` : ""}
+                ${locked ? `<span class="badge badge-lock">&#128274; Unlock</span>` : ""}
               </div>
               <div class="career-card-cat">${esc((c.subgroup || c.group).toUpperCase())}</div>
               <div class="career-card-title">${esc(c.label)}</div>
@@ -8923,7 +8938,10 @@ function renderReport() {
           <h1 class="lin-h lin-h1" style="margin:12px 0 14px;">You're ready.</h1>
           <p class="lin-sub" style="margin-bottom:24px;">5 quizzes done, top matches simulated. Time to see how it all fits together.</p>
           ${state.reportError ? `<div class="text-red mb-md">${esc(state.reportError)}</div>` : ""}
-          <button class="btn btn-primary" data-action="generate-report">Generate report</button>
+          ${state.entitlements.report
+            ? `<button class="btn btn-primary" data-action="generate-report">Generate report</button>`
+            : `<button class="btn btn-primary" data-action="buy-report">Unlock report · ${esc(priceDisplay('report'))}</button>
+               <div class="text-sub" style="font-size:12px;margin-top:14px;">One-time payment · yours forever</div>`}
         </div>
       </div>
     `;
@@ -9778,6 +9796,7 @@ function render(preserveScroll = false) {
   else if (state.screen === "sim") html = renderSim();
   else if (state.screen === "verdict") html = renderVerdict();
   else if (state.screen === "report") html = renderReport();
+  else if (state.screen === "checkout") html = renderCheckout();
   else if (state.screen === "compare") html = renderCompare();
   else if (state.screen === "privacy") html = renderPrivacy();
   else if (state.screen === "terms") html = renderTerms();
@@ -10174,7 +10193,213 @@ function simClockState() {
   };
 }
 
+// ============================================================
+// PAYWALL — geo pricing, entitlements, buy modal
+// ============================================================
+const SIM_TIER_N = { sims_3: 3, sims_4: 4, sims_5: 5, sims_6: 6 };
+
+// Geo-priced catalog (local currency). Fetched once; re-render when it lands.
+async function loadPricing() {
+  try {
+    const r = await fetch('/api/pricing');
+    if (r.ok) { state.pricing = await r.json(); softRender(); }
+  } catch (e) {}
+}
+
+// What this user owns — server is the source of truth, loaded fresh by uid.
+async function loadEntitlements(uid) {
+  if (!uid) return;
+  try {
+    const r = await fetch('/api/entitlements?uid=' + encodeURIComponent(uid));
+    if (r.ok) {
+      const e = await r.json();
+      state.entitlements = {
+        report: !!e.report,
+        allSims: !!e.allSims,
+        sims: Array.isArray(e.sims) ? e.sims : [],
+      };
+      softRender();
+    }
+  } catch (e) {}
+}
+function refreshEntitlements() {
+  const u = window.EB && window.EB.currentUser && window.EB.currentUser();
+  return loadEntitlements(u && u.uid);
+}
+
+function ownedSims() {
+  const e = state.entitlements || {};
+  const owned = new Set(Array.isArray(e.sims) ? e.sims : []);
+  if (state.freeSimId) owned.add(state.freeSimId);
+  return owned;
+}
+// The first sim is free; after that a sim must be owned (or allSims).
+function simPlayable(id) {
+  const e = state.entitlements || {};
+  if (e.allSims) return true;
+  if (ownedSims().has(id)) return true;
+  if (!state.freeSimId) return true;   // free first pick not used yet
+  return false;
+}
+function priceDisplay(productId) {
+  const p = state.pricing && state.pricing.products && state.pricing.products[productId];
+  return p ? p.display : '…';
+}
+
+const CHECKOUT_LABEL = {
+  report: 'Compass report', sims_3: '3 sims', sims_4: '4 sims',
+  sims_5: '5 sims', sims_6: '6 sims', sims_all: 'All remaining sims',
+};
+
+function openReportBuy() {
+  if (!state.pricing) loadPricing();
+  state.checkout = { kind: 'report', couponInput: '', coupon: null, busy: false, error: null };
+  state.screen = 'checkout';
+  render();
+}
+function openSimBuy(career) {
+  if (!state.pricing) loadPricing();
+  state.checkout = {
+    kind: 'sims', tier: 'sims_3',
+    preselect: career ? career.id : null,
+    selected: career ? [career.id] : [],
+    couponInput: '', coupon: null, busy: false, error: null,
+  };
+  state.screen = 'checkout';
+  render();
+}
+
+function checkoutProductId() {
+  const co = state.checkout;
+  return co.kind === 'report' ? 'report' : co.tier;
+}
+function syncCouponInput() {
+  const el = document.getElementById('co-coupon');
+  if (el && state.checkout) state.checkout.couponInput = el.value;
+}
+
+async function applyCheckoutCoupon() {
+  const co = state.checkout;
+  syncCouponInput();
+  const code = (co.couponInput || '').trim();
+  if (!code) { co.coupon = null; co.error = null; render(); return; }
+  try {
+    const r = await fetch(`/api/coupon?code=${encodeURIComponent(code)}&productId=${encodeURIComponent(checkoutProductId())}`);
+    const d = await r.json();
+    co.coupon = d.valid ? d : { valid: false, code };
+    co.error = null;
+  } catch (e) {
+    co.coupon = null;
+    co.error = 'Could not check that code.';
+  }
+  render();
+}
+
+function checkoutPay() {
+  const co = state.checkout;
+  if (!window.CareerSimPay) { co.error = 'Checkout is still loading — try again in a second.'; render(); return; }
+  const productId = checkoutProductId();
+  const simIds = (co.kind === 'sims' && co.tier !== 'sims_all') ? co.selected.slice() : undefined;
+  const coupon = (co.coupon && co.coupon.valid) ? co.coupon.code : undefined;
+  const preselect = co.preselect;
+  const kind = co.kind;
+  co.busy = true; co.error = null; render();
+  window.CareerSimPay.start(productId, {
+    simIds, coupon,
+    onSuccess: async () => {
+      await refreshEntitlements();
+      state.checkout = null;
+      if (kind === 'sims' && preselect && simPlayable(preselect)) {
+        const c = CAREERS.find(x => x.id === preselect);
+        if (c) { startSim(c); return; }
+      }
+      state.screen = kind === 'report' ? 'report' : 'careers';
+      render();
+    },
+    onError: (err) => { co.busy = false; co.error = (err && err.message) ? err.message : 'Payment could not be completed.'; render(); },
+    onDismiss: () => { co.busy = false; render(); },
+  });
+}
+
+function renderCheckout() {
+  const co = state.checkout;
+  if (!co) { state.screen = 'careers'; return renderCareers(); }
+  const productId = checkoutProductId();
+  const hasCoupon = !!(co.coupon && co.coupon.valid);
+  const baseDisp = priceDisplay(productId);
+  const totalDisp = hasCoupon ? co.coupon.display : baseDisp;
+
+  let main;
+  if (co.kind === 'report') {
+    main = `
+      <div class="co-item-title">Compass report</div>
+      <div class="co-item-desc">Your full personalised report — how your quizzes and simulated days fit together. Yours forever.</div>`;
+  } else {
+    const TIERS = [['sims_3', 3], ['sims_4', 4], ['sims_5', 5], ['sims_6', 6], ['sims_all', 'all']];
+    const owned = ownedSims();
+    const locked = CAREERS.filter(c => SIM_READY.has(c.id) && !owned.has(c.id));
+    const isAll = co.tier === 'sims_all';
+    const need = isAll ? locked.length : SIM_TIER_N[co.tier];
+    const sel = co.selected || [];
+    main = `
+      <div class="co-item-title">Choose your bundle</div>
+      <div class="co-item-desc">The more you unlock, the cheaper each sim.</div>
+      <div class="cs-buy-tiers" style="margin-top:16px;">
+        ${TIERS.map(([id, n]) => `
+          <button class="cs-tier ${co.tier === id ? 'active' : ''}" data-action="checkout-tier" data-tier="${id}">
+            <span class="cs-tier-n">${n === 'all' ? 'All' : n}</span>
+            <span class="cs-tier-lbl">${n === 'all' ? 'remaining' : 'sims'}</span>
+            <span class="cs-tier-price">${priceDisplay(id)}</span>
+          </button>`).join('')}
+      </div>
+      ${isAll
+        ? `<div class="cs-buy-allnote">Unlocks all ${locked.length} remaining sims.</div>`
+        : `<div class="cs-buy-pickhead">Choose ${need} · ${sel.length}/${need} selected</div>
+           <div class="cs-buy-pick">
+             ${locked.map(c => {
+               const on = sel.includes(c.id);
+               const full = !on && sel.length >= need;
+               return `<button class="cs-pick ${on ? 'on' : ''}" data-action="checkout-toggle" data-id="${esc(c.id)}" ${full ? 'disabled' : ''}>${esc(c.label)}</button>`;
+             }).join('')}
+           </div>`}`;
+  }
+
+  const ready = co.kind === 'report' ? true
+    : (co.tier === 'sims_all' ? true : (co.selected || []).length === SIM_TIER_N[co.tier]);
+
+  const couponBlock = hasCoupon
+    ? `<div class="co-line co-line-disc"><span>${esc(co.coupon.label)} · ${esc(co.coupon.code)}</span><button class="co-coupon-clear" data-action="checkout-clear-coupon">remove</button></div>`
+    : `<div class="co-coupon">
+         <input id="co-coupon" class="co-coupon-input" placeholder="Coupon code" value="${esc(co.couponInput || '')}" autocomplete="off" />
+         <button class="co-coupon-apply" data-action="checkout-apply-coupon">Apply</button>
+       </div>
+       ${co.coupon && co.coupon.valid === false ? `<div class="co-coupon-bad">That code isn't valid.</div>` : ''}`;
+
+  return `
+    ${renderNav()}
+    <div class="container checkout-page">
+      <button class="co-back" data-action="checkout-back"><span aria-hidden="true">←</span> Back</button>
+      <h1 class="lin-h lin-h1 co-h">Checkout</h1>
+      <div class="co-grid">
+        <div class="co-main">${main}</div>
+        <aside class="co-summary">
+          <div class="co-summary-title">Order summary</div>
+          <div class="co-line"><span>${esc(CHECKOUT_LABEL[productId] || productId)}</span><span class="${hasCoupon ? 'co-strike' : ''}">${baseDisp}</span></div>
+          <div class="co-line co-total"><span>Total</span><span>${totalDisp}</span></div>
+          ${couponBlock}
+          ${co.error ? `<div class="co-err">${esc(co.error)}</div>` : ''}
+          <button class="btn btn-primary co-pay" data-action="checkout-pay" ${ready && !co.busy ? '' : 'disabled'}>${co.busy ? 'Opening…' : `Pay ${totalDisp}`}</button>
+          <div class="cs-buy-foot">One-time payment · secure checkout via Razorpay</div>
+        </aside>
+      </div>
+    </div>`;
+}
+
+loadPricing();
+
 async function startSim(career) {
+  // Paywall gate: first sim is free, the rest must be owned.
+  if (!simPlayable(career.id)) { openSimBuy(career); return; }
   state.currentCareer = career;
   state.screen = "sim";
   const script = loadScript(career);
@@ -10377,6 +10602,9 @@ async function finishSim() {
     ...state.completedSims.filter((x) => x.career !== state.currentCareer.label),
     { career: state.currentCareer.label, verdict: v, date: new Date().toISOString() },
   ];
+  // Lock in the free sim: the first one they finish stays free; the rest now
+  // sit behind the paywall.
+  if (!state.freeSimId) state.freeSimId = state.currentCareer.id;
   state.lastVerdict = { career: state.currentCareer.label, verdict: v };
   try {
     const n = state.completedSims.length;
@@ -10766,6 +10994,38 @@ document.addEventListener("click", (e) => {
   }
   else if (action === "sim-back") { simBack(); }
   else if (action === "sim-retry") { startSim(state.currentCareer); }
+  else if (action === "buy-report") { openReportBuy(); }
+  else if (action === "checkout-back") {
+    const kind = state.checkout && state.checkout.kind;
+    state.checkout = null;
+    go(kind === 'report' ? 'report' : 'careers');
+  }
+  else if (action === "checkout-tier") {
+    syncCouponInput();
+    const co = state.checkout;
+    co.tier = btn.dataset.tier;
+    co.coupon = null; // price changed — re-apply any coupon against the new tier
+    const n = SIM_TIER_N[co.tier];
+    if (n && co.selected.length > n) co.selected = co.selected.slice(0, n);
+    render();
+  }
+  else if (action === "checkout-toggle") {
+    syncCouponInput();
+    const co = state.checkout;
+    const id = btn.dataset.id;
+    const n = SIM_TIER_N[co.tier];
+    const i = co.selected.indexOf(id);
+    if (i >= 0) co.selected.splice(i, 1);
+    else if (co.selected.length < n) co.selected.push(id);
+    render();
+  }
+  else if (action === "checkout-apply-coupon") { applyCheckoutCoupon(); }
+  else if (action === "checkout-clear-coupon") {
+    state.checkout.coupon = null;
+    state.checkout.couponInput = '';
+    render();
+  }
+  else if (action === "checkout-pay") { checkoutPay(); }
   else if (action === "generate-report") { generateReport(); }
   else if (action === "regenerate-report") { state.report = null; generateReport(); }
   else if (action === "dismiss-career") {
@@ -10908,8 +11168,11 @@ document.addEventListener("keydown", (e) => {
           state.onboarded = inferOnboardedFromCloud(cloud);
           state.onboardingPath = cloud.onboardingPath || null;
           state.onboardingStep = typeof cloud.onboardingStep === "number" ? cloud.onboardingStep : 0;
+          if (cloud.freeSimId && !state.freeSimId) state.freeSimId = cloud.freeSimId;
           // Load succeeded — safe to let syncs write to the cloud from here on.
           markCloudHydrated();
+          // Pull entitlements (what they've paid for) from the server by uid.
+          loadEntitlements(fbUser.uid);
           // If local had anything cloud didn't, push it up right away so the
           // merged view is durable — otherwise the next hydrate from another
           // device would still see the old cloud state.
