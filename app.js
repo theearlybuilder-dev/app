@@ -9779,6 +9779,7 @@ function mountCoachMark() {
   }
 }
 
+let _lastHTML = null; // last full HTML written to #app, to skip no-op redraws
 function render(preserveScroll = false) {
   applyTheme();
   const scrollY = window.scrollY;
@@ -9812,6 +9813,10 @@ function render(preserveScroll = false) {
   if (useSidebar) html = renderSidebar() + `<div class="app-main">${html}</div>`;
   if (state.palette) html += renderCommandPalette();
 
+  // Skip the rebuild entirely when nothing changed — this is what removes the
+  // "page pops 2-3 times on reload" flicker from repeated boot renders.
+  if (html === _lastHTML) { persist(); return; }
+  _lastHTML = html;
   app.innerHTML = html;
   window.scrollTo({ top: preserveScroll ? scrollY : 0, behavior: "instant" });
   if (state.palette) mountPalette();
@@ -9827,6 +9832,7 @@ function softRender() {
   else if (state.screen === "quiz") html = renderQuiz();
   else return render();
   const scrollY = window.scrollY;
+  _lastHTML = null; // softRender wrote the DOM directly; force next render() to run
   app.innerHTML = html;
   window.scrollTo({ top: scrollY });
   // On sim, follow the latest scene into view so the reader isn't stuck
@@ -10290,6 +10296,26 @@ const CHECKOUT_LABEL = {
   sims_5: '5 sims', sims_6: '6 sims', sims_all: 'All remaining sims',
 };
 
+function reportOwned() {
+  return !!(state.entitlements && state.entitlements.report);
+}
+// Raw smallest-unit (paise/cents) amount for a product, from the geo catalog.
+function priceMinor(productId) {
+  const p = state.pricing && state.pricing.products && state.pricing.products[productId];
+  return p ? p.amountMinor : null;
+}
+// Format a smallest-unit amount in the visitor's currency, matching how the
+// catalog displays prices (whole for INR-style currencies, 2dp otherwise).
+function fmtMoneyMinor(minor) {
+  const p = state.pricing;
+  if (!p || minor == null) return '…';
+  const sym = p.symbol || '$';
+  const sample = p.products && p.products.report ? p.products.report.display : '';
+  const whole = sample.indexOf('.') === -1; // INR etc. show no decimals
+  const major = minor / 100;
+  return sym + (whole ? String(Math.round(major)) : major.toFixed(2));
+}
+
 function openReportBuy() {
   if (!state.pricing) loadPricing();
   state.checkout = { kind: 'report', couponInput: '', coupon: null, busy: false, error: null };
@@ -10302,6 +10328,7 @@ function openSimBuy(career) {
     kind: 'sims', tier: 'sims_3',
     preselect: career ? career.id : null,
     selected: career ? [career.id] : [],
+    includeReport: false,
     couponInput: '', coupon: null, busy: false, error: null,
   };
   state.screen = 'checkout';
@@ -10323,7 +10350,8 @@ async function applyCheckoutCoupon() {
   const code = (co.couponInput || '').trim();
   if (!code) { co.coupon = null; co.error = null; render(); return; }
   try {
-    const r = await fetch(`/api/coupon?code=${encodeURIComponent(code)}&productId=${encodeURIComponent(checkoutProductId())}`);
+    const addRep = co.includeReport && co.kind === 'sims' ? '&includeReport=1' : '';
+    const r = await fetch(`/api/coupon?code=${encodeURIComponent(code)}&productId=${encodeURIComponent(checkoutProductId())}${addRep}`);
     const d = await r.json();
     co.coupon = d.valid ? d : { valid: false, code };
     co.error = null;
@@ -10340,11 +10368,12 @@ function checkoutPay() {
   const productId = checkoutProductId();
   const simIds = (co.kind === 'sims' && co.tier !== 'sims_all') ? co.selected.slice() : undefined;
   const coupon = (co.coupon && co.coupon.valid) ? co.coupon.code : undefined;
+  const includeReport = co.kind === 'sims' && !!co.includeReport && !reportOwned();
   const preselect = co.preselect;
   const kind = co.kind;
   co.busy = true; co.error = null; render();
   window.CareerSimPay.start(productId, {
-    simIds, coupon,
+    simIds, coupon, includeReport,
     onSuccess: async () => {
       await refreshEntitlements();
       state.checkout = null;
@@ -10366,7 +10395,13 @@ function renderCheckout() {
   const productId = checkoutProductId();
   const hasCoupon = !!(co.coupon && co.coupon.valid);
   const baseDisp = priceDisplay(productId);
-  const totalDisp = hasCoupon ? co.coupon.display : baseDisp;
+  // Compass-report add-on: offered only when buying sims and not already owned.
+  const canAddReport = co.kind === 'sims' && !reportOwned();
+  const includeReport = canAddReport && !!co.includeReport;
+  const reportDisp = priceDisplay('report');
+  const bundleMinor = (priceMinor(productId) || 0) + (includeReport ? (priceMinor('report') || 0) : 0);
+  const preCouponDisp = includeReport ? fmtMoneyMinor(bundleMinor) : baseDisp;
+  const totalDisp = hasCoupon ? co.coupon.display : preCouponDisp;
 
   let main;
   if (co.kind === 'report') {
@@ -10401,6 +10436,17 @@ function renderCheckout() {
                return `<button class="cs-pick ${on ? 'on' : ''}" data-action="checkout-toggle" data-id="${esc(c.id)}" ${full ? 'disabled' : ''}>${esc(c.label)}</button>`;
              }).join('')}
            </div>`}`;
+
+    if (canAddReport) {
+      main += `
+        <button type="button" class="co-addon ${includeReport ? 'on' : ''}" data-action="checkout-toggle-report" aria-pressed="${includeReport}">
+          <span class="co-addon-box" aria-hidden="true">${includeReport ? '✓' : ''}</span>
+          <span class="co-addon-text">
+            <span class="co-addon-title">Include your Compass report <span class="co-addon-price">${reportDisp}</span></span>
+            <span class="co-addon-desc">Your full personalised report — how your quizzes and simulated days fit together. Add it now and it's yours forever.</span>
+          </span>
+        </button>`;
+    }
   }
 
   const ready = co.kind === 'report' ? true
@@ -10424,6 +10470,7 @@ function renderCheckout() {
         <aside class="co-summary">
           <div class="co-summary-title">Order summary</div>
           <div class="co-line"><span>${esc(CHECKOUT_LABEL[productId] || productId)}</span><span class="${hasCoupon ? 'co-strike' : ''}">${baseDisp}</span></div>
+          ${includeReport ? `<div class="co-line"><span>${esc(CHECKOUT_LABEL.report)}</span><span class="${hasCoupon ? 'co-strike' : ''}">${reportDisp}</span></div>` : ''}
           <div class="co-line co-total"><span>Total</span><span>${totalDisp}</span></div>
           ${couponBlock}
           ${co.error ? `<div class="co-err">${esc(co.error)}</div>` : ''}
@@ -11056,6 +11103,15 @@ document.addEventListener("click", (e) => {
     const i = co.selected.indexOf(id);
     if (i >= 0) co.selected.splice(i, 1);
     else if (co.selected.length < n) co.selected.push(id);
+    render();
+  }
+  else if (action === "checkout-toggle-report") {
+    syncCouponInput();
+    const co = state.checkout;
+    co.includeReport = !co.includeReport;
+    // Bundle total changed — re-check any applied coupon against it, else drop.
+    if (co.coupon && co.coupon.valid) { applyCheckoutCoupon(); return; }
+    co.coupon = null;
     render();
   }
   else if (action === "checkout-apply-coupon") { applyCheckoutCoupon(); }
