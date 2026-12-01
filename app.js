@@ -11152,6 +11152,10 @@ document.addEventListener("keydown", (e) => {
         state.user = null;
         if (SIDEBAR_SCREENS.has(state.screen)) state.screen = "landing";
       } else if (fbUser) {
+        // Load paid unlocks as soon as we know who the user is — independent of
+        // the cloud-data load below — so a reload reliably restores entitlements
+        // even if the Firestore read blips or returns nothing.
+        loadEntitlements(fbUser.uid);
         const cloud = await window.EB.loadData();
         if (cloud) {
           state.user = cloud.profile || state.user || {
@@ -11183,8 +11187,6 @@ document.addEventListener("keydown", (e) => {
           if (cloud.freeSimId && !state.freeSimId) state.freeSimId = cloud.freeSimId;
           // Load succeeded — safe to let syncs write to the cloud from here on.
           markCloudHydrated();
-          // Pull entitlements (what they've paid for) from the server by uid.
-          loadEntitlements(fbUser.uid);
           // If local had anything cloud didn't, push it up right away so the
           // merged view is durable — otherwise the next hydrate from another
           // device would still see the old cloud state.
