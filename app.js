@@ -10227,19 +10227,31 @@ function refreshEntitlements() {
   return loadEntitlements(u && u.uid);
 }
 
+// The user's free sim: whichever one they finished first. Prefer the explicit
+// freeSimId, but fall back to their first completed sim — so users who finished
+// a sim BEFORE this paywall shipped (freeSimId never set) are still gated
+// instead of getting everything free.
+function freeSimIdEffective() {
+  if (state.freeSimId) return state.freeSimId;
+  const first = (state.completedSims || [])[0];
+  if (!first) return null;
+  const c = CAREERS.find(x => x.label === first.career);
+  return c ? c.id : null;
+}
 function ownedSims() {
   const e = state.entitlements || {};
   const owned = new Set(Array.isArray(e.sims) ? e.sims : []);
-  if (state.freeSimId) owned.add(state.freeSimId);
+  const free = freeSimIdEffective();
+  if (free) owned.add(free);
   return owned;
 }
-// The first sim is free; after that a sim must be owned (or allSims).
+// First sim is free; once they've completed ANY sim, the rest must be owned.
 function simPlayable(id) {
   const e = state.entitlements || {};
   if (e.allSims) return true;
   if (ownedSims().has(id)) return true;
-  if (!state.freeSimId) return true;   // free first pick not used yet
-  return false;
+  if (!state.completedSims || state.completedSims.length === 0) return true; // free pick unused
+  return id === freeSimIdEffective();
 }
 function priceDisplay(productId) {
   const p = state.pricing && state.pricing.products && state.pricing.products[productId];
