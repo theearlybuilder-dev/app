@@ -10210,20 +10210,27 @@ async function loadPricing() {
 
 // What this user owns — server is the source of truth, loaded fresh by uid.
 let _entLoadedFor = null;   // uid we've successfully loaded entitlements for
+let _entInFlight = false;   // a fetch is currently running
 async function loadEntitlements(uid) {
-  if (!uid) return;
+  // Dedupe: skip if already loaded for this uid or a fetch is in flight — this
+  // is what stops the boot call, the render backstop and the poller from each
+  // firing a redundant full re-render (the "pops 3 times" flicker).
+  if (!uid || _entInFlight || _entLoadedFor === uid) return;
+  _entInFlight = true;
   try {
     const r = await fetch('/api/entitlements?uid=' + encodeURIComponent(uid));
     if (!r.ok) return;
     const e = await r.json();
-    state.entitlements = {
+    const next = {
       report: !!e.report,
       allSims: !!e.allSims,
       sims: Array.isArray(e.sims) ? e.sims : [],
     };
     _entLoadedFor = uid;
-    render();
-  } catch (e) {}
+    const changed = JSON.stringify(next) !== JSON.stringify(state.entitlements);
+    state.entitlements = next;
+    if (changed) render(); // only redraw when the data actually changed
+  } catch (e) {} finally { _entInFlight = false; }
 }
 function refreshEntitlements() {
   _entLoadedFor = null; // force a reload (e.g. right after a purchase)
