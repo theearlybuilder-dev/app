@@ -8342,6 +8342,7 @@ function quizTakeawayFor(key, sortedDims) {
 // CAREER PICKER
 // ============================================================
 function renderCareers() {
+  ensureEntitlements();
   const filtered = state.careerFilter === "All" ? CAREERS : CAREERS.filter(c => (c.subgroup || c.group) === state.careerFilter);
   const requiredIds = new Set(getRequiredSimCareers().map(r => r.id));
   return `
@@ -8852,6 +8853,7 @@ function buildSnapshotTiles(r) {
 }
 
 function renderReport() {
+  ensureEntitlements();
   if (state.reportLoading) {
     return `
       ${renderNav()}
@@ -10207,8 +10209,11 @@ async function loadPricing() {
 }
 
 // What this user owns — server is the source of truth, loaded fresh by uid.
+let _entLoadedFor = null;   // uid we've successfully loaded entitlements for
+let _entLoading = false;    // a fetch is in flight
 async function loadEntitlements(uid) {
-  if (!uid) return;
+  if (!uid || _entLoading) return;
+  _entLoading = true;
   try {
     const r = await fetch('/api/entitlements?uid=' + encodeURIComponent(uid));
     if (r.ok) {
@@ -10218,13 +10223,22 @@ async function loadEntitlements(uid) {
         allSims: !!e.allSims,
         sims: Array.isArray(e.sims) ? e.sims : [],
       };
-      softRender();
+      _entLoadedFor = uid;
+      render();
     }
-  } catch (e) {}
+  } catch (e) {} finally { _entLoading = false; }
 }
 function refreshEntitlements() {
   const u = window.EB && window.EB.currentUser && window.EB.currentUser();
+  _entLoadedFor = null; // force a reload (e.g. right after a purchase)
   return loadEntitlements(u && u.uid);
+}
+// Backstop: whenever a paywalled screen renders, make sure entitlements are
+// loaded for the current user. Can't lose a boot race — if they aren't loaded
+// yet, this kicks off the fetch, which re-renders when it lands.
+function ensureEntitlements() {
+  const u = window.EB && window.EB.currentUser && window.EB.currentUser();
+  if (u && u.uid && _entLoadedFor !== u.uid && !_entLoading) loadEntitlements(u.uid);
 }
 
 // The user's free sim: whichever one they finished first. Prefer the explicit
