@@ -1,4 +1,4 @@
-import { priceFor, validateSimSelection, TIER_COUNT, applyCoupon } from '../lib/pricing.js';
+import { priceFor, priceForOrder, validateSimSelection, TIER_COUNT, applyCoupon } from '../lib/pricing.js';
 
 // Creates a Razorpay order. The client sends a productId (+ which sims for a sim
 // tier) and we compute the price server-side from the visitor's country, so the
@@ -21,7 +21,10 @@ export default async function handler(req, res) {
   body = body || {};
 
   const country = (req.headers['x-vercel-ip-country'] || '').toString() || 'US';
-  const price = priceFor(body.productId, country);
+  // Optional Compass-report add-on — only valid alongside a sim tier. Bundling
+  // it here means the buyer pays ONCE and both get granted on verify.
+  const includeReport = body.includeReport === true && TIER_COUNT[body.productId] != null;
+  const price = priceForOrder(body.productId, country, includeReport);
   if (!price) return res.status(400).json({ error: 'unknown_product' });
   if (price.amountMinor < 100) return res.status(400).json({ error: 'amount_below_minimum' });
 
@@ -52,7 +55,7 @@ export default async function handler(req, res) {
         amount: finalPrice.amountMinor,
         currency: finalPrice.currency,
         receipt,
-        notes: { productId: body.productId, uid, sims: simNote, coupon: couponCode },
+        notes: { productId: body.productId, uid, sims: simNote, coupon: couponCode, addReport: includeReport ? '1' : '' },
       }),
     });
 

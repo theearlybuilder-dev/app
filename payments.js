@@ -63,7 +63,7 @@
     // 1) Ask the server to create a real order for this product. For a sim
     //    tier we pass the exact sims being bought; the server validates the
     //    count and locks them into the order.
-    post('/api/create-order', { productId: productId, uid: getUid(), simIds: opts.simIds, coupon: opts.coupon })
+    post('/api/create-order', { productId: productId, uid: getUid(), simIds: opts.simIds, coupon: opts.coupon, includeReport: opts.includeReport === true })
       .then(function (r) {
         if (!r.ok) {
           return onError({ message: 'Could not start checkout (' + (r.data.error || r.status) + ').' });

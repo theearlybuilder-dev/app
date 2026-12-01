@@ -6979,7 +6979,13 @@ const state = {
   // entitlements is a mirror of the server's record (source of truth is Redis,
   // granted only after a verified payment). Loaded fresh each boot by uid, so
   // it is NOT written to the Firestore sync payload.
-  entitlements: { report: false, allSims: false, sims: [] },
+  entitlements: (function () {
+    // Seed from a local cache so a reload shows the correct locked/unlocked
+    // state INSTANTLY, with no "Unlock" flash before the server responds. The
+    // server fetch still runs and corrects this if anything changed.
+    try { const c = store.get('eb_ent_cache', null); if (c && c.ent) return c.ent; } catch (e) {}
+    return { report: false, allSims: false, sims: [] };
+  })(),
   pricing: null,              // geo-priced catalog from /api/pricing
   // The one sim the user got free (their first completed one). Locked in once
   // set; everything else then needs a purchase. Persisted + synced.
@@ -10235,6 +10241,7 @@ async function loadEntitlements(uid) {
     _entLoadedFor = uid;
     const changed = JSON.stringify(next) !== JSON.stringify(state.entitlements);
     state.entitlements = next;
+    try { store.set('eb_ent_cache', { uid, ent: next }); } catch (e) {} // cache for instant display next load
     if (changed) render(); // only redraw when the data actually changed
   } catch (e) {} finally { _entInFlight = false; }
 }
@@ -10295,6 +10302,12 @@ const CHECKOUT_LABEL = {
   report: 'Compass report', sims_3: '3 sims', sims_4: '4 sims',
   sims_5: '5 sims', sims_6: '6 sims', sims_all: 'All remaining sims',
 };
+
+// Feature flag — the "Include your Compass report" add-on is fully wired on the
+// backend (pricing bundle, create-order, verify grant, coupon), but kept OUT of
+// the UI until the report's entry flow (2 sims gated by the 5 assessment
+// quizzes) is settled. Flip to true to show the toggle in checkout again.
+const REPORT_ADDON_UI = false;
 
 function reportOwned() {
   return !!(state.entitlements && state.entitlements.report);
@@ -10396,7 +10409,7 @@ function renderCheckout() {
   const hasCoupon = !!(co.coupon && co.coupon.valid);
   const baseDisp = priceDisplay(productId);
   // Compass-report add-on: offered only when buying sims and not already owned.
-  const canAddReport = co.kind === 'sims' && !reportOwned();
+  const canAddReport = REPORT_ADDON_UI && co.kind === 'sims' && !reportOwned();
   const includeReport = canAddReport && !!co.includeReport;
   const reportDisp = priceDisplay('report');
   const bundleMinor = (priceMinor(productId) || 0) + (includeReport ? (priceMinor('report') || 0) : 0);
@@ -11235,6 +11248,9 @@ document.addEventListener("keydown", (e) => {
         state.user = null;
         if (SIDEBAR_SCREENS.has(state.screen)) state.screen = "landing";
       } else if (fbUser) {
+        // If the cached entitlements belonged to a DIFFERENT account, drop them
+        // so we don't briefly show someone else's unlocks before the fetch.
+        try { const _c = store.get('eb_ent_cache', null); if (_c && _c.uid && _c.uid !== fbUser.uid) state.entitlements = { report: false, allSims: false, sims: [] }; } catch (e) {}
         // Load paid unlocks as soon as we know who the user is — independent of
         // the cloud-data load below — so a reload reliably restores entitlements
         // even if the Firestore read blips or returns nothing.

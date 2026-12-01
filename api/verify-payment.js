@@ -68,6 +68,8 @@ export default async function handler(req, res) {
     const productId = (notes.productId || '').toString();
     const sims = (notes.sims || '').toString();
 
+    const addReport = (notes.addReport || '').toString() === '1';
+
     if (uid && uid !== 'anon') {
       if (productId === 'report') {
         await redis.set(`ent:${uid}:report`, '1');
@@ -77,6 +79,8 @@ export default async function handler(req, res) {
         const ids = sims.split(',').filter(Boolean);
         if (ids.length) await redis.sadd(`ent:${uid}:sims`, ...ids);
       }
+      // Report bought as an add-on alongside a sim tier.
+      if (addReport) await redis.set(`ent:${uid}:report`, '1');
     }
   } catch (err) {
     // Don't fail the user's payment confirmation over a grant hiccup — log it.
