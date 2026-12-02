@@ -42,6 +42,7 @@ const CAREERS = [
   { id: "swe", label: "Software Engineer", group: "Tech & Science", subgroup: "Software & Engineering", plain: "Writes code to build apps, websites, or systems. Deep focus work.", tag: "product team at a scale-up", timeTolerance: "normal" },
   { id: "dataeng", label: "Data Engineer", group: "Tech & Science", subgroup: "Software & Engineering", plain: "Builds the pipes that move data from where it's made to where it's used.", tag: "platform team at a data-heavy company", timeTolerance: "normal" },
   { id: "secureng", label: "Security Engineer", group: "Tech & Science", subgroup: "Software & Engineering", plain: "Finds ways attackers could break in, then closes them. Paranoid by profession.", tag: "product security, mid-size tech", timeTolerance: "normal" },
+  { id: "aero", label: "Aerospace Engineer", group: "Tech & Science", subgroup: "Software & Engineering", plain: "Designs things that fly — rockets, jets, satellites. Build it, test it, find out why it broke.", tag: "propulsion team, rocket company", timeTolerance: "normal" },
 
   // Data, AI & Research
   { id: "ml", label: "AI / ML Engineer", group: "Tech & Science", subgroup: "Data, AI & Research", plain: "Trains computers to learn from data — like the systems behind ChatGPT.", tag: "applied ML at a tech company", timeTolerance: "normal" },
@@ -49,6 +50,7 @@ const CAREERS = [
   { id: "astro", label: "Astrophysicist", group: "Tech & Science", subgroup: "Data, AI & Research", plain: "Studies stars, planets, and space using big telescopes and lots of data.", tag: "research astronomer at a university", timeTolerance: "elastic" },
   { id: "datasci", label: "Data Scientist", group: "Tech & Science", subgroup: "Data, AI & Research", plain: "Turns messy data into decisions. Half statistician, half storyteller.", tag: "analytics team at a product company", timeTolerance: "normal" },
   { id: "researchsci", label: "Research Scientist", group: "Tech & Science", subgroup: "Data, AI & Research", plain: "Publishes new science. Grants, papers, and long payoffs.", tag: "R&D lab / university", timeTolerance: "elastic" },
+  { id: "quantum", label: "Quantum Computing Engineer", group: "Tech & Science", subgroup: "Data, AI & Research", plain: "Builds computers that use the strange rules of atoms to crack problems normal ones can't.", tag: "quantum hardware team, research lab", timeTolerance: "normal" },
 
   // Natural Sciences
   { id: "marinebio", label: "Marine Biologist", group: "Tech & Science", subgroup: "Natural Sciences", plain: "Studies life in the ocean — reefs, whales, plankton. Part boat and wetsuit, part lab and grant forms.", tag: "reef ecologist, research institute", timeTolerance: "normal" },
@@ -126,7 +128,7 @@ const SUBGROUP_WHY = {
   "Education & Coaching": "You get real satisfaction from someone else getting better because of you.",
   "Craft & Trades": "You'd rather make something real with your hands than move ideas around on a screen.",
 };
-const SIM_READY = new Set(["ib", "swe", "doctor", "founder", "marketing", "teacher", "ml", "law", "chef", "consult", "architect", "econ", "quant", "journalist", "director", "designer", "pm", "astro", "fashion", "marinebio", "forensic", "climate", "pilot"]);
+const SIM_READY = new Set(["ib", "swe", "doctor", "founder", "marketing", "teacher", "ml", "law", "chef", "consult", "architect", "econ", "quant", "journalist", "director", "designer", "pm", "astro", "fashion", "marinebio", "forensic", "climate", "pilot", "aero", "quantum"]);
 
 const INTERESTS_QUIZ = {
   key: "interests",
@@ -615,6 +617,17 @@ const CAREER_FIT = {
     ["weaknesses","detail_bad",-1,5],["weaknesses","focus_bad",-1,3],
     ["workstyle","solo",1,2],["workstyle","careful",1,3],["workstyle","detail",1,3],["workstyle","specialist",1,2],
   ],
+  aero: [
+    // DEFINING: practical + analytical interest, logic + hands (you build and
+    // test real hardware, not just do maths on paper), focus. detail_bad is
+    // costly here — one wrong number crashes a real vehicle.
+    ["interests","practical",1,5],["interests","analytical",1,4],["interests","investigative",1,2],
+    ["strengths","logic",1,5],["strengths","hands",1,4],["strengths","focus",1,4],["strengths","spatial",1,2],
+    ["values","stability",1,3],["values","money",1,2],["values","growth",1,2],["values","impact",1,2],
+    ["values","variety",-1,1],
+    ["weaknesses","detail_bad",-1,5],["weaknesses","focus_bad",-1,3],["weaknesses","procrastination",-1,2],
+    ["workstyle","careful",1,3],["workstyle","detail",1,3],["workstyle","doing",1,2],["workstyle","structured",1,2],["workstyle","specialist",1,1],
+  ],
 
   // ── Data, AI & Research ───────────────────────────
   datasci: [
@@ -635,6 +648,17 @@ const CAREER_FIT = {
     ["values","stability",-1,3],["values","variety",-1,3],
     ["weaknesses","procrastination",-1,4],["weaknesses","boredom",-1,3],
     ["workstyle","solo",1,2],["workstyle","theory",1,5],["workstyle","careful",1,3],["workstyle","specialist",1,3],
+  ],
+  quantum: [
+    // DEFINING: investigative + analytical interest, logic + focus. Deep,
+    // long-payoff research where the hardware mostly doesn't work yet — so
+    // impatience (feedback_speed) and boredom are the real filters, not brains.
+    ["interests","investigative",1,5],["interests","analytical",1,5],
+    ["strengths","logic",1,6],["strengths","focus",1,5],["strengths","pattern_rec",1,2],
+    ["values","growth",1,4],["values","prestige",1,3],["values","money",1,2],["values","freedom",1,2],
+    ["values","feedback_speed",-1,4],["values","stability",-1,2],
+    ["weaknesses","focus_bad",-1,4],["weaknesses","boredom",-1,4],["weaknesses","procrastination",-1,2],
+    ["workstyle","theory",1,4],["workstyle","careful",1,3],["workstyle","solo",1,2],["workstyle","specialist",1,3],
   ],
 
   // ── Design & Architecture ─────────────────────────
@@ -859,12 +883,14 @@ const CAREER_FIT_EXT = {
   swe:        [["interests","tech",1,6]],
   dataeng:    [["interests","tech",1,5]],
   secureng:   [["strengths","pattern_rec",1,4],["interests","tech",1,6]],
+  aero:       [["interests","tech",1,3],["strengths","spatial",1,2]],
 
   // Data, AI & Research
   ml:         [["strengths","pattern_rec",1,3],["interests","tech",1,6]],
   datasci:    [["strengths","pattern_rec",1,3],["interests","tech",1,4]],
   econ:       [["interests","markets",1,4]],
   astro:      [["strengths","pattern_rec",1,3]],
+  quantum:    [["strengths","pattern_rec",1,3],["interests","tech",1,4]],
 
   // Natural Sciences
   marinebio:  [["strengths","pattern_rec",1,3],["interests","tech",1,2]],
@@ -1740,6 +1766,8 @@ function generatePlan(scoredCareers, dims) {
     pm: "Pick an app you love. Write down 3 features it's missing and why they matter. Post it online, take feedback.",
     marketing: "Run a tiny Instagram or Substack for 3 months in a niche you actually care about. Track what makes people click.",
     swe: "Build a small app that solves your own problem. Ship it. Doesn't have to be pretty.",
+    aero: "Build and fly a model rocket or a foam-board glider. Change one thing, fly it again, write down what happened. The job is that loop, forever.",
+    quantum: "Do IBM's free online quantum lab (Qiskit) and run your first tiny circuit in the browser. Then watch one honest talk on why today's quantum computers still make mistakes — and see if the slow problem excites you or bores you.",
     ml: "Do Andrew Ng's free 'AI for Everyone' course, then try training a tiny model on Hugging Face.",
     designer: "Redesign an ugly app you use. Post before/after on Twitter or LinkedIn. Ask for critique.",
     econ: "Read one economics book (start with Freakonomics), then follow one economist online. Try explaining news through an economic lens.",
@@ -4143,6 +4171,208 @@ const SIM_SCRIPTS = {
         choices: [] }
     }
   },
+  aero: {
+    intro: "You're an engineer on the engine team at a rocket company. In nine days a rocket you helped build launches a satellite for a paying customer. Today is the last big ground test of the engine before then. Go well, and you're clear. Go wrong, and the schedule is yours to save. No right answers — just pick how you'd naturally work.",
+    start: "s1",
+    scenes: {
+      s1: { time: "7:30 AM",
+        scene: "You open yesterday's test data over coffee. One temperature reading sat a little high all afternoon. Probably nothing. Maybe not.",
+        stat: { label: "One reading looks off", tone: "neutral" },
+        choices: [
+          { text: "Dig into that reading before anything else.", mins: 60, tone: 84, next: "s2" },
+          { text: "Note it and move on — today's test will tell the truth.", mins: 15, tone: 58, next: "s2" },
+          { text: "Ask the sensor team if they've seen it before.", mins: 20, tone: 82, sets: { asked: true }, next: "s2" }
+        ] },
+      s2: { time: "9:00 AM",
+        scene: "You go to tighten a key bolt. The drawing lists one tightness. The manual lists another. Both are signed off.",
+        stat: { label: "Two numbers disagree", tone: "bad" },
+        choices: [
+          { text: "Stop and find out which one is right.", mins: 50, tone: 86, next: "s3" },
+          { text: "Use the tighter number to be safe.", mins: 10, tone: 56, next: "s3" },
+          { text: "Go with whatever the last test used.", mins: 10, tone: 40, next: "s3" }
+        ] },
+      s3: { time: "10:30 AM",
+        scene: "You're running an hour behind. A teammate says, 'Let's skip the slow leak check — it always passes.'",
+        stat: { label: "Behind by an hour", tone: "neutral" },
+        choices: [
+          { text: "No. We run every step.", mins: 30, tone: 84, next: "s4" },
+          { text: "Skip it, but write down that we did.", mins: 10, tone: 46, next: "s4" },
+          { text: "Do the fast half now, the rest after.", mins: 20, tone: 58, next: "s4" }
+        ] },
+      s4: { time: "12:00 PM",
+        scene: "A nervous junior engineer asks a basic question you could answer in your sleep. The test is in three hours and you haven't eaten.",
+        stat: { label: "Test in 3 hours", tone: "neutral" },
+        choices: [
+          { text: "Answer it properly. Eat at your desk.", mins: 35, tone: 76, next: "s5" },
+          { text: "'Write it down — I'll get to it after the test.'", mins: 5, tone: 82, next: "s5" },
+          { text: "Point them to the manual and keep setting up.", mins: 10, tone: 54, next: "s5" }
+        ] },
+      s5: { time: "1:30 PM",
+        scene: "Fueling begins. You catch a faint smell near one fitting. Could be a tiny leak. Could be nothing.",
+        stat: { label: "Maybe a leak", tone: "bad" },
+        choices: [
+          { text: "Halt fueling. Find the leak now.", mins: 60, tone: 88, next: "s6" },
+          { text: "Check that one fitting fast, then decide.", mins: 20, tone: 70, next: "s6" },
+          { text: "Keep fueling and watch the pressure.", mins: 10, tone: 20, next: "s6" }
+        ] },
+      s6: { time: "3:00 PM",
+        scene: "Go or no-go. Weather's fine. But that one sensor from this morning is still reading high.",
+        stat: { label: "Go or no-go", tone: "neutral" },
+        choices: [
+          { text: "Go. The backup sensor covers it.", mins: 20, tone: 78, next: "s7" },
+          { text: "No-go. Swap the sensor first.", mins: 90, tone: 70, next: "s7" },
+          { text: "Push the call up to your lead.", mins: 15, tone: 56, next: "s7" }
+        ] },
+      s7: { time: "4:30 PM",
+        scene: "Ignition. The engine roars for six seconds — then shuts itself down early. The room goes quiet.",
+        stat: { label: "Early shutdown", tone: "bad" },
+        choices: [
+          { text: "Stay calm. Pull the data before anyone guesses.", mins: 40, tone: 88, next: "s8" },
+          { text: "Call the customer now with what little you know.", mins: 20, tone: 60, next: "s8" },
+          { text: "Tell the room it's probably that sensor.", mins: 10, tone: 28, next: "s8" }
+        ] },
+      s8: { time: "6:00 PM",
+        scene: "The data is clear: a valve closed a hair too slowly and the engine protected itself. Either your setup, or a bad part.",
+        stat: { label: "Found the cause", tone: "neutral" },
+        choices: [
+          { text: "Assume it's your mistake until proven otherwise.", mins: 40, tone: 86 },
+          { text: "Put the valve supplier on blast in the report.", mins: 10, tone: 22 },
+          { text: "Test a spare valve to be sure.", mins: 35, tone: 84 }
+        ],
+        // flag-driven pivot: if you asked the sensor team at 7:30 AM, they're
+        // watching your test now and come back with the fix.
+        next: (flags) => flags.asked ? "s9_helped" : "s9_solo" },
+      s9_solo: { time: "7:30 PM",
+        scene: "Everyone's gone home. Either you fix it clean and re-test tomorrow, or you patch it and re-fire tonight to save a day.",
+        stat: { label: "Fix clean or save a day", tone: "bad" },
+        choices: [
+          { text: "One clean fix. Test it fresh tomorrow.", mins: 60, tone: 86, next: "s10" },
+          { text: "Patch it fast and re-fire tonight.", mins: 40, tone: 46, next: "s10" },
+          { text: "Keep re-reading the same plot.", mins: 30, tone: 24, next: "s10" }
+        ] },
+      s9_helped: { time: "7:30 PM",
+        scene: "The sensor team you asked this morning pings you: 'Saw your shutdown. We hit the same valve last year — here's the fix we used.'",
+        stat: { label: "A fix from the sensor team", tone: "neutral" },
+        choices: [
+          { text: "Take their fix. Test it fresh tomorrow.", mins: 50, tone: 82, next: "s10" },
+          { text: "Thanks — but check it yourself first.", mins: 60, tone: 80, next: "s10" },
+          { text: "Re-fire tonight on their word.", mins: 40, tone: 50, next: "s10" }
+        ] },
+      s10: { time: "9:00 PM",
+        scene: "Long day. You can write the report while it's fresh, or deal with it in the morning.",
+        stat: { label: "Day over", tone: "neutral" },
+        choices: [
+          { text: "Write a clear half-page now, then sleep.", mins: 40, tone: 86, next: "s11" },
+          { text: "Run one more check, then write it.", mins: 70, tone: 58, next: "s11" },
+          { text: "Home now. Write it in the morning.", mins: 10, tone: 48, next: "s11" }
+        ] },
+      s11: { time: "8:00 AM (next day)",
+        scene: "The valve is swapped and the fix holds on the morning re-test. The launch is still on — nine days out. Nobody outside your team will ever know a six-second shutdown almost moved the date. This is the job: not the launch everyone watches, but the quiet afternoon that made it possible.",
+        stat: { label: "Day 2", tone: "neutral" },
+        choices: [] }
+    }
+  },
+  quantum: {
+    intro: "You're an engineer on a quantum computer team at a research lab. The chip lives in a fridge colder than deep space, and even then its answers come back half noise. In six days you have to show it solving one real problem in front of the people who fund you. Today the chip is acting up. No right answers — just pick how you'd naturally work.",
+    start: "s1",
+    scenes: {
+      s1: { time: "8:30 AM",
+        scene: "Last night's run finished. The results are noisier than yesterday's — the chip is making more mistakes, and you don't know why.",
+        stat: { label: "Noisier than yesterday", tone: "bad" },
+        choices: [
+          { text: "Dig into what changed overnight.", mins: 60, tone: 84, next: "s2" },
+          { text: "Re-run it once before you worry.", mins: 30, tone: 62, next: "s2" },
+          { text: "Ask the fridge team if anything moved.", mins: 20, tone: 82, sets: { asked: true }, next: "s2" }
+        ] },
+      s2: { time: "10:00 AM",
+        scene: "Two possible causes: a loose wire, or one bad qubit dragging the rest down. You can't chase both at once.",
+        stat: { label: "Two suspects", tone: "neutral" },
+        choices: [
+          { text: "Design one test that rules one of them out.", mins: 50, tone: 86, next: "s3" },
+          { text: "Chase the wiring hunch first.", mins: 30, tone: 56, next: "s3" },
+          { text: "Swap the qubit and hope.", mins: 20, tone: 36, next: "s3" }
+        ] },
+      s3: { time: "11:30 AM",
+        scene: "A quiet thought: you could tidy the demo so the chip looks cleaner than it really is. Nobody would catch it in the room.",
+        stat: { label: "A tempting shortcut", tone: "bad" },
+        choices: [
+          { text: "No. A faked demo helps no one.", mins: 20, tone: 86, next: "s4" },
+          { text: "Tidy the chart, keep the real data under it.", mins: 25, tone: 50, next: "s4" },
+          { text: "Smooth it out. Just for the demo.", mins: 15, tone: 16, next: "s4" }
+        ] },
+      s4: { time: "1:00 PM",
+        scene: "A new teammate is completely lost and the demo is five days out. You haven't had lunch.",
+        stat: { label: "Demo in 5 days", tone: "neutral" },
+        choices: [
+          { text: "Walk them through it. Eat later.", mins: 35, tone: 76, next: "s5" },
+          { text: "'Send me your question — I'll answer tonight.'", mins: 10, tone: 82, next: "s5" },
+          { text: "Point them to the notes and keep going.", mins: 10, tone: 54, next: "s5" }
+        ] },
+      s5: { time: "2:30 PM",
+        scene: "The fridge warms by a hair. Everything drifts. You can recalibrate properly (slow) or re-tune fast and push on.",
+        stat: { label: "The fridge drifted", tone: "bad" },
+        choices: [
+          { text: "Stop and recalibrate properly.", mins: 70, tone: 86, next: "s6" },
+          { text: "Quick re-tune, keep moving.", mins: 30, tone: 64, next: "s6" },
+          { text: "Ignore it — it's tiny.", mins: 10, tone: 26, next: "s6" }
+        ] },
+      s6: { time: "4:00 PM",
+        scene: "Pick the demo problem: a small one the chip can actually finish, or a flashy one that looks great if it holds — and embarrassing if it doesn't.",
+        stat: { label: "Pick the demo", tone: "neutral" },
+        choices: [
+          { text: "The honest one you can actually run.", mins: 40, tone: 84, next: "s7" },
+          { text: "The flashy one, and hope it holds.", mins: 30, tone: 44, next: "s7" },
+          { text: "Prep both, decide on the day.", mins: 50, tone: 58, next: "s7" }
+        ] },
+      s7: { time: "5:00 PM",
+        scene: "A rival lab posts a flashier result online. Your group chat lights up. Some of it looks too good to be real.",
+        stat: { label: "Someone's ahead", tone: "bad" },
+        choices: [
+          { text: "Read it closely for what's real vs hype.", mins: 50, tone: 82, next: "s8" },
+          { text: "Rush to match them tonight.", mins: 40, tone: 34, next: "s8" },
+          { text: "Message them — want to compare notes?", mins: 20, tone: 80, next: "s8" }
+        ] },
+      s8: { time: "6:30 PM",
+        scene: "Your fix seems to work. The chip's answers suddenly look clean — almost too clean. Either you cracked it, or you're fooling yourself.",
+        stat: { label: "Too clean to trust", tone: "neutral" },
+        choices: [
+          { text: "Assume you fooled yourself. Re-check.", mins: 40, tone: 88 },
+          { text: "Post it to the team chat right now.", mins: 10, tone: 48 },
+          { text: "Run it on a problem you know the answer to.", mins: 35, tone: 86 }
+        ],
+        // flag-driven pivot: if you asked the fridge team at 8:30 AM, they come
+        // back now with a clue about the drift.
+        next: (flags) => flags.asked ? "s9_helped" : "s9_solo" },
+      s9_solo: { time: "7:45 PM",
+        scene: "The fridge cycles in half an hour and resets everything. You get one more good run before then. Nobody's around to check your thinking.",
+        stat: { label: "One run left · alone", tone: "bad" },
+        choices: [
+          { text: "The one run that settles the demo.", mins: 30, tone: 86, next: "s10" },
+          { text: "Three quick runs, take the best.", mins: 30, tone: 40, next: "s10" },
+          { text: "Re-run the same thing, nervous.", mins: 30, tone: 24, next: "s10" }
+        ] },
+      s9_helped: { time: "7:45 PM",
+        scene: "The fridge team you asked this morning pings you: 'Found it — a pump kicked in overnight and shook the line. Here's the window where it's quiet.'",
+        stat: { label: "A clue from the fridge team", tone: "neutral" },
+        choices: [
+          { text: "Use their window. Run the clean test.", mins: 30, tone: 82, next: "s10" },
+          { text: "Thanks — verify it yourself first.", mins: 45, tone: 80, next: "s10" },
+          { text: "Trust it blind and move on.", mins: 20, tone: 50, next: "s10" }
+        ] },
+      s10: { time: "9:00 PM",
+        scene: "You're wired and tired. Write up exactly what worked while it's fresh, or leave it for tomorrow.",
+        stat: { label: "Day over", tone: "neutral" },
+        choices: [
+          { text: "Write down what worked, then sleep.", mins: 40, tone: 86, next: "s11" },
+          { text: "One more run while you're still wired.", mins: 80, tone: 54, next: "s11" },
+          { text: "Home now. Rebuild the memory tomorrow.", mins: 10, tone: 46, next: "s11" }
+        ] },
+      s11: { time: "9:30 AM (next day)",
+        scene: "On the morning run the chip behaves — just long enough to solve the small, honest problem you picked. In six days you'll show it, knowing a dozen people will say it isn't real computing yet. They're half right. You do this because being early to something this strange is worth more to you than being safe. This is the job.",
+        stat: { label: "Day 2", tone: "neutral" },
+        choices: [] }
+    }
+  },
   fashion: {
     intro: "You're a young designer at a mid-size women's clothing brand in NYC. The runway show is in 3 weeks. Today: your boss Nadia signs off on the main outfits, Marisol — the woman who turns your sketches into shapes the sewing room can build — is running the try-ons, and the fabric factory in Italy has gone silent about the printed fabric you ordered for most of the show.",
     start: "s1",
@@ -5108,6 +5338,46 @@ const CAREER_INSIGHTS = {
       "Don't measure yourself against the one person in your year who got famous",
       "Don't treat public talks as a chore — they're how the funding and the next generation happen",
       "Don't stay in a group where nobody has time to teach you — the first years decide the rest"
+    ]
+  },
+  aero: {
+    reality: "A 4-year engineering degree gets you in; a master's helps for the hard stuff. Starting pay is solid — roughly $75-95K, rising to $120-160K+ when senior — but below top software money. Most jobs sit at a handful of big manufacturers and government contractors, so you often move cities to follow the work, and much of the industry is defense. The pace is slow and paperwork-heavy: one part can take years and dozens of sign-offs to fly. The payoff is rare and real — you point at something in the sky and say 'I built part of that.'",
+    fitFor: "someone who wants to build real physical things that aren't allowed to fail, stays calm when something breaks, and can live with slow timelines and heavy paperwork for the moments that make it worth it.",
+    energized: ["Watching something you designed actually fly", "A test that finally passes clean", "Hunting down exactly why a part broke", "Working with your hands and the maths together", "Being the calm one when a test goes wrong", "Being part of something bigger than any one person"],
+    drained: ["Years of paperwork before anything flies", "Sign-off chains that slow every small change", "Moving cities to follow the few employers", "A tiny mistake costing months and millions", "Rules that exist because someone died learning them", "Pay below what your friends in software make"],
+    dos: [
+      "Get good with your hands, not just equations — build, break, and fix real things",
+      "Triple-check the one number everything else depends on",
+      "Write down why you made each choice — someone will ask in two years",
+      "Respect the checklist — it's written in other people's mistakes",
+      "Learn to explain a risk clearly to people who aren't engineers"
+    ],
+    donts: [
+      "Don't skip a test step to save time — that's exactly how things fail",
+      "Don't hide a mistake in your data — it surfaces on the test stand anyway",
+      "Don't assume the part is wrong before you've checked your own setup",
+      "Don't fall in love with a clever design that's hard to build or inspect",
+      "Don't expect fast results — this field rewards patience, not speed"
+    ]
+  },
+  quantum: {
+    reality: "A physics, electrical-engineering, or computer-science degree, then almost always a PhD (5-6 years) — this is still mostly a research field. The jobs are few and sit at a handful of big tech labs, startups, and universities; pay ranges widely, from modest academic salaries to $150K+ at well-funded companies. The honest truth: today's quantum computers are noisy, error-prone, and can't yet beat normal computers at anything useful. You're betting years on a machine that might stay a lab curiosity — or might change everything. The skills (coding, maths, hardware) pay well elsewhere if it doesn't pan out.",
+    fitFor: "someone who loves a problem precisely because almost no one has solved it, stays patient while the hardware fails over and over, and would rather be early to something strange than safe in something proven.",
+    energized: ["Watching a fragile chip do something real for a second", "A problem almost nobody on Earth understands yet", "Maths and hardware clicking together", "Being early to something that might be huge", "Smart people arguing about hard ideas", "Finding the one source of noise everyone else missed"],
+    drained: ["Hardware that breaks more than it works", "Explaining why it isn't useful 'yet' — again", "Hype outrunning what the machines can actually do", "Results that take years to confirm", "A rival lab's flashy claims getting the headlines", "Betting your twenties on a maybe"],
+    dos: [
+      "Get genuinely good at coding and maths — that's most of the real job, not the fridge",
+      "Assume your clean result is a mistake until you've tried to break it",
+      "Learn to tell honest progress from hype — in others and in yourself",
+      "Keep a skill that pays elsewhere, because this field is a long bet",
+      "Write down exactly what worked while the chip still remembers how"
+    ],
+    donts: [
+      "Don't dress up a result to look better than the hardware really did",
+      "Don't chase a rival's flashy claim before you've read what's actually real",
+      "Don't expect fast payoffs — this is a decade-long question, not a sprint",
+      "Don't ignore the boring noise sources — that's where the real work hides",
+      "Don't stay on a team selling hype it can't back up"
     ]
   },
   marinebio: {
@@ -7481,6 +7751,8 @@ const CAREER_ICON = {
   architect: `<path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4M10 10h4M10 14h4M10 18h4"/>`,
   chef: `<path d="M17 21a1 1 0 0 0 1-1v-5.35c1.36-.9 2.35-2.6 2.35-4.5A4.5 4.5 0 0 0 16 5.5a4.5 4.5 0 0 0-8 0A4.5 4.5 0 0 0 3.65 10c0 1.9.99 3.6 2.35 4.5V20a1 1 0 0 0 1 1z"/><path d="M6 17h12"/>`,
   astro: `<path d="M10.06 12.49l-6.18 1.32a.93.93 0 0 1-1.11-.7l-.54-2.15a1.07 1.07 0 0 1 .69-1.27l13.5-4.44"/><path d="M13.56 11.75l4.33-.92"/><path d="M16 21l-3.1-6.21"/><path d="M16.49 5.94a2 2 0 0 1 1.45-2.43l1.09-.27a1 1 0 0 1 1.21.73l1.52 6.06a1 1 0 0 1-.73 1.21l-1.09.27a2 2 0 0 1-2.43-1.45z"/><path d="M6.16 8.63l1.11 4.46"/><path d="M8 21l3.1-6.21"/>`,
+  aero: `<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 4.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>`,
+  quantum: `<circle cx="12" cy="12" r="1"/><path d="M20.2 20.2c2.04-2.03.02-7.36-4.5-11.9-4.54-4.52-9.87-6.54-11.9-4.5-2.04 2.03-.02 7.36 4.5 11.9 4.54 4.52 9.87 6.54 11.9 4.5Z"/><path d="M15.7 15.7c4.52-4.54 6.54-9.87 4.5-11.9-2.03-2.04-7.36-.02-11.9 4.5-4.52 4.54-6.54 9.87-4.5 11.9 2.03 2.04 7.36.02 11.9-4.5Z"/>`,
   marinebio: `<path d="M6.5 12c.94-3.46 4.94-6 8.5-6 3.56 0 6.06 2.54 7 6-.94 3.47-3.44 6-7 6s-7.56-2.53-8.5-6Z"/><path d="M18 12v.5"/><path d="M16 17.93a9.77 9.77 0 0 1 0-11.86"/><path d="M7 10.67C7 8 5.58 5.97 2.73 5.5c-1 1.5-1 5 .23 6.5-1.24 1.5-1.24 5-.23 6.5C5.58 18.03 7 16 7 13.33"/><path d="M10.46 7.26C10.2 5.88 9.17 4.24 8 3h5.8a2 2 0 0 1 1.98 1.67l.23 1.4"/><path d="M16.01 17.93 15.8 19.4A2 2 0 0 1 13.8 21H8c1.17-1.24 2.2-2.88 2.46-4.26"/>`,
   forensic: `<path d="M2 12C2 6.5 6.5 2 12 2a10 10 0 0 1 8 4"/><path d="M5 19.5C5.5 18 6 15 6 12c0-.7.12-1.37.34-2"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M9 6.8a6 6 0 0 1 9 5.2c0 .47 0 1.17-.02 2"/>`,
   climate: `<path d="M12 9a4 4 0 0 0-2 7.5"/><path d="M12 3v2"/><path d="m6.6 18.4-1.4 1.4"/><path d="M20 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/><path d="M4 13H2"/><path d="M6.34 7.34 4.93 5.93"/>`,
