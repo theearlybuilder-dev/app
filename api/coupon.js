@@ -24,6 +24,7 @@ export default function handler(req, res) {
     valid: true,
     code: r.coupon.code,
     label: r.coupon.label,
+    free: r.coupon.free === true,
     originalDisplay: r.originalDisplay || base.display,
     display: r.display,
   });

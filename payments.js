@@ -116,5 +116,35 @@
       });
   }
 
-  window.CareerSimPay = { start: start };
+  // Redeem a FREE coupon: no Razorpay, no charge. The server validates the code
+  // and grants the unlock, then we signal success exactly like a paid flow.
+  function redeemFree(productId, opts) {
+    opts = opts || {};
+    var onSuccess = opts.onSuccess || function () {};
+    var onError = opts.onError || function (err) {
+      try { alert('Could not redeem code: ' + (err && err.message ? err.message : err)); } catch (e) {}
+    };
+
+    post('/api/redeem-coupon', {
+      productId: productId,
+      uid: getUid(),
+      simIds: opts.simIds,
+      coupon: opts.coupon,
+      includeReport: opts.includeReport === true,
+    }).then(function (r) {
+      if (r.ok && r.data && r.data.granted) {
+        onSuccess({ productId: productId, free: true });
+      } else {
+        var err = (r.data && r.data.error) || r.status;
+        var msg = err === 'sign_in_required'
+          ? 'Please sign in first, then enter the code.'
+          : 'Could not redeem that code (' + err + ').';
+        onError({ message: msg });
+      }
+    }).catch(function () {
+      onError({ message: 'Network error redeeming code. Please retry.' });
+    });
+  }
+
+  window.CareerSimPay = { start: start, redeemFree: redeemFree };
 })();

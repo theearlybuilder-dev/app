@@ -10653,11 +10653,15 @@ function checkoutPay() {
   const productId = checkoutProductId();
   const simIds = (co.kind === 'sims' && co.tier !== 'sims_all') ? co.selected.slice() : undefined;
   const coupon = (co.coupon && co.coupon.valid) ? co.coupon.code : undefined;
+  const isFree = !!(co.coupon && co.coupon.valid && co.coupon.free);
   const includeReport = co.kind === 'sims' && !!co.includeReport && !reportOwned();
   const preselect = co.preselect;
   const kind = co.kind;
   co.busy = true; co.error = null; render();
-  window.CareerSimPay.start(productId, {
+  // A free coupon skips Razorpay entirely — the server grants the unlock and we
+  // run the same success path (refresh entitlements, drop into the sim/report).
+  const flow = isFree ? window.CareerSimPay.redeemFree : window.CareerSimPay.start;
+  flow(productId, {
     simIds, coupon, includeReport,
     onSuccess: async () => {
       await refreshEntitlements();
@@ -10679,6 +10683,7 @@ function renderCheckout() {
   if (!co) { state.screen = 'careers'; return renderCareers(); }
   const productId = checkoutProductId();
   const hasCoupon = !!(co.coupon && co.coupon.valid);
+  const isFree = hasCoupon && co.coupon.free === true;
   const baseDisp = priceDisplay(productId);
   // Compass-report add-on: offered only when buying sims and not already owned.
   const canAddReport = REPORT_ADDON_UI && co.kind === 'sims' && !reportOwned();
@@ -10759,8 +10764,8 @@ function renderCheckout() {
           <div class="co-line co-total"><span>Total</span><span>${totalDisp}</span></div>
           ${couponBlock}
           ${co.error ? `<div class="co-err">${esc(co.error)}</div>` : ''}
-          <button class="btn btn-primary co-pay" data-action="checkout-pay" ${ready && !co.busy ? '' : 'disabled'}>${co.busy ? 'Opening…' : `Pay ${totalDisp}`}</button>
-          <div class="cs-buy-foot">One-time payment · secure checkout via Razorpay</div>
+          <button class="btn btn-primary co-pay" data-action="checkout-pay" ${ready && !co.busy ? '' : 'disabled'}>${co.busy ? (isFree ? 'Unlocking…' : 'Opening…') : (isFree ? 'Unlock free' : `Pay ${totalDisp}`)}</button>
+          <div class="cs-buy-foot">${isFree ? 'Free with code · no payment needed' : 'One-time payment · secure checkout via Razorpay'}</div>
         </aside>
       </div>
     </div>`;
