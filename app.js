@@ -128,7 +128,7 @@ const SUBGROUP_WHY = {
   "Education & Coaching": "You get real satisfaction from someone else getting better because of you.",
   "Craft & Trades": "You'd rather make something real with your hands than move ideas around on a screen.",
 };
-const SIM_READY = new Set(["ib", "swe", "doctor", "founder", "marketing", "teacher", "ml", "law", "chef", "consult", "architect", "econ", "quant", "journalist", "director", "designer", "pm", "astro", "fashion", "marinebio", "forensic", "climate", "pilot", "aero", "quantum"]);
+const SIM_READY = new Set(["ib", "swe", "doctor", "founder", "marketing", "teacher", "ml", "law", "chef", "consult", "architect", "econ", "quant", "journalist", "director", "designer", "pm", "astro", "fashion", "marinebio", "forensic", "climate", "pilot", "aero", "quantum", "gamedesign"]);
 
 const INTERESTS_QUIZ = {
   key: "interests",
@@ -1770,6 +1770,7 @@ function generatePlan(scoredCareers, dims) {
     quantum: "Do IBM's free online quantum lab (Qiskit) and run your first tiny circuit in the browser. Then watch one honest talk on why today's quantum computers still make mistakes — and see if the slow problem excites you or bores you.",
     ml: "Do Andrew Ng's free 'AI for Everyone' course, then try training a tiny model on Hugging Face.",
     designer: "Redesign an ugly app you use. Post before/after on Twitter or LinkedIn. Ask for critique.",
+    gamedesign: "Make a tiny game on paper or in a free tool like Twine. Hand it to a friend without saying a word, watch where they get confused, and change one thing. The job is that loop, forever.",
     econ: "Read one economics book (start with Freakonomics), then follow one economist online. Try explaining news through an economic lens.",
     astro: "Go outside on a clear night and find three things with a free star app. Then read one short article about what telescopes actually measure — and see if the questions still pull at you.",
     doctor: "Shadow a doctor for a day (ask family, friends, or a nearby hospital). Watch if the environment energizes or drains you.",
@@ -4272,6 +4273,190 @@ const SIM_SCRIPTS = {
         choices: [] }
     }
   },
+  gamedesign: {
+    intro: "You design games at a mid-size studio. A new level ships in nine days, and today ten real players try it for the first time while you watch. Most of your morning isn't making the game — it's telling other people exactly how it should work. No right answers — just pick how you'd naturally work.",
+    start: "s1",
+    scenes: {
+      // THREE THREADS that come back and bite. (1) The NOTE you hand Emma, a
+      // programmer blocked on you — rush it and she builds the wrong thing. (2)
+      // The TESTER who gets stuck — watch honestly, explain it away, or hide it.
+      // (3) The CUT that lands on Jake, an artist — do it behind his back or to
+      // his face. Short and plain on purpose.
+      s1: { time: "9:00 AM",
+        scene: "Emma, a programmer, is stuck waiting on you. She needs to know exactly how the guard reacts when a player is spotted. Nothing happens until she has it.",
+        stat: { label: "Someone's blocked on you", tone: "bad" },
+        choices: [
+          { text: "Write her one clear page: every case, spelled out.", mins: 55, tone: 88, sets: { clearNote: true }, next: "s2" },
+          { text: "Sit with her 20 min and work it out together.", mins: 25, tone: 90, sets: { pairedEmma: true }, next: "s2" },
+          { text: "Send three quick lines, promise the rest later.", mins: 10, tone: 48, mark: { id: "vagueNote", note: "you handed Emma half a note and promised to finish it later" }, next: "s2" }
+        ] },
+      s2: { time: "10:00 AM",
+        scene: "Your lead: 'We can't finish both. The secret room, or the big hall the artists already built for the trailer. Cut one.'",
+        stat: { label: "Cut one thing", tone: "neutral" },
+        choices: [
+          { text: "Cut the secret room. Keep the hall.", mins: 15, tone: 70, next: "s3" },
+          { text: "Cut the hall — the room is more fun to play.", mins: 15, tone: 62, mark: { id: "cutJakeCold", note: "you cut the hall Jake built without telling him first" }, next: "s3" },
+          { text: "Grab Jake first: 'Your hall or the room — help me pick.'", mins: 30, tone: 90, sets: { loopedJake: true }, next: "s3" }
+        ] },
+      s3: { time: "11:15 AM",
+        scene: "You replay the level. One jump feels unfair every time — you can't land it clean either. Players arrive in under two hours.",
+        stat: { label: "A jump feels off", tone: "neutral" },
+        choices: [
+          { text: "Leave it. Watch if players actually trip on it.", mins: 10, tone: 84, sets: { watching: true }, next: "s4" },
+          { text: "Rebuild the jump now, before anyone sees it.", mins: 70, tone: 58, next: "s4" },
+          { text: "Just make it easier to be safe.", mins: 25, tone: 40, mark: { id: "softenedBlind", note: "you made the jump easier before a single player had tried it" }, next: "s4" }
+        ] },
+      // THREAD (note) bites here if you rushed it; otherwise a plain lunch beat.
+      s4: { time: "12:30 PM",
+        scene: (ctx) => ctx.has("vagueNote")
+          ? "Emma built the guard off your three lines. It walks through walls and ignores the player. 'This is what your note said,' she says, flat. Players arrive in 30 minutes."
+          : (ctx.has("clearNote") || ctx.has("pairedEmma"))
+            ? "Emma's guard works exactly like you described. She's already onto the next thing. A new designer catches you at the door with a question you could answer in your sleep — and you haven't eaten."
+            : "A new designer catches you with a question you could answer in your sleep. Players arrive in 30 minutes and you haven't eaten.",
+        stat: (ctx) => ctx.has("vagueNote") ? { label: "She built the wrong thing", tone: "bad" } : { label: "Playtest in 30 min", tone: "neutral" },
+        choices: (ctx) => ctx.has("vagueNote")
+          ? [
+              { text: "'My note was half-done. Let's fix it together, now.'", mins: 40, tone: 88, sets: { fixedNote: true }, next: "s5" },
+              { text: "Patch the worst of it yourself, quietly.", mins: 30, tone: 56, next: "s5" },
+              { text: "'It's all in the note if you read it closely.'", mins: 5, tone: 20, mark: { id: "blamedEmma", note: "you blamed Emma for building exactly what your half-note told her to" }, next: "s5" }
+            ]
+          : [
+              { text: "Answer it properly. Eat at your desk.", mins: 25, tone: 78, next: "s5" },
+              { text: "'Short version now, the full one after the test.'", mins: 5, tone: 84, next: "s5" },
+              { text: "Wave them off and keep setting up.", mins: 5, tone: 46, next: "s5" }
+            ] },
+      // THREAD (tester) opens. If you were watching, it's the jump you doubted.
+      s5: { time: "1:00 PM",
+        scene: (ctx) => ctx.has("watching")
+          ? "The jump you doubted this morning: a player tries it four times, says 'this is broken,' and quits. The room is watching you, not them."
+          : "A player hits the jump, tries four times, says 'this is broken,' and quits. You hadn't thought it was that hard.",
+        stat: { label: "A player gives up", tone: "bad" },
+        choices: [
+          { text: "Say nothing. Note exactly where they stopped.", mins: 35, tone: 90, sets: { noted: true }, next: "s6" },
+          { text: "Lean over and show them the trick.", mins: 10, tone: 38, mark: { id: "coached", note: "you talked a tester past the part instead of watching them fail" }, next: "s6" },
+          { text: "Decide it's just this one player. Move on.", mins: 5, tone: 28, mark: { id: "dismissedTester", note: "you waved off a tester getting stuck as a one-off" }, next: "s6" }
+        ] },
+      // THREAD (cut) callback: Jake overhears if you cut him cold. Gated apology.
+      s6: { time: "2:30 PM",
+        scene: (ctx) => (ctx.has("cutJakeCold"))
+          ? "Feedback's in and it's split — half loved the hard jump, half hated it. Then a tester asks where the big hall from the trailer went. Jake's one desk over. He heard."
+          : "Feedback's in and it's split — half the players loved the hard jump, half hated it. Both sides feel strongly.",
+        stat: (ctx) => ctx.has("cutJakeCold") ? { label: "Jake heard that", tone: "bad" } : { label: "Split down the middle", tone: "neutral" },
+        choices: (ctx) => {
+          const arr = [
+            { text: "Find the one change that works for both sides.", mins: 50, tone: 86, next: "s7" },
+            { text: "Trust the players this level is built for.", mins: 20, tone: 70, next: "s7" },
+            { text: "Keep it hard. You like it that way.", mins: 10, tone: 32, next: "s7" }
+          ];
+          if (ctx.has("cutJakeCold"))
+            arr.push({ text: "Turn to Jake: 'I cut your hall. Here's why — my call, I should've told you.'", mins: 25, tone: 92, mark: { id: "facedJake", note: "you owned the cut to Jake's face instead of letting him overhear it" }, next: "s7" });
+          return arr;
+        } },
+      // THREAD (tester) climax: the quiet way out, and a recovery that only
+      // exists because you ducked the tester earlier.
+      s7: { time: "4:00 PM",
+        scene: "You could quietly make that jump trivial so tomorrow's test looks clean. Nobody checks the before and after.",
+        stat: { label: "An easy way out", tone: "bad" },
+        choices: (ctx) => {
+          const arr = [
+            { text: "No. Find the real reason it reads as unfair, and fix that.", mins: 60, tone: 88, sets: { realFix: true }, next: "s8" },
+            { text: "Soften it a touch and test it again tomorrow.", mins: 30, tone: 60, next: "s8" },
+            { text: "Make it trivial. Clean numbers, done.", mins: 15, tone: 22, mark: { id: "fakeFix", note: "you made the hard part trivial so the playtest numbers would look good" }, next: "s8" }
+          ];
+          if (ctx.has("dismissedTester") || ctx.has("coached") || ctx.has("softenedBlind"))
+            arr.push({ text: "Go back to the tester you brushed off and fix what they showed you.", mins: 50, tone: 92, mark: { id: "ownedIt", note: "you went back to the feedback you'd waved off and fixed the real cause" }, next: "s8" });
+          return arr;
+        } },
+      // Route on the note thread: invest in Emma and she's in your corner now.
+      s8: { time: "5:00 PM",
+        scene: "The jump's handled. The level's last beat still lands flat — every player felt it, same as you did at breakfast. One real fix left in you today.",
+        stat: { label: "The ending falls flat", tone: "neutral" },
+        choices: [
+          { text: "Rebuild the last beat around what you watched players do.", mins: 50, tone: 88 },
+          { text: "Bolt a flashy effect on the end and hope it carries.", mins: 20, tone: 34 },
+          { text: "Try one idea and test it on a teammate first.", mins: 40, tone: 84 }
+        ],
+        next: (flags) => (flags.pairedEmma || flags.clearNote) ? "s9_helped" : "s9_solo" },
+      s9_solo: { time: "6:30 PM",
+        scene: "Everyone's gone. You can design one clean ending and test it fresh tomorrow, or bolt something on tonight to feel finished.",
+        stat: { label: "Clean fix or quick patch", tone: "bad" },
+        choices: [
+          { text: "One clear idea. Test it fresh tomorrow.", mins: 60, tone: 86, next: "s10" },
+          { text: "Patch it tonight. Deal with it later.", mins: 40, tone: 46, next: "s10" },
+          { text: "Keep replaying the same flat ending.", mins: 30, tone: 24, next: "s10" }
+        ] },
+      s9_helped: { time: "6:30 PM",
+        scene: "Emma stays late. 'You unblocked me this morning — my turn. What if the guard from earlier shows up at the end as a callback?'",
+        stat: { label: "Emma's got your back", tone: "neutral" },
+        choices: [
+          { text: "Love it. Build it together, test tomorrow.", mins: 50, tone: 86, next: "s10" },
+          { text: "Good seed — make it your own first.", mins: 60, tone: 80, next: "s10" },
+          { text: "Bolt it on tonight on her word.", mins: 40, tone: 52, next: "s10" }
+        ] },
+      s10: { time: "8:00 PM",
+        scene: "Last thing: write up what you watched players do, so the whole team learns from it — not just you.",
+        stat: { label: "Write it down", tone: "neutral" },
+        choices: (ctx) => {
+          const arr = [
+            { text: "Honest page: what broke, what you'd change, warts and all.", mins: 40, tone: 88, sets: { honestNotes: true }, next: "s11" },
+            { text: "Keep it short and upbeat. Skip the messy parts.", mins: 20, tone: 44, next: "s11" },
+            { text: "Too tired. Write it from memory in the morning.", mins: 10, tone: 50, next: "s11" }
+          ];
+          if (ctx.has("fakeFix"))
+            arr.push({ text: "Write the real page — and admit you'd hidden the jump, not fixed it.", mins: 45, tone: 92, mark: { id: "ownedIt", note: "you put the hidden jump in the notes instead of burying it" }, next: "s11" });
+          return arr;
+        } },
+      // The day, read back. Every open thread — or one you made right — gets named.
+      s11: { time: "9:00 AM (next day)",
+        scene: (ctx) => {
+          const threads = [];
+          // note / Emma
+          if (ctx.has("blamedEmma")) threads.push("a teammate you blamed for your own rushed note");
+          else if (ctx.has("fixedNote")) threads.push("a note you left half-done, then came back and finished");
+          else if (ctx.has("pairedEmma")) threads.push("a programmer who had a good day because you sat with her");
+          else if (ctx.has("clearNote")) threads.push("a note clear enough for someone else to build from");
+          // tester / jump
+          if (ctx.has("fakeFix") && !ctx.has("ownedIt")) threads.push("a hard part you hid instead of fixed");
+          else if (ctx.has("ownedIt")) threads.push("feedback you brushed off, then went back and owned");
+          else if (ctx.has("realFix")) threads.push("a part you fixed at the root, not the surface");
+          else if (ctx.has("coached")) threads.push("a part you explained away instead of fixing");
+          else if (ctx.has("softenedBlind")) threads.push("a jump you softened before anyone tried it");
+          // cut / Jake
+          if (ctx.has("facedJake")) threads.push("a cut you owned to the artist's face");
+          else if (ctx.has("cutJakeCold")) threads.push("an artist who heard his work was cut from a stranger");
+          else if (ctx.has("loopedJake")) threads.push("an artist who helped you choose the cut");
+
+          const hid = (ctx.has("fakeFix") && !ctx.has("ownedIt"))
+            || ctx.has("blamedEmma")
+            || (ctx.has("cutJakeCold") && !ctx.has("facedJake"));
+          const clean = !hid && (ctx.has("realFix") || ctx.has("ownedIt") || ctx.has("pairedEmma") || ctx.has("clearNote") || ctx.has("fixedNote") || ctx.has("facedJake"));
+
+          const close = clean
+            ? " Nothing shipping today is something you're hoping nobody looks at. This is the job."
+            : hid
+              ? " Part of what ships today is something you're hoping nobody looks at too closely. This is the job."
+              : " You'll never get the credit, and the players will never know. This is the job.";
+          const opener = "The new ending lands — the next test group goes quiet at exactly the right moment.";
+          const middle = threads.length
+            ? ` But the level that ships in eight days carries ${oxford(threads)}.`
+            : " The level ships in eight days.";
+          return opener + middle + close;
+        },
+        stat: (ctx) => {
+          const debts = [
+            ctx.has("fakeFix") && !ctx.has("ownedIt"),
+            ctx.has("blamedEmma"),
+            ctx.has("cutJakeCold") && !ctx.has("facedJake")
+          ].filter(Boolean).length;
+          return debts >= 2
+            ? { label: "The bill comes due", tone: "bad" }
+            : debts === 0
+              ? { label: "A day you'd run again", tone: "good" }
+              : { label: "Day 2", tone: "neutral" };
+        },
+        choices: [] }
+    }
+  },
   quantum: {
     intro: "You're an engineer on a quantum computer team at a research lab. The chip lives in a fridge colder than deep space, and even then its answers come back half noise. In six days you have to show it solving one real problem in front of the people who fund you. Today the chip is acting up. No right answers — just pick how you'd naturally work.",
     start: "s1",
@@ -5358,6 +5543,26 @@ const CAREER_INSIGHTS = {
       "Don't assume the part is wrong before you've checked your own setup",
       "Don't fall in love with a clever design that's hard to build or inspect",
       "Don't expect fast results — this field rewards patience, not speed"
+    ]
+  },
+  gamedesign: {
+    reality: "No degree is required — a portfolio of small, finished games matters far more than a diploma, though many designers come through game-design or computer-science courses. Breaking in is hard: there are more people who want to make games than there are jobs, so early pay is modest (roughly $55-75K) and often in expensive cities. Senior designers at a solid studio earn $100-140K. The hours spike hard near a launch — long nights and weekends are common ('crunch'), and studios lay people off the moment a project ends. You do it because you get to build the thing you loved as a kid, and watch strangers have fun inside it.",
+    fitFor: "someone who cares more about how a game feels to play than how clever it is on paper, can watch a player struggle without jumping in to explain, and will cut their favorite idea the moment it stops being fun for everyone else.",
+    energized: ["Watching a stranger grin at something you built", "A rule you tweaked suddenly making the whole level click", "Playtests where players do things you never planned", "Arguing about what's actually fun, not what's clever", "Shipping something people play for years", "The moment a level finally feels right"],
+    drained: ["Long nights and weekends before a launch", "Cutting an idea you loved because it isn't fun", "Being laid off the week a project ends", "More people wanting your job than there are jobs", "Feedback that says 'it's boring' with no reason why", "Watching money and schedule override the fun"],
+    dos: [
+      "Finish small games — a tiny done game beats a huge unfinished one",
+      "Watch players instead of asking them; they show you more than they can say",
+      "Kill your favorite idea the moment it stops being fun for others",
+      "Learn to say why something is fun in plain words, not jargon",
+      "Build a thick skin — most of your ideas won't survive first contact with a player"
+    ],
+    donts: [
+      "Don't design for yourself — design for the player in front of you",
+      "Don't explain your game to a confused tester; fix the game instead",
+      "Don't fall in love with a clever system nobody enjoys playing",
+      "Don't wait for the perfect idea — ship, watch, change, repeat",
+      "Don't ignore the boring playtest notes — that's where the real fixes hide"
     ]
   },
   quantum: {
@@ -7749,6 +7954,7 @@ const CAREER_ICON = {
   journalist: `<path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8M15 18h-5M10 6h8v4h-8z"/>`,
   director: `<path d="M20.2 6L3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3z"/><path d="M6.2 5.3l3.1 3.9M12.4 3.4l3.1 4M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>`,
   architect: `<path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4M10 10h4M10 14h4M10 18h4"/>`,
+  gamedesign: `<line x1="6" y1="11" x2="10" y2="11"/><line x1="8" y1="9" x2="8" y2="13"/><line x1="15" y1="12" x2="15.01" y2="12"/><line x1="18" y1="10" x2="18.01" y2="10"/><rect width="20" height="12" x="2" y="6" rx="6" ry="6"/>`,
   chef: `<path d="M17 21a1 1 0 0 0 1-1v-5.35c1.36-.9 2.35-2.6 2.35-4.5A4.5 4.5 0 0 0 16 5.5a4.5 4.5 0 0 0-8 0A4.5 4.5 0 0 0 3.65 10c0 1.9.99 3.6 2.35 4.5V20a1 1 0 0 0 1 1z"/><path d="M6 17h12"/>`,
   astro: `<path d="M10.06 12.49l-6.18 1.32a.93.93 0 0 1-1.11-.7l-.54-2.15a1.07 1.07 0 0 1 .69-1.27l13.5-4.44"/><path d="M13.56 11.75l4.33-.92"/><path d="M16 21l-3.1-6.21"/><path d="M16.49 5.94a2 2 0 0 1 1.45-2.43l1.09-.27a1 1 0 0 1 1.21.73l1.52 6.06a1 1 0 0 1-.73 1.21l-1.09.27a2 2 0 0 1-2.43-1.45z"/><path d="M6.16 8.63l1.11 4.46"/><path d="M8 21l3.1-6.21"/>`,
   aero: `<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 4.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>`,
