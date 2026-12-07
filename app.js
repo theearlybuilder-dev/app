@@ -43,6 +43,7 @@ const CAREERS = [
   { id: "dataeng", label: "Data Engineer", group: "Tech & Science", subgroup: "Software & Engineering", plain: "Builds the pipes that move data from where it's made to where it's used.", tag: "platform team at a data-heavy company", timeTolerance: "normal" },
   { id: "secureng", label: "Security Engineer", group: "Tech & Science", subgroup: "Software & Engineering", plain: "Finds ways attackers could break in, then closes them. Paranoid by profession.", tag: "product security, mid-size tech", timeTolerance: "normal" },
   { id: "aero", label: "Aerospace Engineer", group: "Tech & Science", subgroup: "Software & Engineering", plain: "Designs things that fly — rockets, jets, satellites. Build it, test it, find out why it broke.", tag: "propulsion team, rocket company", timeTolerance: "normal" },
+  { id: "robot", label: "Robotics Engineer", group: "Tech & Science", subgroup: "Software & Engineering", plain: "Builds machines that move in the real world — arms, drones, rovers. Make it work on screen, then find out why it won't in real life.", tag: "warehouse robotics company", timeTolerance: "normal" },
 
   // Data, AI & Research
   { id: "ml", label: "AI / ML Engineer", group: "Tech & Science", subgroup: "Data, AI & Research", plain: "Trains computers to learn from data — like the systems behind ChatGPT.", tag: "applied ML at a tech company", timeTolerance: "normal" },
@@ -128,7 +129,7 @@ const SUBGROUP_WHY = {
   "Education & Coaching": "You get real satisfaction from someone else getting better because of you.",
   "Craft & Trades": "You'd rather make something real with your hands than move ideas around on a screen.",
 };
-const SIM_READY = new Set(["ib", "swe", "doctor", "founder", "marketing", "teacher", "ml", "law", "chef", "consult", "architect", "econ", "quant", "journalist", "director", "designer", "pm", "astro", "fashion", "marinebio", "forensic", "climate", "pilot", "aero", "quantum", "gamedesign"]);
+const SIM_READY = new Set(["ib", "swe", "doctor", "founder", "marketing", "teacher", "ml", "law", "chef", "consult", "architect", "econ", "quant", "journalist", "director", "designer", "pm", "astro", "fashion", "marinebio", "forensic", "climate", "pilot", "aero", "quantum", "gamedesign", "robot"]);
 
 const INTERESTS_QUIZ = {
   key: "interests",
@@ -628,6 +629,19 @@ const CAREER_FIT = {
     ["weaknesses","detail_bad",-1,5],["weaknesses","focus_bad",-1,3],["weaknesses","procrastination",-1,2],
     ["workstyle","careful",1,3],["workstyle","detail",1,3],["workstyle","doing",1,2],["workstyle","structured",1,2],["workstyle","specialist",1,1],
   ],
+  robot: [
+    // DEFINING: practical + analytical interest, logic + hands (you build and
+    // debug a real machine, not just run code), focus. It's three fields at once
+    // (mechanical, electrical, software) and the machine fails a hundred ways
+    // before it works — so impatience (feedback_speed) and boredom are the real
+    // filters, and detail_bad is costly because a moving arm can hurt someone.
+    ["interests","practical",1,5],["interests","analytical",1,4],["interests","investigative",1,3],
+    ["strengths","logic",1,5],["strengths","hands",1,4],["strengths","spatial",1,3],["strengths","focus",1,4],
+    ["values","money",1,3],["values","growth",1,3],["values","stability",1,2],["values","impact",1,1],
+    ["values","feedback_speed",-1,3],
+    ["weaknesses","detail_bad",-1,4],["weaknesses","focus_bad",-1,3],["weaknesses","boredom",-1,3],["weaknesses","procrastination",-1,2],
+    ["workstyle","doing",1,3],["workstyle","careful",1,3],["workstyle","detail",1,2],["workstyle","specialist",1,1],
+  ],
 
   // ── Data, AI & Research ───────────────────────────
   datasci: [
@@ -884,6 +898,7 @@ const CAREER_FIT_EXT = {
   dataeng:    [["interests","tech",1,5]],
   secureng:   [["strengths","pattern_rec",1,4],["interests","tech",1,6]],
   aero:       [["interests","tech",1,3],["strengths","spatial",1,2]],
+  robot:      [["interests","tech",1,5],["strengths","spatial",1,3]],
 
   // Data, AI & Research
   ml:         [["strengths","pattern_rec",1,3],["interests","tech",1,6]],
@@ -1767,6 +1782,7 @@ function generatePlan(scoredCareers, dims) {
     marketing: "Run a tiny Instagram or Substack for 3 months in a niche you actually care about. Track what makes people click.",
     swe: "Build a small app that solves your own problem. Ship it. Doesn't have to be pretty.",
     aero: "Build and fly a model rocket or a foam-board glider. Change one thing, fly it again, write down what happened. The job is that loop, forever.",
+    robot: "Buy a $30 Arduino or micro:bit kit and make one thing move — a servo, a wheel, a light that reacts to your hand. Watch how often the real thing does something your code never told it to. If chasing that gap excites you instead of annoying you, this is your field.",
     quantum: "Do IBM's free online quantum lab (Qiskit) and run your first tiny circuit in the browser. Then watch one honest talk on why today's quantum computers still make mistakes — and see if the slow problem excites you or bores you.",
     ml: "Do Andrew Ng's free 'AI for Everyone' course, then try training a tiny model on Hugging Face.",
     designer: "Redesign an ugly app you use. Post before/after on Twitter or LinkedIn. Ask for critique.",
@@ -4273,6 +4289,188 @@ const SIM_SCRIPTS = {
         choices: [] }
     }
   },
+  robot: {
+    intro: "You're a robotics engineer at a company that builds arms for warehouses. In six days a customer watches your arm pick and pack boxes live — if it works clean, they buy forty. Today you have to make it real, not just make it work on your screen. No right answers — just pick how you'd naturally work.",
+    start: "s1",
+    scenes: {
+      // THREE threads that come back and bite. (1) THE SIM: your grab works
+      // perfectly in the simulator — trust it onto the real arm and it crashes,
+      // because the sim never knew the box was slick. (2) THE SENSOR: a depth
+      // sensor reads wrong; blame Marcus the hardware tech or check your own
+      // code first — it was your code all along. (3) THE DEMO: hard-code the
+      // path so it looks flawless, or make the arm truly see. Short and plain.
+      s1: { time: "9:00 AM",
+        scene: "Your new grab works every single time in the simulator — smooth, fast, clean. The real arm sits right next to you, powered down.",
+        stat: { label: "Works on screen", tone: "neutral" },
+        choices: [
+          { text: "Run it slow on the real arm and watch every move.", mins: 45, tone: 88, sets: { testedReal: true }, next: "s2" },
+          { text: "Run it at full speed — the sim already proved it works.", mins: 15, tone: 44, mark: { id: "trustedSim", note: "you ran the grab straight from the simulator onto the real arm at full speed" }, next: "s2" },
+          { text: "Skip the arm for now. Move to the next task.", mins: 10, tone: 36, mark: { id: "skippedReal", note: "you never once ran the new grab on the real arm" }, next: "s2" }
+        ] },
+      s2: { time: "9:50 AM",
+        scene: "Marcus, the hardware tech, leans in. 'Heads up — that depth sensor's been reading short all week. The arm might think the box is closer than it is.'",
+        stat: { label: "A sensor's lying", tone: "bad" },
+        choices: [
+          { text: "Sit with Marcus and trace it together, wire to code.", mins: 40, tone: 90, sets: { tracedTogether: true }, next: "s3" },
+          { text: "Check your own code that reads the sensor first.", mins: 30, tone: 82, sets: { checkedCode: true }, next: "s3" },
+          { text: "'That's a hardware thing. Your bench, not mine.'", mins: 5, tone: 24, mark: { id: "blamedMarcus", note: "you told Marcus the flaky sensor was his problem and walked off" }, next: "s3" }
+        ] },
+      s3: { time: "10:40 AM",
+        scene: "You test the grip on a real box. It holds — but it squeezes hard enough to dent a soft one. The sim never showed that. Boxes come in both kinds.",
+        stat: { label: "Grip's too tight", tone: "neutral" },
+        choices: [
+          { text: "Leave it. Run more boxes and watch which ones it hurts.", mins: 15, tone: 84, sets: { watchedBoxes: true }, next: "s4" },
+          { text: "Tune the grip force properly, one box type at a time.", mins: 60, tone: 70, next: "s4" },
+          { text: "Just loosen it a lot to be safe.", mins: 20, tone: 40, mark: { id: "loosenedBlind", note: "you loosened the grip before you knew which boxes it dropped" }, next: "s4" }
+        ] },
+      // THREAD (sim) bites here if you trusted it; else a plain status beat.
+      s4: { time: "11:30 AM",
+        scene: (ctx) => (ctx.has("trustedSim") || ctx.has("skippedReal"))
+          ? "You finally run the grab on the real arm. The sim never knew the box was slick — the arm swings too hard, clips the crate, and knocks it off the table. Loud. Marcus looks over. Six days to the demo."
+          : "The real arm runs the grab clean — you caught the slick-box problem this morning before it could break anything. Dana, your manager, stops by: 'Quick status?'",
+        stat: (ctx) => (ctx.has("trustedSim") || ctx.has("skippedReal")) ? { label: "It hit the crate", tone: "bad" } : { label: "On track", tone: "neutral" },
+        choices: (ctx) => (ctx.has("trustedSim") || ctx.has("skippedReal"))
+          ? [
+              { text: "Stop. Find why the real box moves unlike the sim.", mins: 50, tone: 88, sets: { foundSlip: true }, next: "s5" },
+              { text: "Bolt a slower speed on top and keep going.", mins: 25, tone: 54, next: "s5" },
+              { text: "Blame the box. Swap in a grippy one and carry on.", mins: 10, tone: 22, mark: { id: "fakedBox", note: "you swapped in an easy box instead of fixing why the arm missed the real one" }, next: "s5" }
+            ]
+          : [
+              { text: "Give Dana the real status — what works, what doesn't.", mins: 20, tone: 84, next: "s5" },
+              { text: "Short version now, details after the next test.", mins: 5, tone: 80, next: "s5" },
+              { text: "Tell her it's basically done.", mins: 5, tone: 34, next: "s5" }
+            ] },
+      // THREAD (grip) climax: a real box gets crushed. Honest log, or hide it.
+      s5: { time: "1:00 PM",
+        scene: (ctx) => ctx.has("watchedBoxes")
+          ? "The grip you left alone this morning: on the tenth pick it crushes a soft box flat. You were watching — you saw the exact force it failed at."
+          : "On the tenth pick the arm crushes a soft box flat. You hadn't thought the grip was that hard.",
+        stat: { label: "A box gets crushed", tone: "bad" },
+        choices: [
+          { text: "Say nothing. Log the exact box and the force it failed at.", mins: 35, tone: 90, sets: { loggedFail: true }, next: "s6" },
+          { text: "Reset it quietly and hope it was a one-off.", mins: 10, tone: 30, mark: { id: "dismissedCrush", note: "you reset a crushed box and called it a one-off" }, next: "s6" },
+          { text: "Set the box by hand so the run still looks clean.", mins: 10, tone: 24, mark: { id: "handFed", note: "you hand-fed the arm a box instead of letting it fail honestly" }, next: "s6" }
+        ] },
+      // THREAD (sensor) callback: it was your code; Marcus heard you blame him.
+      s6: { time: "2:30 PM",
+        scene: (ctx) => ctx.has("blamedMarcus")
+          ? "The sensor was fine. Your code read it in the wrong units the whole time — your bug, start to finish. Marcus is one bench over. He heard you call it his this morning."
+          : "You find it: your code read the sensor in the wrong units. A small fix, but it explains half of today's misses.",
+        stat: (ctx) => ctx.has("blamedMarcus") ? { label: "It was your code", tone: "bad" } : { label: "Found the real bug", tone: "neutral" },
+        choices: (ctx) => {
+          const arr = [
+            { text: "Fix the units and re-run every test that leaned on it.", mins: 45, tone: 86, sets: { reran: true }, next: "s7" },
+            { text: "Patch the one number and move on.", mins: 15, tone: 56, next: "s7" }
+          ];
+          if (ctx.has("blamedMarcus"))
+            arr.push({ text: "Go to Marcus: 'The sensor was fine. It was my code. I shouldn't have put it on you.'", mins: 20, tone: 92, mark: { id: "facedMarcus", note: "you owned the bug to Marcus's face after blaming him for it" }, next: "s7" });
+          return arr;
+        } },
+      // THREAD (demo) opens. The quiet way out, plus a recovery only earlier
+      // ducks unlock.
+      s7: { time: "4:00 PM",
+        scene: "You could hard-code the exact path for the demo boxes — same spots every time, flawless on camera. Nobody checks whether the arm can really see.",
+        stat: { label: "An easy way out", tone: "bad" },
+        choices: (ctx) => {
+          const arr = [
+            { text: "No. Make it find any box, anywhere on the table.", mins: 60, tone: 88, sets: { realVision: true }, next: "s8" },
+            { text: "Hard-code the demo, keep fixing the real thing after.", mins: 30, tone: 58, next: "s8" },
+            { text: "Hard-code it and call it done.", mins: 15, tone: 20, mark: { id: "fakeDemo", note: "you hard-coded the demo path so the arm only looked like it could see" }, next: "s8" }
+          ];
+          if (ctx.has("dismissedCrush") || ctx.has("handFed") || ctx.has("loosenedBlind") || ctx.has("fakedBox"))
+            arr.push({ text: "Go back to the failure you papered over earlier and fix the real cause.", mins: 50, tone: 92, mark: { id: "ownedIt", note: "you went back to the failure you'd papered over and fixed it for real" }, next: "s8" });
+          return arr;
+        } },
+      s8: { time: "5:15 PM",
+        scene: "The arm hands each box to the conveyor. Every tenth one it lets go a beat early and the box tips. Small — but the customer will see it. You've got one real fix left in you today.",
+        stat: { label: "The handoff tips", tone: "neutral" },
+        choices: [
+          { text: "Rebuild the handoff around what you watched go wrong.", mins: 50, tone: 88 },
+          { text: "Bolt a two-second pause in and hope nobody times it.", mins: 20, tone: 34 },
+          { text: "Try one fix and test it against yesterday's log.", mins: 40, tone: 84 }
+        ],
+        next: (flags) => (flags.tracedTogether || flags.checkedCode) ? "s9_helped" : "s9_solo" },
+      s9_solo: { time: "6:45 PM",
+        scene: "Everyone's gone. You can design one clean handoff and test it fresh tomorrow, or bolt something on tonight to feel finished.",
+        stat: { label: "Clean fix or quick patch", tone: "bad" },
+        choices: [
+          { text: "One clear fix. Test it fresh tomorrow.", mins: 60, tone: 86, next: "s10" },
+          { text: "Patch it tonight. Deal with it later.", mins: 40, tone: 46, next: "s10" },
+          { text: "Keep re-running the same tipping handoff.", mins: 30, tone: 24, next: "s10" }
+        ] },
+      s9_helped: { time: "6:45 PM",
+        scene: "Marcus stays late. 'You traced that sensor with me this morning — my turn. What if the gripper tells the conveyor the second it actually lets go, instead of guessing on a timer?'",
+        stat: { label: "Marcus has your back", tone: "neutral" },
+        choices: [
+          { text: "Love it. Wire it up together, test tomorrow.", mins: 50, tone: 86, next: "s10" },
+          { text: "Good idea — let me build it right first.", mins: 60, tone: 80, next: "s10" },
+          { text: "Bolt it on tonight on his word.", mins: 40, tone: 52, next: "s10" }
+        ] },
+      s10: { time: "8:00 PM",
+        scene: "Last thing: write up what the arm actually did today — every fail — so the whole team learns from it, not just you.",
+        stat: { label: "Write it down", tone: "neutral" },
+        choices: (ctx) => {
+          const arr = [
+            { text: "Honest log: every drop, every crush, what you'd change.", mins: 40, tone: 88, sets: { honestLog: true }, next: "s11" },
+            { text: "Keep it short and upbeat. Skip the ugly runs.", mins: 20, tone: 44, next: "s11" },
+            { text: "Too tired. Write it from memory in the morning.", mins: 10, tone: 50, next: "s11" }
+          ];
+          if (ctx.has("fakeDemo"))
+            arr.push({ text: "Write the real log — and admit the demo path is hard-coded, not solved.", mins: 45, tone: 92, mark: { id: "ownedIt", note: "you put the hard-coded demo in the log instead of hiding it" }, next: "s11" });
+          return arr;
+        } },
+      // The day, read back. Every open thread — or one you made right — named.
+      s11: { time: "9:00 AM (next day)",
+        scene: (ctx) => {
+          const threads = [];
+          // sim / real
+          if (ctx.has("fakedBox")) threads.push("a miss you blamed on a slick box instead of your own code");
+          else if (ctx.has("foundSlip")) threads.push("a crash you chased back to why the real box moves unlike the sim");
+          else if (ctx.has("testedReal")) threads.push("a grab you caught on the real arm before it could break anything");
+          // demo / grip honesty
+          if (ctx.has("fakeDemo") && !ctx.has("ownedIt")) threads.push("a demo that only looks like the arm can see");
+          else if (ctx.has("ownedIt")) threads.push("a failure you'd papered over, then went back and owned");
+          else if (ctx.has("realVision")) threads.push("an arm that can find any box, not just the demo ones");
+          else if (ctx.has("handFed")) threads.push("a run you hand-fed so it would look clean");
+          else if (ctx.has("dismissedCrush")) threads.push("a crushed box you waved off as a one-off");
+          else if (ctx.has("loosenedBlind")) threads.push("a grip you loosened before you knew what it dropped");
+          // sensor / Marcus
+          if (ctx.has("facedMarcus")) threads.push("a bug you owned to Marcus's face");
+          else if (ctx.has("blamedMarcus")) threads.push("a teammate who heard you blame him for your own bug");
+          else if (ctx.has("tracedTogether")) threads.push("a sensor you and Marcus ran down together");
+
+          const hid = (ctx.has("fakeDemo") && !ctx.has("ownedIt"))
+            || ctx.has("fakedBox")
+            || (ctx.has("blamedMarcus") && !ctx.has("facedMarcus"))
+            || ((ctx.has("handFed") || ctx.has("dismissedCrush")) && !ctx.has("ownedIt"));
+          const clean = !hid && (ctx.has("foundSlip") || ctx.has("realVision") || ctx.has("ownedIt") || ctx.has("tracedTogether") || ctx.has("checkedCode") || ctx.has("facedMarcus") || ctx.has("testedReal"));
+
+          const close = clean
+            ? " Nothing rolling into that demo is something you're hoping nobody looks at. This is the job."
+            : hid
+              ? " Part of what rolls into that demo is something you're hoping nobody looks at too closely. This is the job."
+              : " The arm will do exactly what you taught it, in front of everyone. This is the job.";
+          const opener = "The handoff holds — ten boxes to the conveyor, not one tips.";
+          const middle = threads.length
+            ? ` But the arm that goes in front of the customer in five days carries ${oxford(threads)}.`
+            : " The arm goes in front of the customer in five days.";
+          return opener + middle + close;
+        },
+        stat: (ctx) => {
+          const debts = [
+            ctx.has("fakeDemo") && !ctx.has("ownedIt"),
+            ctx.has("fakedBox"),
+            ctx.has("blamedMarcus") && !ctx.has("facedMarcus")
+          ].filter(Boolean).length;
+          return debts >= 2
+            ? { label: "The bill comes due", tone: "bad" }
+            : debts === 0
+              ? { label: "A day you'd run again", tone: "good" }
+              : { label: "Day 2", tone: "neutral" };
+        },
+        choices: [] }
+    }
+  },
   gamedesign: {
     intro: "You design games at a mid-size studio. A new level ships in nine days, and today ten real players try it for the first time while you watch. Most of your morning isn't making the game — it's telling other people exactly how it should work. No right answers — just pick how you'd naturally work.",
     start: "s1",
@@ -5543,6 +5741,26 @@ const CAREER_INSIGHTS = {
       "Don't assume the part is wrong before you've checked your own setup",
       "Don't fall in love with a clever design that's hard to build or inspect",
       "Don't expect fast results — this field rewards patience, not speed"
+    ]
+  },
+  robot: {
+    reality: "You'll usually need an engineering degree — mechanical, electrical, or computer — but most of the real learning happens on hardware, not in class. Pay is solid: roughly $70-90K starting, $110-150K senior, a touch below pure software because the work is physical, slower to ship, and harder to do remotely. The honest part: a robot that runs perfectly on your screen will fail the second it touches the real world — a slick floor, a loose bolt, a sensor that lies. Most of the job is finding out why, over and over, against a deadline that doesn't care that hardware is slow. It's three fields in one (mechanical, electrical, software), so you're never the expert in all of it, and the blame bounces between layers. You do it because one day the machine you built does the thing for real — and no screen can fake that.",
+    fitFor: "someone who isn't satisfied until a thing works in the real world and not just in a demo, can stay calm while the same bug fails a hundred different ways, and would rather share a win across a mechanical, electrical, and software team than own a clean problem alone.",
+    energized: ["The first time your machine does the real thing on its own", "Chasing a bug from code to wire to bolt and finally pinning it", "A robot handling a mess you never programmed for", "Building something you can actually touch and watch move", "A fix that survives the real world, not just the sim", "Three fields clicking into one working machine"],
+    drained: ["A robot that works on screen and dies in reality", "The same failure showing up a hundred different ways", "Waiting days for one part before you can even test", "Deadlines that don't care that hardware is slow", "Being blamed for a bug that lives in someone else's layer", "Safety checks and sign-offs before anything is allowed to move"],
+    dos: [
+      "Test on the real machine early — the simulator hides the problems that matter",
+      "When something breaks, check your own layer before blaming the hardware",
+      "Watch the robot fail in person; the logs never tell the whole story",
+      "Treat anything that can move as dangerous until you've proven it's safe",
+      "Write down every failure so the whole team learns, not just you"
+    ],
+    donts: [
+      "Don't trust a clean simulation — reality has friction, slack, and noise it never shows",
+      "Don't hard-code a demo to look finished; you'll pay for it the day it has to work",
+      "Don't assume it's a software bug — or a hardware bug — until you've checked both",
+      "Don't skip the boring safety step; a real arm can hurt a real person",
+      "Don't chase perfect on screen while the real machine is waiting to tell you the truth"
     ]
   },
   gamedesign: {
@@ -7958,6 +8176,7 @@ const CAREER_ICON = {
   chef: `<path d="M17 21a1 1 0 0 0 1-1v-5.35c1.36-.9 2.35-2.6 2.35-4.5A4.5 4.5 0 0 0 16 5.5a4.5 4.5 0 0 0-8 0A4.5 4.5 0 0 0 3.65 10c0 1.9.99 3.6 2.35 4.5V20a1 1 0 0 0 1 1z"/><path d="M6 17h12"/>`,
   astro: `<path d="M10.06 12.49l-6.18 1.32a.93.93 0 0 1-1.11-.7l-.54-2.15a1.07 1.07 0 0 1 .69-1.27l13.5-4.44"/><path d="M13.56 11.75l4.33-.92"/><path d="M16 21l-3.1-6.21"/><path d="M16.49 5.94a2 2 0 0 1 1.45-2.43l1.09-.27a1 1 0 0 1 1.21.73l1.52 6.06a1 1 0 0 1-.73 1.21l-1.09.27a2 2 0 0 1-2.43-1.45z"/><path d="M6.16 8.63l1.11 4.46"/><path d="M8 21l3.1-6.21"/>`,
   aero: `<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 4.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>`,
+  robot: `<path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/>`,
   quantum: `<circle cx="12" cy="12" r="1"/><path d="M20.2 20.2c2.04-2.03.02-7.36-4.5-11.9-4.54-4.52-9.87-6.54-11.9-4.5-2.04 2.03-.02 7.36 4.5 11.9 4.54 4.52 9.87 6.54 11.9 4.5Z"/><path d="M15.7 15.7c4.52-4.54 6.54-9.87 4.5-11.9-2.03-2.04-7.36-.02-11.9 4.5-4.52 4.54-6.54 9.87-4.5 11.9 2.03 2.04 7.36.02 11.9-4.5Z"/>`,
   marinebio: `<path d="M6.5 12c.94-3.46 4.94-6 8.5-6 3.56 0 6.06 2.54 7 6-.94 3.47-3.44 6-7 6s-7.56-2.53-8.5-6Z"/><path d="M18 12v.5"/><path d="M16 17.93a9.77 9.77 0 0 1 0-11.86"/><path d="M7 10.67C7 8 5.58 5.97 2.73 5.5c-1 1.5-1 5 .23 6.5-1.24 1.5-1.24 5-.23 6.5C5.58 18.03 7 16 7 13.33"/><path d="M10.46 7.26C10.2 5.88 9.17 4.24 8 3h5.8a2 2 0 0 1 1.98 1.67l.23 1.4"/><path d="M16.01 17.93 15.8 19.4A2 2 0 0 1 13.8 21H8c1.17-1.24 2.2-2.88 2.46-4.26"/>`,
   forensic: `<path d="M2 12C2 6.5 6.5 2 12 2a10 10 0 0 1 8 4"/><path d="M5 19.5C5.5 18 6 15 6 12c0-.7.12-1.37.34-2"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M9 6.8a6 6 0 0 1 9 5.2c0 .47 0 1.17-.02 2"/>`,
