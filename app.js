@@ -11564,6 +11564,15 @@ function renderCheckout() {
           </span>
         </button>`;
     }
+
+    // Standalone path — grab only the Compass report, no sims required.
+    if (!reportOwned()) {
+      main += `
+        <div class="co-reportonly" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+          <span class="text-sub" style="font-size:13px;">Just want the report? You can get it on its own.</span>
+          <button type="button" class="btn btn-ghost btn-sm" data-action="checkout-report-only">Compass report only · ${reportDisp} →</button>
+        </div>`;
+    }
   }
 
   const ready = co.kind === 'report' ? true
@@ -12200,6 +12209,11 @@ document.addEventListener("click", (e) => {
   else if (action === "sim-back") { simBack(); }
   else if (action === "sim-retry") { startSim(state.currentCareer); }
   else if (action === "buy-report") { openReportBuy(); }
+  else if (action === "checkout-report-only") {
+    // Switch the current (sim) checkout to buying the Compass report on its own.
+    state.checkout = { kind: 'report', couponInput: '', coupon: null, busy: false, error: null };
+    render();
+  }
   else if (action === "checkout-back") {
     const kind = state.checkout && state.checkout.kind;
     state.checkout = null;
