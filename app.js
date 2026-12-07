@@ -3086,37 +3086,82 @@ const SIM_SCRIPTS = {
         scene: "You start the launch notes — what changed, how you measured it, what the risks are. Your manager messages: 'Skip the notes, just launch it, we'll write it up later.' 'Later' rarely happens.",
         stat: { label: "Corners to cut", tone: "neutral" },
         choices: [
-          { text: "Push back: 'I'll write a short version tonight — 30 min, and it saves us later.'", mins: 30, tone: 84, next: "s10" },
-          { text: "Skip the notes, launch tonight. She's the manager.", mins: 5, tone: 28, next: "s10" },
-          { text: "Launch the program, write the notes first thing tomorrow.", mins: 10, tone: 74, next: "s10" }
+          { text: "Push back: 'I'll write a short version tonight — 30 min, and it saves us later.'", mins: 30, tone: 84, sets: { wroteNotes: true }, next: "s10" },
+          { text: "Skip the notes, launch tonight. She's the manager.", mins: 5, tone: 28, mark: { id: "skippedNotes", note: "you skipped the launch notes because your manager said to — 'later' rarely happens" }, next: "s10" },
+          { text: "Launch the program, write the notes first thing tomorrow.", mins: 10, tone: 74, sets: { notesTomorrow: true }, next: "s10" }
         ] },
       s9_alliance: { time: "7:00 PM",
         scene: "The delivery data lead replies: 'You were right — we found three zip codes gaming delivery times. Owe you one.' You start the launch notes. Your manager messages: 'Skip the notes, just launch it, we'll write it up later.'",
         stat: { label: "Corners to cut · with backup", tone: "neutral" },
         choices: [
-          { text: "Push back: 'Short version tonight — 30 min. Also looping in delivery on the data issue.'", mins: 35, tone: 86, next: "s10" },
-          { text: "Skip the notes, launch tonight. She's the manager.", mins: 5, tone: 28, next: "s10" },
-          { text: "Launch the program, write the notes tomorrow — signed with delivery too.", mins: 15, tone: 76, next: "s10" }
+          { text: "Push back: 'Short version tonight — 30 min. Also looping in delivery on the data issue.'", mins: 35, tone: 86, sets: { wroteNotes: true }, next: "s10" },
+          { text: "Skip the notes, launch tonight. She's the manager.", mins: 5, tone: 28, mark: { id: "skippedNotes", note: "you skipped the launch notes because your manager said to — 'later' rarely happens" }, next: "s10" },
+          { text: "Launch the program, write the notes tomorrow — signed with delivery too.", mins: 15, tone: 76, sets: { notesTomorrow: true }, next: "s10" }
         ] },
       s10: { time: "8:30 PM",
         scene: "The program is going live. You watch the dashboards — speed is fine, error rate is fine. Ten minutes in, one number ticks up: prediction failures, 0.1% to 0.4%. Small. Not zero.",
         stat: { label: "Something's off", tone: "bad" },
         choices: [
-          { text: "Undo it immediately. Investigate tomorrow.", mins: 10, tone: 62, next: "s11" },
-          { text: "Watch 20 more min. If it climbs, undo it. If it holds, dig in.", mins: 20, tone: 80, next: "s11" },
-          { text: "Message the emergency engineer, keep the program up, split the decision.", mins: 8, tone: 82, next: "s11" }
+          { text: "Undo it immediately. Investigate tomorrow.", mins: 10, tone: 62, sets: { rolledBack: true }, next: "s11" },
+          { text: "Watch 20 more min. If it climbs, undo it. If it holds, dig in.", mins: 20, tone: 80, sets: { watchedMetrics: true }, next: "s11" },
+          { text: "Message the emergency engineer, keep the program up, split the decision.", mins: 8, tone: 82, sets: { splitDecision: true }, next: "s11" }
         ] },
       s11: { time: "10:00 PM",
         scene: "It's one rare case — pickup orders with no restaurant location — that the new program doesn't handle. 0.4% of traffic, silently failing. A 2-line fix. Your food is getting cold on the desk.",
         stat: { label: "Two-line fix", tone: "neutral" },
         choices: [
-          { text: "Fix it, ship, eat, sleep.", mins: 45, tone: 82, next: "s12" },
-          { text: "Undo it for tonight. Fix it fresh tomorrow morning.", mins: 10, tone: 76, next: "s12" },
-          { text: "Send those orders to the old program. Ship the fix tomorrow.", mins: 25, tone: 84, next: "s12" }
+          { text: "Fix it, ship, eat, sleep.", mins: 45, tone: 82, sets: { fixedTonight: true }, next: "s12" },
+          { text: "Undo it for tonight. Fix it fresh tomorrow morning.", mins: 10, tone: 76, sets: { undidTonight: true }, next: "s12" },
+          { text: "Send those orders to the old program. Ship the fix tomorrow.", mins: 25, tone: 84, sets: { routedOld: true }, next: "s12" }
         ] },
       s12: { time: "8:45 AM (Fri)",
-        scene: "You get in. Overnight, the program shaved 1.2 min off delivery time predictions for millions of orders. Nobody outside your team will ever notice. The CEO's demo goes fine. Somewhere across the city, a hungry person got a slightly more accurate delivery estimate. That was your day.",
-        stat: { label: "Quiet win", tone: "good" },
+        scene: (ctx) => {
+          const carried = [];
+          // the moral core: the late-night users nobody tracks
+          if (ctx.has("shippedHiddenDowngrade") || ctx.has("buriedRisk"))
+            carried.push("late-night users you made worse and hoped nobody would check");
+          else if (ctx.has("protectedNightUsers") || ctx.has("switchedNight") || ctx.has("documentedRisk"))
+            carried.push("late-night users you refused to quietly downgrade");
+          // honesty with leadership
+          if (ctx.has("cherryPicked")) carried.push("an investor demo you cherry-picked");
+          else if (ctx.has("hidTheFix") || ctx.has("vagueToManager")) carried.push("a cause you kept vague when asked straight");
+          else if (ctx.has("honestDemo") || ctx.has("cameCleanManager")) carried.push("a straight answer you gave when a dodge was easier");
+          // the data fraud
+          if (ctx.has("flaggedOps")) carried.push("a data fraud you flagged to the people who could stop it");
+          else if (ctx.has("silentFilter")) carried.push("faked numbers you filtered out and walked past");
+          else if (ctx.has("loggedBadData")) carried.push("bad labels you at least wrote down");
+          // the launch notes
+          if (ctx.has("skippedNotes")) carried.push("launch notes nobody will ever write now");
+          else if (ctx.has("wroteNotes") || ctx.has("documentedRisk")) carried.push("launch notes you wrote even when told to skip them");
+          // queue-jump
+          if (ctx.has("killedTheirJob")) carried.push("another team's job you killed to jump the queue");
+          // mentorship
+          if (ctx.has("mentoredFully")) carried.push("a junior you actually sat down with");
+
+          const hid = ctx.has("shippedHiddenDowngrade") || ctx.has("buriedRisk") || ctx.has("cherryPicked")
+            || ctx.has("hidTheFix") || ctx.has("vagueToManager") || ctx.has("silentFilter")
+            || ctx.has("skippedNotes") || ctx.has("killedTheirJob");
+
+          const open = "You get in. Overnight, the program shaved 1.2 min off delivery estimates for millions of orders. Nobody outside your team will ever notice.";
+          const mid = carried.length ? ` Behind that number: ${oxford(carried)}.` : "";
+          const line = hid
+            ? " The CEO's demo goes fine. Some of what's holding up that 1.2 minutes is something you'd rather nobody audited."
+            : " The CEO's demo goes fine, and nothing under that number is something you'd have to explain away.";
+          const close = " Somewhere across the city, a hungry person got a slightly more accurate delivery estimate. That was your day.";
+          return open + mid + line + close;
+        },
+        stat: (ctx) => {
+          const debts = [
+            ctx.has("shippedHiddenDowngrade"), ctx.has("buriedRisk"), ctx.has("cherryPicked"),
+            ctx.has("hidTheFix"), ctx.has("vagueToManager"), ctx.has("silentFilter"),
+            ctx.has("skippedNotes"), ctx.has("killedTheirJob")
+          ].filter(Boolean).length;
+          return debts >= 3
+            ? { label: "Shipped with ghosts", tone: "bad" }
+            : debts === 0
+              ? { label: "Quiet win", tone: "good" }
+              : { label: "Shipped", tone: "neutral" };
+        },
         choices: [] }
     }
   },
@@ -3128,110 +3173,231 @@ const SIM_SCRIPTS = {
         scene: "The partner forwarded a 340-page draft from the other side's lawyers at 2 AM: 'Mark your changes. Point out anything scary. By 6 PM.' You have ten hours to read, mark up, and think.",
         stat: { label: "340 pages", tone: "bad" },
         choices: [
-          { text: "Read cover to cover, marking as you go. Slowest, safest.", mins: 150, tone: 58, next: "s2_solo" },
-          { text: "Skim first, then read the risky parts closely — promises, payout limits, conditions.", mins: 60, tone: 86, next: "s2_solo" },
+          { text: "Read cover to cover, marking as you go. Slowest, safest.", mins: 150, tone: 58, sets: { readCover: true }, next: "s2_solo" },
+          { text: "Skim first, then read the risky parts closely — promises, payout limits, conditions.", mins: 60, tone: 86, sets: { skimmedRisky: true }, next: "s2_solo" },
           { text: "Split it with the other junior lawyer. You take promises, she takes conditions.", mins: 50, tone: 78, sets: { split: true }, next: "s2_shared" }
         ] },
       s2_solo: { time: "10:15 AM",
-        scene: "You hit the cancel clause — the part that lets your client back out if the deal goes bad. It doesn't cover anything the government does — and the government is investigating this company right now. So if that kills the deal, your client still has to buy.",
+        scene: (ctx) => (ctx.has("readCover")
+          ? "Still on page 180 when you hit it — the cancel clause. "
+          : "You go straight at the cancel clause. ")
+          + "The part that lets your client back out if the deal goes bad. It doesn't cover anything the government does — and the government is investigating this company right now. So if that kills the deal, your client still has to buy.",
         stat: { label: "Real risk", tone: "bad" },
         choices: [
-          { text: "Point it out clearly in your edits. Say we want that gap closed.", mins: 20, tone: 84, next: "s3" },
-          { text: "Note it but don't push. Your boss will decide.", mins: 8, tone: 56, next: "s3" },
-          { text: "Push hard in your edits, plus a one-page note on why.", mins: 45, tone: 86, next: "s3" }
+          { text: "Point it out clearly in your edits. Say we want that gap closed.", mins: 20, tone: 84, sets: { flaggedGap: true }, next: "s3" },
+          { text: "Note it but don't push. Your boss will decide.", mins: 8, tone: 56, mark: { id: "softFlag", note: "a government-risk gap you noted but didn't push on" }, next: "s3" },
+          { text: "Push hard in your edits, plus a one-page note on why.", mins: 45, tone: 86, sets: { pushedGap: true }, next: "s3" }
         ] },
       s2_shared: { time: "10:15 AM",
         scene: "The other junior lawyer messages: 'Seller's promises look clean. But the cancel clause doesn't cover government action — and this company is being investigated. Thoughts?' You both know the file. Fast.",
         stat: { label: "You saw it together", tone: "good" },
         choices: [
-          { text: "'Flag it. Say we want that gap closed. I'll write the wording.'", mins: 25, tone: 86, next: "s3" },
-          { text: "'Note it, let the boss decide. She may want to give this one up.'", mins: 8, tone: 56, next: "s3" },
-          { text: "'Push hard on it — I'll write the one-page note now.'", mins: 40, tone: 84, next: "s3" }
+          { text: "'Flag it. Say we want that gap closed. I'll write the wording.'", mins: 25, tone: 86, sets: { flaggedGap: true }, next: "s3" },
+          { text: "'Note it, let the boss decide. She may want to give this one up.'", mins: 8, tone: 56, mark: { id: "softFlag", note: "a government-risk gap you punted to the boss" }, next: "s3" },
+          { text: "'Push hard on it — I'll write the one-page note now.'", mins: 40, tone: 84, sets: { pushedGap: true }, next: "s3" }
         ] },
       s3: { time: "11:30 AM",
         scene: "A first-year asks what the 'seller's promises' section really does — the part where the seller swears the company is what they claim. Explaining properly takes 15 minutes. Nobody explained it to you either; you learned by getting yelled at.",
         stat: { label: "Teach or push through", tone: "neutral" },
         choices: [
-          { text: "Sit with her 15 min. Give her the explanation you wish you got.", mins: 15, tone: 82, next: "s4" },
-          { text: "Send her a short note from an old deal. Self-serve.", mins: 5, tone: 74, next: "s4" },
-          { text: "'I'll explain over lunch, remind me.'", mins: 3, tone: 58, next: "s4" }
+          { text: "Sit with her 15 min. Give her the explanation you wish you got.", mins: 15, tone: 82, sets: { taughtJunior: true }, next: "s4" },
+          { text: "Send her a short note from an old deal. Self-serve.", mins: 5, tone: 74, sets: { sentOldNote: true }, next: "s4" },
+          { text: "'I'll explain over lunch, remind me.'", mins: 3, tone: 58, mark: { id: "blewOff", note: "a first-year you waved off with 'remind me at lunch'" }, next: "s4" }
         ] },
       s4: { time: "12:45 PM",
         scene: "The client's own top lawyer calls: 'Is this deal safe to sign Friday? The board wants a yes or no.' You've been on the deal a month. There is no clean yes. Nothing is ever fully safe.",
         stat: { label: "Client wants certainty", tone: "bad" },
         choices: [
-          { text: "'It's safe to sign, with three points I'll email you in an hour.' Then send them.", mins: 60, tone: 86, next: "s5" },
-          { text: "'Yes — the risks are standard for a deal this size.'", mins: 5, tone: 20, next: "s5" },
-          { text: "'I need to check with my partner before I give you an answer.'", mins: 10, tone: 58, next: "s5" }
+          { text: "'It's safe to sign, with three points I'll email you in an hour.' Then send them.", mins: 60, tone: 86, sets: { threePointYes: true }, next: "s5" },
+          { text: "'Yes — the risks are standard for a deal this size.'", mins: 5, tone: 20, mark: { id: "flatYes", note: "a flat 'yes, it's fine' to a client who should have heard the three points" }, next: "s5" },
+          { text: "'I need to check with my partner before I give you an answer.'", mins: 10, tone: 58, sets: { punted: true }, next: "s5" }
         ] },
       s5: { time: "1:45 PM",
         scene: "Old files turn up a quiet side deal nobody mentioned — the company promised one seller exclusive rights for 20 years. If it holds, it kills half the savings your client is paying for. Your client has never seen it.",
         stat: { label: "Maybe a deal-breaker", tone: "bad" },
         choices: [
           { text: "Tell your boss immediately. Don't touch the client yet.", mins: 10, tone: 88, sets: { escalated: true }, next: "s6" },
-          { text: "Ask their lawyers about it first. It may have been cancelled.", mins: 25, tone: 70, next: "s6" },
-          { text: "Edit the main contract to exclude it. Don't raise it now.", mins: 35, tone: 12, sets: { buried: true }, next: "s6" }
+          { text: "Ask their lawyers about it first. It may have been cancelled.", mins: 25, tone: 70, sets: { askedOtherSide: true }, next: "s6" },
+          { text: "Edit the main contract to exclude it. Don't raise it now.", mins: 35, tone: 12, mark: { id: "buried", note: "a 20-year side deal you edited around instead of raising" }, next: "s6" }
         ] },
       s6: { time: "3:00 PM",
         scene: "Your boss reviews your work: 'Fine. Now sit in on a 30-min call about something else — I need someone taking notes.' Different client, different deal, no context. Your edits are 40% done.",
         stat: { label: "Not your deal", tone: "neutral" },
         choices: [
-          { text: "Attend, take notes, half-work your edits in the background.", mins: 60, tone: 54, next: "s7" },
-          { text: "Attend, full attention. The edits can slip an hour.", mins: 60, tone: 78, next: "s7" },
-          { text: "'I'd love to, but my edits are due at 6 — can a first-year take it?'", mins: 5, tone: 82, next: "s7" }
+          { text: "Attend, take notes, half-work your edits in the background.", mins: 60, tone: 54, sets: { halfNotes: true }, next: "s7" },
+          { text: "Attend, full attention. The edits can slip an hour.", mins: 60, tone: 78, sets: { fullNotes: true }, next: "s7" },
+          { text: "'I'd love to, but my edits are due at 6 — can a first-year take it?'", mins: 5, tone: 82, sets: { duckedNotes: true }, next: "s7" }
         ] },
       s7: { time: "4:30 PM",
         scene: "The other side emails: 'Your limit on payouts is unreasonable. Raise it to 30% by tomorrow morning or we walk.' They won't walk. Everyone knows they won't walk. But the email is on record.",
         stat: { label: "Just pressure", tone: "neutral" },
-        choices: [
-          { text: "Reply calmly, restate your position, don't move.", mins: 15, tone: 84 },
-          { text: "Call your boss. This is above your level to answer.", mins: 10, tone: 76 },
-          { text: "Reply giving a little (20%) to look reasonable.", mins: 12, tone: 30 }
-        ],
-        next: (flags) => flags.buried ? "s8_exposed" : "s8" },
+        choices: (ctx) => {
+          const arr = [
+            { text: "Reply calmly, restate your position, don't move.", mins: 15, tone: 84, sets: { heldPayout: true } },
+            { text: "Call your boss. This is above your level to answer.", mins: 10, tone: 76, sets: { escalatedPayout: true } },
+            { text: "Reply giving a little (20%) to look reasonable.", mins: 12, tone: 30, mark: { id: "cavedPayout", note: "a 20% payout concession you gave to a threat everyone knew was empty" } }
+          ];
+          return arr;
+        },
+        next: (flags, ctx) => (ctx && ctx.has && ctx.has("buried")) || flags.buried ? "s8_exposed" : "s8" },
       s8: { time: "5:45 PM",
         scene: "The client's own lawyer calls back: 'The board is nervous — send me a one-page risk note tonight. Plain English, no lawyer words.' Your drafts are long and full of lawyer words. Not one page. Not plain English.",
         stat: { label: "Translate for humans", tone: "neutral" },
-        choices: [
-          { text: "Write from scratch — three risks, one paragraph each, no lawyer words.", mins: 60, tone: 86, next: "s9" },
-          { text: "Trim your existing note. Faster, but still lawyer-y.", mins: 25, tone: 48, next: "s9" },
-          { text: "Send a bullet list — top 5 risks, one line each.", mins: 15, tone: 82, next: "s9" }
-        ] },
+        choices: (ctx) => {
+          const arr = [
+            { text: "Write from scratch — three risks, one paragraph each, no lawyer words.", mins: 60, tone: 86, sets: { noteFromScratch: true }, next: "s9" },
+            { text: "Trim your existing note. Faster, but still lawyer-y.", mins: 25, tone: 48, sets: { noteTrimmed: true }, next: "s9" },
+            { text: "Send a bullet list — top 5 risks, one line each.", mins: 15, tone: 82, sets: { noteBullets: true }, next: "s9" }
+          ];
+          if (ctx.has("flatYes"))
+            arr.push({ text: "Write from scratch, and open with the three points you should've named at noon.", mins: 65, tone: 90, mark: { id: "cameClean", note: "a note that walked the client back from your flat 'yes' at noon" }, next: "s9" });
+          return arr;
+        } },
       s8_exposed: { time: "5:45 PM",
         scene: "The other side found the side deal you tried to bury and just quoted it back at you. Your boss walks in, quiet: 'Was there a side deal I don't know about?' The board also wants a one-page risk note tonight.",
         stat: { label: "You should've told her", tone: "bad" },
         choices: [
-          { text: "'Yes — I found it this morning and should have brought it to you. Here's what I know.'", mins: 12, tone: 88, next: "s9" },
-          { text: "'They're overstating it. My edits handle it.'", mins: 6, tone: 16, next: "s9" },
-          { text: "'I flagged it in my edits. But I should have told you. Sorry.'", mins: 10, tone: 82, next: "s9" }
+          { text: "'Yes — I found it this morning and should have brought it to you. Here's what I know.'", mins: 12, tone: 88, sets: { ownedBury: true, noteFromScratch: true }, next: "s9" },
+          { text: "'They're overstating it. My edits handle it.'", mins: 6, tone: 16, mark: { id: "doubledDown", note: "a lie you doubled down on when your boss asked you to your face" }, sets: { noteTrimmed: true }, next: "s9" },
+          { text: "'I flagged it in my edits. But I should have told you. Sorry.'", mins: 10, tone: 82, sets: { ownedBury: true, noteBullets: true }, next: "s9" }
         ] },
       s9: { time: "7:15 PM",
         scene: "You catch a typo in a definition that changes the meaning — 'net of taxes' vs 'net of tax.' Small in words, huge in dollars. It's on your side's draft. Fixing it late looks sloppy. Not fixing it might cost the client $4M.",
         stat: { label: "Your team's mistake", tone: "bad" },
         choices: [
-          { text: "Tell your boss immediately, own it, fix it in the next round.", mins: 15, tone: 88, next: "s10" },
-          { text: "Quietly fix it in the next round. Hope the other side doesn't notice.", mins: 20, tone: 22, next: "s10" },
-          { text: "Leave it. It's ambiguous either way — don't draw attention.", mins: 2, tone: 15, next: "s10" }
+          { text: "Tell your boss immediately, own it, fix it in the next round.", mins: 15, tone: 88, sets: { ownedTypo: true }, next: "s10" },
+          { text: "Quietly fix it in the next round. Hope the other side doesn't notice.", mins: 20, tone: 22, mark: { id: "slippedTypo", note: "a $4M typo you slipped into the next round without telling anyone" }, next: "s10" },
+          { text: "Leave it. It's ambiguous either way — don't draw attention.", mins: 2, tone: 15, mark: { id: "leftTypo", note: "a $4M typo you left in the file" }, next: "s10" }
         ] },
       s10: { time: "9:30 PM",
         scene: "Your boss drops a stack of printouts on your desk: 'Redo the section on what has to be true before we sign — I don't like it. By 9 AM.' No other guidance. It's a four-hour job.",
         stat: { label: "Vague rework", tone: "bad" },
         choices: [
-          { text: "Start now, work till it's done, sleep at 2 AM.", mins: 180, tone: 54, next: "s11" },
-          { text: "Ask her one question first: 'What specifically bothered you?'", mins: 120, tone: 86, next: "s11" },
-          { text: "Do a rough version tonight, polish at 7 AM tomorrow.", mins: 100, tone: 74, next: "s11" }
+          { text: "Start now, work till it's done, sleep at 2 AM.", mins: 180, tone: 54, sets: { reworkCold: true }, next: "s11" },
+          { text: "Ask her one question first: 'What specifically bothered you?'", mins: 120, tone: 86, sets: { reworkAimed: true }, next: "s11" },
+          { text: "Do a rough version tonight, polish at 7 AM tomorrow.", mins: 100, tone: 74, sets: { reworkRough: true }, next: "s11" }
         ] },
       s11: { time: "11:45 PM",
         scene: "Still at your desk. You realize you haven't spoken to your family in three days. Your mother messages: 'Hey — everything okay?' You have 45 minutes of work left. She'll be asleep by then.",
         stat: { label: "Small human moment", tone: "neutral" },
         choices: [
-          { text: "Call her for 5 min now. The work will wait 5 min.", mins: 6, tone: 84, next: "s12" },
-          { text: "Reply: 'All good, will call tomorrow.' Get back to it.", mins: 2, tone: 60, next: "s12" },
-          { text: "Ignore it. Deal with it tomorrow when you're less tired.", mins: 0, tone: 30, next: "s12" }
+          { text: "Call her for 5 min now. The work will wait 5 min.", mins: 6, tone: 84, sets: { calledMom: true }, next: "s12" },
+          { text: "Reply: 'All good, will call tomorrow.' Get back to it.", mins: 2, tone: 60, sets: { textedMom: true }, next: "s12" },
+          { text: "Ignore it. Deal with it tomorrow when you're less tired.", mins: 0, tone: 30, mark: { id: "ignoredMom", note: "a 'hey — you okay?' from your mother you left on read" }, next: "s12" }
         ] },
       s12: { time: "9:15 AM (Fri)",
-        scene: "Signing day. You're in the room but you don't speak — partners speak. Documents get signed. Someone shakes hands. Your edits are somewhere in the 340 pages that just became legally binding on a $300M deal. In a year, if a fight breaks out over that clause you flagged, someone will pull the file and see your name on it. Or they won't, and you'll never know it mattered.",
-        stat: { label: "Deal closed", tone: "good" },
+        scene: (ctx) => {
+          const threads = [];
+          // government-risk thread
+          if (ctx.has("pushedGap"))
+            threads.push("a government-risk gap you wrote a one-pager on");
+          else if (ctx.has("flaggedGap"))
+            threads.push("a cancel-clause gap you marked for her to see");
+          else if (ctx.has("softFlag"))
+            threads.push("a government-risk gap you noted but didn't fight for");
+          // side-deal thread (moral)
+          if (ctx.has("ownedBury"))
+            threads.push("a side deal you tried to bury and owned when she asked");
+          else if (ctx.has("doubledDown"))
+            threads.push("a side deal you lied to your boss about twice");
+          else if (ctx.has("buried"))
+            threads.push("a 20-year side deal the other side pulled out of the file");
+          else if (ctx.has("escalated"))
+            threads.push("a side deal you walked to your boss the minute you saw it");
+          else if (ctx.has("askedOtherSide"))
+            threads.push("a side deal you quietly chased down with their lawyers");
+          // client-answer thread (moral)
+          if (ctx.has("cameClean"))
+            threads.push("a flat 'yes' at noon you walked the client back from by 6");
+          else if (ctx.has("flatYes"))
+            threads.push("a 'yes, it's fine' the board will read as a promise");
+          else if (ctx.has("threePointYes"))
+            threads.push("a 'yes' with three named points behind it");
+          else if (ctx.has("punted"))
+            threads.push("a client question you handed up to your partner");
+          // typo (moral)
+          if (ctx.has("ownedTypo"))
+            threads.push("a $4M typo you caught and owned");
+          else if (ctx.has("slippedTypo"))
+            threads.push("a $4M typo you slipped into the next round");
+          else if (ctx.has("leftTypo"))
+            threads.push("a $4M typo sitting in the file with your initials on the page");
+          // payout
+          if (ctx.has("cavedPayout"))
+            threads.push("a 20% payout concession on a threat everyone knew was empty");
+          // first-year
+          if (ctx.has("blewOff"))
+            threads.push("a first-year still waiting on the lunch you never had");
+          else if (ctx.has("taughtJunior"))
+            threads.push("a first-year you sat with for fifteen minutes");
+          // mom
+          if (ctx.has("ignoredMom"))
+            threads.push("a 'you okay?' from your mother you left on read");
+          else if (ctx.has("calledMom"))
+            threads.push("a five-minute call to your mother squeezed in at midnight");
+
+          // CRAFT THREADS — how the draft underneath actually got built.
+          const craft = [];
+          if (ctx.has("readCover"))
+            craft.push("read end to end before a single edit landed");
+          else if (ctx.has("skimmedRisky"))
+            craft.push("skimmed first and gutted on the risky sections");
+          else if (ctx.has("split"))
+            craft.push("split down the middle with the other junior");
+          if (ctx.has("heldPayout"))
+            craft.push("a payout limit you held under pressure");
+          else if (ctx.has("escalatedPayout"))
+            craft.push("a payout fight you walked up to your partner");
+          if (ctx.has("noteFromScratch"))
+            craft.push("a risk note rewritten from scratch in plain English");
+          else if (ctx.has("noteBullets"))
+            craft.push("a risk note boiled down to five bullets");
+          else if (ctx.has("noteTrimmed"))
+            craft.push("a risk note trimmed from your lawyer-y draft");
+          if (ctx.has("reworkAimed"))
+            craft.push("a rework you aimed by asking her what she actually hated");
+          else if (ctx.has("reworkRough"))
+            craft.push("a rough rework tonight, polish before her 9 AM");
+          else if (ctx.has("reworkCold"))
+            craft.push("a four-hour rework started cold and finished at 2 AM");
+
+          const hid = ctx.has("buried") && !ctx.has("ownedBury")
+            || ctx.has("doubledDown")
+            || ctx.has("flatYes") && !ctx.has("cameClean")
+            || ctx.has("slippedTypo") || ctx.has("leftTypo")
+            || ctx.has("cavedPayout")
+            || ctx.has("softFlag") && !ctx.has("pushedGap") && !ctx.has("flaggedGap");
+
+          const opener = "Signing day. You're in the room but you don't speak — partners speak. Documents get signed. Someone shakes hands.";
+          const middle = threads.length
+            ? ` Your edits are somewhere in the 340 pages that just became legally binding on a $300M deal, and you walk out with ${oxford(threads)}.`
+            : " Your edits are somewhere in the 340 pages that just became legally binding on a $300M deal.";
+          const built = craft.length
+            ? ` The draft underneath was ${oxford(craft)}.`
+            : "";
+          const close = hid
+            ? " In a year, if someone pulls the file and reads it carefully, they'll find something you were hoping nobody looked at too closely. Or they won't, and you'll never know it mattered."
+            : " In a year, if a fight breaks out over that clause you flagged, someone will pull the file and see your name on it. Or they won't, and you'll never know it mattered.";
+          return opener + middle + built + close;
+        },
+        stat: (ctx) => {
+          const debts = [
+            ctx.has("buried") && !ctx.has("ownedBury"),
+            ctx.has("doubledDown"),
+            ctx.has("flatYes") && !ctx.has("cameClean"),
+            ctx.has("slippedTypo"),
+            ctx.has("leftTypo"),
+            ctx.has("cavedPayout"),
+            ctx.has("ignoredMom"),
+            ctx.has("softFlag") && !ctx.has("pushedGap") && !ctx.has("flaggedGap"),
+            ctx.has("blewOff")
+          ].filter(Boolean).length;
+          return debts >= 3
+            ? { label: "The bill comes due", tone: "bad" }
+            : debts === 0
+              ? { label: "Deal closed clean", tone: "good" }
+              : { label: "Deal closed", tone: "neutral" };
+        },
         choices: [] }
     }
   },
