@@ -1708,10 +1708,15 @@ function getWatchouts(dims) {
 
 function whyCareerFits(careerId, dims) {
   const fit = CAREER_FIT[careerId];
+  // Cite the SAME style-corrected view the ranking runs on (dims._rel), not the
+  // raw absolute scores — otherwise the "why it fits" line can name a different
+  // signal than the one that actually ranked the career. Floor at 50 so we only
+  // claim a career "plays to" a dim the user is genuinely above the midpoint on.
+  const rel = dims._rel || dims;
   const aligned = fit.filter(([g, d, dir]) => dir === 1).map(([g, d, dir, w]) => {
-    const uv = g === "workstyle" ? (dims.workstyle[d] ? 100 : 0) : dims[g][d];
+    const uv = g === "workstyle" ? (rel.workstyle[d] ? 100 : 0) : rel[g][d];
     return { g, d, w, uv, score: uv * w };
-  }).filter(x => x.uv !== undefined && x.uv >= 40).sort((a, b) => b.score - a.score);
+  }).filter(x => x.uv !== undefined && x.uv >= 50).sort((a, b) => b.score - a.score);
   if (aligned.length === 0) return "A moderate overall match — not your strongest signal, but not a bad fit.";
   const top = aligned[0];
   const label = top.g === "workstyle" ? "preferred way of working" : (DIM_LABELS[top.g]?.[top.d] || top.d);
@@ -8988,11 +8993,12 @@ function renderLogin() {
 }
 
 // ============================================================
-// REPORT UNLOCK GATE
+// TOP-MATCH SIM SUGGESTIONS
 // ============================================================
-// After all 5 quizzes are done, the top-2 quiz-fit sim-ready careers become
-// "required" — the user must live them before the Compass report unlocks. Their
-// sim performance then feeds `simInsights` in the final report.
+// After all 5 quizzes are done, these are the top-2 quiz-fit sim-ready careers
+// we SUGGEST the user live before generating their Compass report. Sims are
+// optional — the report unlocks on the quizzes alone — but if the user plays
+// one, its performance feeds `simInsights` and sharpens the final report.
 function getRequiredSimCareers() {
   const quizzesDone = QUIZZES.filter(q => Object.keys(state.quizAnswers[q.key] || {}).length === q.items.length).length;
   if (quizzesDone < 5) return [];
@@ -9005,7 +9011,7 @@ function getRequiredSimCareers() {
   // Never make someone sit through a career whose DEFINING interest (weight 5+)
   // they rated "not me" — e.g. AI/ML for someone who said coding isn't them.
   // Other strengths can still rank it high on paper, and it stays in the
-  // report, but it shouldn't be one of the two sims they're required to play.
+  // report, but it shouldn't be one of the two sims we suggest they play first.
   const ruledOut = (id) => CAREER_FIT[id].some(([g, d, dir, w]) =>
     g === "interests" && dir === 1 && w >= 5 && dims.interests[d] !== undefined && dims.interests[d] <= 25);
   const eligible = ranked.filter(c => !ruledOut(c.id));
@@ -9109,25 +9115,19 @@ function renderDashboard() {
   const reportReady = !!state.report;
   const firstName = esc(u?.name?.split(" ")[0] || "there");
 
-  const requiredSims = getRequiredSimCareers();
+  // Suggested top-2 sims (optional sharpener), and which of them aren't done yet.
   const requiredRemaining = requiredSimsRemaining();
-  const requiredReady = quizzesDone === 5 && requiredSims.length === 2 && requiredRemaining.length === 0;
 
   let nextStep;
   if (quizzesDone < 5) {
     const nq = quizProgress.find(q => q.pct < 100);
     nextStep = { title: nq.title, meta: `${nq.done}/${nq.total} answered · ~2 min`, action: `quiz:${nq.key}` };
-  } else if (requiredRemaining.length) {
-    const next = requiredRemaining[0];
-    nextStep = {
-      title: `Live a day as a ${next.label}`,
-      meta: requiredRemaining.length === 2
-        ? `Your top two quiz matches — try both to unlock the report`
-        : `One more to unlock the report`,
-      action: "careers",
-    };
   } else if (!reportReady) {
-    nextStep = { title: "Generate your Compass report", meta: "everything's ready", action: "report" };
+    nextStep = {
+      title: "Generate your Compass report",
+      meta: requiredRemaining.length ? "ready now — or live a top match first to sharpen it" : "everything's ready",
+      action: "report",
+    };
   } else {
     nextStep = { title: "Revisit your Compass report", meta: "or live another career", action: "report" };
   }
@@ -9162,7 +9162,7 @@ function renderDashboard() {
       <button class="dash2-next" data-action="go" data-screen="${nextStep.action}">
         <span class="dash2-next-icon">▶</span>
         <span class="dash2-next-body">
-          <span class="dash2-next-kicker">${quizzesDone < 5 ? "Pick up where you left off" : requiredRemaining.length ? "Time for the fun part" : !reportReady ? "You're ready" : "Keep going"}</span>
+          <span class="dash2-next-kicker">${quizzesDone < 5 ? "Pick up where you left off" : !reportReady ? "You're ready" : "Keep going"}</span>
           <span class="dash2-next-title">${esc(nextStep.title)}</span>
           <span class="dash2-next-meta">${esc(nextStep.meta)}</span>
         </span>
@@ -9236,10 +9236,9 @@ function renderDashboard() {
             <div class="dash2-report-v">${
               reportReady ? "View anytime"
               : quizzesDone < 5 ? `Unlocks after ${5 - quizzesDone} more ${5 - quizzesDone === 1 ? "quiz" : "quizzes"}`
-              : requiredRemaining.length ? `Unlocks after simulating ${requiredRemaining.map(r => esc(r.label)).join(" and ")}`
               : "Ready to generate"
             }</div>
-            ${reportReady || requiredReady ? `<button class="dash2-report-btn" data-action="go" data-screen="report">${reportReady ? "Open report →" : "Generate report →"}</button>` : ""}
+            ${reportReady || quizzesDone === 5 ? `<button class="dash2-report-btn" data-action="go" data-screen="report">${reportReady ? "Open report →" : "Generate report →"}</button>` : ""}
           </div>
         </div>
       </div>
@@ -10001,65 +10000,55 @@ function renderReport() {
             <h1 class="lin-h lin-h1" style="margin:12px 0 14px;">Almost there — finish the 5 quizzes first.</h1>
             <p class="lin-sub" style="margin-bottom:28px;">
               You've completed <strong>${quizzesDone} of 5</strong> quizzes.
-              After all five, you'll live a day in your top 2 quiz-matched careers, and then your Compass report unlocks.
+              Finish all five and your Compass report unlocks right away — you can sharpen it afterward by living a day in your top matches.
             </p>
             <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
               ${nextQuiz ? `<button class="btn btn-primary" data-action="go" data-screen="quiz:${nextQuiz.key}">Continue with ${esc(nextQuiz.title)} →</button>` : ""}
               <button class="btn btn-ghost" data-action="go" data-screen="dashboard">Back to dashboard</button>
             </div>
-            <div class="text-sub" style="font-size:12px;margin-top:20px;">${nQuiz} ${nQuiz === 1 ? "quiz" : "quizzes"} to go · then 2 short career simulations</div>
+            <div class="text-sub" style="font-size:12px;margin-top:20px;">${nQuiz} ${nQuiz === 1 ? "quiz" : "quizzes"} to go · then your report unlocks</div>
           </div>
         </div>
       `;
     }
 
-    // Gate 2: quizzes done, but required top-2 sims not all complete
-    if (remainingSims.length) {
-      return `
-        ${renderNav()}
-        <div class="container">
-          <div class="rise" style="max-width:620px;margin:60px auto 0;">
-            <div class="section-label accent" style="text-align:center;">Your Compass report</div>
-            <h1 class="lin-h lin-h1" style="margin:12px 0 14px;text-align:center;">One last step — live a day in your top matches.</h1>
-            <p class="lin-sub" style="text-align:center;margin-bottom:28px;">
-              Your quizzes point strongest to these ${required.length === 2 ? "two careers" : "careers"}. Live a real day in ${remainingSims.length === 2 ? "both" : "the one left"} — how you actually handle the pressure shapes the final report.
-            </p>
-            <div style="display:flex;flex-direction:column;gap:12px;margin-bottom:24px;">
-              ${required.map(rc => {
-                const done = doneSimLabels.has(rc.label);
-                return `
-                  <div style="display:flex;align-items:center;gap:16px;padding:18px 20px;border:1px solid var(--line);border-radius:12px;background:var(--panel);">
-                    <span style="width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:14px;background:${done ? "var(--greensoft)" : "var(--accsoft)"};color:${done ? "var(--green)" : "var(--acclite)"};">${done ? "✓" : "▶"}</span>
-                    <div style="flex:1;">
-                      <div style="font-weight:600;font-size:15px;">${esc(rc.label)}</div>
-                      <div class="text-sub" style="font-size:12.5px;">${done ? "Simulated" : "~5 minute simulation"} · Quiz fit ${rc.fit}%</div>
-                    </div>
-                    ${done ? `` : `<button class="btn btn-primary btn-sm" data-action="start-sim" data-career-id="${esc(rc.id)}">Start →</button>`}
-                  </div>
-                `;
-              }).join("")}
-            </div>
-            <div style="text-align:center;">
-              <button class="btn btn-ghost" data-action="go" data-screen="dashboard">Back to dashboard</button>
-            </div>
-          </div>
-        </div>
-      `;
-    }
-
-    // Gate cleared — show generate button (plus any real error from a prior attempt)
+    // Quizzes done — the report unlocks now. Sims are an OPTIONAL sharpener, not
+    // a gate: surface the top-2 suggestions below the generate / pay button.
+    const simsDoneCount = state.completedSims.length;
+    const simLine = simsDoneCount >= 2
+      ? "5 quizzes done and your top matches lived. Time to see how it all fits together."
+      : simsDoneCount === 1
+        ? "5 quizzes in and one career lived. Generate your report now — or sharpen it with one more below."
+        : "Your 5 quizzes are in. Generate your report now — or sharpen it first by living a day in a top match below.";
     return `
       ${renderNav()}
       <div class="container">
         <div class="rise" style="max-width:560px;margin:60px auto 0;text-align:center;">
           <div class="section-label accent">Your Compass report</div>
           <h1 class="lin-h lin-h1" style="margin:12px 0 14px;">You're ready.</h1>
-          <p class="lin-sub" style="margin-bottom:24px;">5 quizzes done, top matches simulated. Time to see how it all fits together.</p>
+          <p class="lin-sub" style="margin-bottom:24px;">${simLine}</p>
           ${state.reportError ? `<div class="text-red mb-md">${esc(state.reportError)}</div>` : ""}
           ${state.entitlements.report
             ? `<button class="btn btn-primary" data-action="generate-report">Generate report</button>`
             : `<button class="btn btn-primary" data-action="buy-report">Unlock report · ${esc(priceDisplay('report'))}</button>
                <div class="text-sub" style="font-size:12px;margin-top:14px;">One-time payment · yours forever</div>`}
+          ${remainingSims.length ? `
+            <div style="margin-top:38px;padding-top:28px;border-top:1px solid var(--line);text-align:left;">
+              <div class="section-label" style="color:var(--sub);margin-bottom:8px;">Optional · makes your report sharper</div>
+              <p class="lin-sub" style="font-size:13.5px;margin-bottom:16px;">Your quizzes point strongest to ${remainingSims.length === 2 ? "these two" : "this one"}. Live a real day in ${remainingSims.length === 2 ? "either" : "it"} and the report folds in how you actually handled the pressure. Skip it and your report runs on the quizzes alone.</p>
+              <div style="display:flex;flex-direction:column;gap:10px;">
+                ${remainingSims.map(rc => `
+                  <div style="display:flex;align-items:center;gap:14px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--panel);">
+                    <span style="width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:13px;background:var(--accsoft);color:var(--acclite);">▶</span>
+                    <div style="flex:1;">
+                      <div style="font-weight:600;font-size:14.5px;">${esc(rc.label)}</div>
+                      <div class="text-sub" style="font-size:12px;">~5 minute simulation · Quiz fit ${rc.fit}%</div>
+                    </div>
+                    <button class="btn btn-ghost btn-sm" data-action="start-sim" data-career-id="${esc(rc.id)}">Try it →</button>
+                  </div>
+                `).join("")}
+              </div>
+            </div>` : ""}
         </div>
       </div>
     `;
@@ -10763,7 +10752,7 @@ const ONBOARDING_STEPS = {
     { target: '.dash2-check-list', title: 'Assessments.', body: '5 quick quizzes that pin down what you actually want.' },
     { target: '.dash2-fits', title: 'Simulations.', body: 'Live a day in a career. Get an honest verdict.' },
     { target: '.side-nav > :nth-child(4)', title: 'Compare.', body: 'Once you\'ve done 2+ sims, stack them side by side.' },
-    { target: '.side-nav > :nth-child(3)', title: 'Report.', body: 'The full Compass — unlocks after your quizzes + top sims.', final: true },
+    { target: '.side-nav > :nth-child(3)', title: 'Report.', body: 'The full Compass — unlocks once your 5 quizzes are done.', final: true },
   ],
 };
 
@@ -11873,7 +11862,9 @@ function mergeAiIntoLocal(local, ai) {
 async function generateReport() {
   const quizzesDone = QUIZZES.filter(q => Object.keys(state.quizAnswers[q.key] || {}).length === q.items.length).length;
   // Gate checks: clear any prior error and let renderReport show the gating UI.
-  if (quizzesDone < 5 || requiredSimsRemaining().length) {
+  // Sims are optional now — the report generates on the 5 quizzes alone. (It
+  // still folds in sim performance when the user HAS played one.)
+  if (quizzesDone < 5) {
     state.reportError = null;
     state.reportLoading = false;
     render();
