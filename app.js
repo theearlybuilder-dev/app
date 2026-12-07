@@ -9114,12 +9114,17 @@ function renderDashboard() {
   const simsDone = state.completedSims.length;
   const reportReady = !!state.report;
   const firstName = esc(u?.name?.split(" ")[0] || "there");
+  // The whole Compass — 5 quizzes + report — is one paid product. Until it's
+  // bought, the quizzes stay locked and the dashboard leads to checkout.
+  const locked = !reportOwned();
 
   // Suggested top-2 sims (optional sharpener), and which of them aren't done yet.
   const requiredRemaining = requiredSimsRemaining();
 
   let nextStep;
-  if (quizzesDone < 5) {
+  if (locked) {
+    nextStep = { title: "Unlock your Compass", meta: `5 quizzes + your full report · ${priceDisplay('report')}`, buy: true };
+  } else if (quizzesDone < 5) {
     const nq = quizProgress.find(q => q.pct < 100);
     nextStep = { title: nq.title, meta: `${nq.done}/${nq.total} answered · ~2 min`, action: `quiz:${nq.key}` };
   } else if (!reportReady) {
@@ -9159,14 +9164,14 @@ function renderDashboard() {
         </button>
       </div>
 
-      <button class="dash2-next" data-action="go" data-screen="${nextStep.action}">
-        <span class="dash2-next-icon">▶</span>
+      <button class="dash2-next" ${nextStep.buy ? `data-action="buy-report"` : `data-action="go" data-screen="${nextStep.action}"`}>
+        <span class="dash2-next-icon">${nextStep.buy ? `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>` : "▶"}</span>
         <span class="dash2-next-body">
-          <span class="dash2-next-kicker">${quizzesDone < 5 ? "Pick up where you left off" : !reportReady ? "You're ready" : "Keep going"}</span>
+          <span class="dash2-next-kicker">${locked ? "Locked" : quizzesDone < 5 ? "Pick up where you left off" : !reportReady ? "You're ready" : "Keep going"}</span>
           <span class="dash2-next-title">${esc(nextStep.title)}</span>
           <span class="dash2-next-meta">${esc(nextStep.meta)}</span>
         </span>
-        <span class="dash2-next-btn">${quizzesDone < 5 || simsDone > 0 ? "Resume" : "Start"} →</span>
+        <span class="dash2-next-btn">${nextStep.buy ? "Unlock" : (quizzesDone < 5 || simsDone > 0 ? "Resume" : "Start")} →</span>
       </button>
 
       <div class="dash2-stats">
@@ -9222,23 +9227,27 @@ function renderDashboard() {
             ${quizProgress.map((q, i) => {
               const done = q.pct === 100;
               const current = !done && i === firstIncomplete;
+              const lockIcon = `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`;
               return `
-                <button class="dash2-check-row" data-action="go" data-screen="${done ? `quiz-result:${q.key}` : `quiz:${q.key}`}">
-                  <span class="dash2-check ${done ? "done" : current ? "current" : ""}">${done ? "✓" : ""}</span>
-                  <span class="dash2-check-name ${done ? "done" : current ? "" : "todo"}">${esc(q.title)}</span>
-                  ${!done ? `<span class="dash2-check-pct">${q.pct}%</span>` : ""}
+                <button class="dash2-check-row" ${locked ? `data-action="buy-report"` : `data-action="go" data-screen="${done ? `quiz-result:${q.key}` : `quiz:${q.key}`}"`}>
+                  <span class="dash2-check ${locked ? "" : done ? "done" : current ? "current" : ""}">${locked ? lockIcon : done ? "✓" : ""}</span>
+                  <span class="dash2-check-name ${locked || current ? "" : done ? "done" : "todo"}" ${locked ? 'style="opacity:.7"' : ""}>${esc(q.title)}</span>
+                  ${locked || done ? "" : `<span class="dash2-check-pct">${q.pct}%</span>`}
                 </button>
               `;
             }).join("")}
           </div>
           <div class="dash2-report ${reportReady ? "ready" : ""}">
-            <div class="dash2-report-k">${reportReady ? "Your report is ready" : "Compass report"}</div>
+            <div class="dash2-report-k">${reportReady ? "Your report is ready" : locked ? "Unlock your Compass" : "Compass report"}</div>
             <div class="dash2-report-v">${
               reportReady ? "View anytime"
+              : locked ? `All 5 quizzes + your full report · ${priceDisplay('report')}`
               : quizzesDone < 5 ? `Unlocks after ${5 - quizzesDone} more ${5 - quizzesDone === 1 ? "quiz" : "quizzes"}`
               : "Ready to generate"
             }</div>
-            ${reportReady || quizzesDone === 5 ? `<button class="dash2-report-btn" data-action="go" data-screen="report">${reportReady ? "Open report →" : "Generate report →"}</button>` : ""}
+            ${reportReady ? `<button class="dash2-report-btn" data-action="go" data-screen="report">Open report →</button>`
+              : locked ? `<button class="dash2-report-btn" data-action="buy-report">Unlock · ${priceDisplay('report')}</button>`
+              : quizzesDone === 5 ? `<button class="dash2-report-btn" data-action="go" data-screen="report">Generate report →</button>` : ""}
           </div>
         </div>
       </div>
@@ -10957,6 +10966,13 @@ function softRender() {
 // ACTIONS
 // ============================================================
 async function go(screen) {
+  // PAYWALL — the whole Compass (5 quizzes + report) is one paid product. Any
+  // attempt to open a quiz while unpaid routes to checkout, never the quiz.
+  // Entitlements load async, so refresh once before sending them to buy.
+  if (screen.startsWith("quiz:") && !reportOwned()) {
+    try { await refreshEntitlements(); } catch (e) {}
+    if (!reportOwned()) { openReportBuy(); return; }
+  }
   state.screen = screen;
   if (screen.startsWith("quiz-result:")) {
     const key = screen.split(":")[1];
