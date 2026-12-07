@@ -1831,30 +1831,39 @@ const SIM_SCRIPTS = {
     intro: "You're a first-year analyst at a big investment bank in NYC. Your client wants to buy a smaller company. Your job today: build a spreadsheet that estimates what it's worth. No right answers — just pick how you'd naturally work.",
     start: "s1",
     scenes: {
-      // ONE DAY, THREE RUNNING THREADS. Your senior (a person), the lunchtime
-      // rumor about hidden problems (a truth you either wire in or duck), and
-      // the 22% customer-concentration number (a guess that walks into a client
-      // meeting as fact if you don't own it). Each thread comes back more than
-      // once, and how you left it earlier changes both the words AND the options
-      // you get later. Kept short and plain on purpose.
+      // ONE DAY, NOTHING WASTED. Five threads run end to end: (1) HOW YOU
+      // STARTED the model, (2) your senior, (3) the lunchtime rumor about
+      // hidden problems, (4) the 22% customer-concentration guess, (5) HOW YOU
+      // WROTE IT UP. Every single option sets a flag or leaves a mark — there
+      // are no dead clicks. Later scenes change their words AND their options
+      // from the exact path you took, and the epilogue reads the whole day
+      // back to you: what you're carrying into the room, and how you built it.
       s1: { time: "8:45 AM",
         scene: "Your boss sent a 52-page report at 6 AM with one line: 'Need a value estimate by end of day.' You have 9 hours. Where do you start?",
         stat: { label: "First move", tone: "neutral" },
         choices: [
-          { text: "Read all 52 pages first. ~90 min. Then build.", mins: 90, tone: 42, next: "s2" },
-          { text: "Open the spreadsheet now. Skim the report as you go.", mins: 20, tone: 82, next: "s2" },
+          { text: "Read all 52 pages first. ~90 min. Then build.", mins: 90, tone: 42, sets: { readFull: true }, next: "s2" },
+          { text: "Open the spreadsheet now. Skim the report as you go.", mins: 20, tone: 82, sets: { divedIn: true }, next: "s2" },
           { text: "Ask your senior: 'What are the 2-3 things I need to know first?'", mins: 10, tone: 92, sets: { askedSenior: true }, next: "s2" }
         ] },
       // THREAD (senior) — framed by whether you leaned on them at 8:45.
       s2: { time: "9:30 AM",
-        scene: (ctx) => ctx.has("askedSenior")
-          ? "Your senior stops back. 'Boss will want three estimates, not one. Trading multiples is the one she'll grill you on.' Same 8 hours."
-          : "Your senior stops by: 'Boss will want three estimates, not one.' Same 8 hours. The first one is barely started.",
+        scene: (ctx) => {
+          const tail = ctx.has("askedSenior")
+            ? "Your senior stops back. 'Boss will want three estimates, not one. Trading multiples is the one she'll grill you on.'"
+            : "Your senior stops by: 'Boss will want three estimates, not one.'";
+          const head = ctx.has("divedIn")
+            ? "Your model's an hour old — a mess of half-labeled cells, but it's moving. "
+            : ctx.has("readFull")
+              ? "You're still on page 40. Nothing's in the model yet. "
+              : "";
+          return head + tail + " Same ~8 hours.";
+        },
         stat: { label: "Triple the work", tone: "bad" },
         choices: [
-          { text: "Build all three at once. Jump between them.", tone: 70, next: "s3" },
-          { text: "Nail the main one first. Rush the other two after.", tone: 55, next: "s3" },
-          { text: "Do the main one. By 3 PM, decide if the others are realistic.", tone: 90, next: "s3" }
+          { text: "Build all three at once. Jump between them.", tone: 70, sets: { builtAll: true }, next: "s3" },
+          { text: "Nail the main one first. Rush the other two after.", tone: 55, sets: { rushedTwo: true }, next: "s3" },
+          { text: "Do the main one. By 3 PM, decide if the others are realistic.", tone: 90, sets: { staged: true }, next: "s3" }
         ] },
       // THREAD (senior) can turn ugly here: ghosting the call is the mistake
       // you'll get a chance to own up to at 10:15 PM.
@@ -1864,7 +1873,7 @@ const SIM_SCRIPTS = {
         choices: [
           { text: "Full attention. Take notes. This is how you learn.", mins: 55, tone: 20, mark: { id: "behind", note: "you sat through a call that had nothing to do with your model" }, next: "s4" },
           { text: "Mute, camera off, keep building. Learn on a lighter day.", mins: 5, tone: 88, mark: { id: "ghostedCall", note: "you muted a senior's call to build through it" }, next: "s4" },
-          { text: "Camera on, look engaged, half-build in the background.", mins: 35, tone: 52, next: "s4" }
+          { text: "Camera on, look engaged, half-build in the background.", mins: 35, tone: 52, mark: { id: "halfListened", note: "you half-watched a senior's call while quietly building behind it" }, next: "s4" }
         ] },
       s4: { time: "12:15 PM",
         scene: (ctx) => ctx.has("behind")
@@ -1874,9 +1883,9 @@ const SIM_SCRIPTS = {
             : "You open the company's yearly report for real numbers. 200+ pages. You need sales, costs, cash flow, and risks.",
         stat: (ctx) => ctx.has("behind") ? { label: "Behind schedule", tone: "bad" } : { label: "200 pages", tone: "neutral" },
         choices: [
-          { text: "Read it front to back. 90 min. Miss nothing.", mins: 90, tone: 22, next: "s5" },
-          { text: "Jump straight to the numbers section. 25 min.", mins: 25, tone: 82, next: "s5" },
-          { text: "Search the PDF for 'revenue,' 'customer,' 'risks.' 12 min.", mins: 12, tone: 88, next: "s5" }
+          { text: "Read it front to back. 90 min. Miss nothing.", mins: 90, tone: 22, sets: { readCover: true }, next: "s5" },
+          { text: "Jump straight to the numbers section. 25 min.", mins: 25, tone: 82, sets: { jumpedNumbers: true }, next: "s5" },
+          { text: "Search the PDF for 'revenue,' 'customer,' 'risks.' 12 min.", mins: 12, tone: 88, sets: { searchedPDF: true }, next: "s5" }
         ] },
       // THREAD (rumor) begins.
       s5: { time: "1:30 PM",
@@ -1890,11 +1899,15 @@ const SIM_SCRIPTS = {
       // THREAD (churn) begins — and if you dug at lunch, a gated option lets
       // you tie the rumor into the churn number instead of guessing.
       s6: { time: "3:00 PM",
-        scene: (ctx) => ctx.has("dugForFlags")
-          ? "Boss messages: 'What if they lose their biggest customer? That's 22% of sales.' You dug into red flags at lunch — the biggest one was their top customer's contract coming up for renewal next year."
-          : ctx.has("askedAboutRumor")
-            ? "Boss messages: 'What if they lose their biggest customer? That's 22% of sales.' Your senior said the rumor was worth a look — you haven't gotten to it yet."
-            : "Boss messages: 'What if the company loses its biggest customer? That's 22% of sales.' You have no data on how likely. You have to guess.",
+        scene: (ctx) => {
+          if (ctx.has("dugForFlags"))
+            return "Boss messages: 'What if they lose their biggest customer? That's 22% of sales.' You dug into red flags at lunch — the biggest one was their top customer's contract coming up for renewal next year.";
+          if (ctx.has("askedAboutRumor"))
+            return "Boss messages: 'What if they lose their biggest customer? That's 22% of sales.' Your senior said the rumor was worth a look — you haven't gotten to it yet.";
+          if (ctx.has("readCover"))
+            return "Boss messages: 'What if they lose their biggest customer? That's 22% of sales.' You read the risk section cover to cover this morning — the renewal date is in there, but no probability attached.";
+          return "Boss messages: 'What if the company loses its biggest customer? That's 22% of sales.' You have no data on how likely. You have to guess.";
+        },
         stat: { label: "The 22% question", tone: "neutral" },
         choices: (ctx) => {
           const arr = [
@@ -1904,6 +1917,8 @@ const SIM_SCRIPTS = {
           ];
           if (ctx.has("dugForFlags"))
             arr.push({ text: "Use the renewal risk you found at lunch as your base case.", mins: 25, tone: 92, mark: { id: "linkedRumorToChurn", note: "you tied the lunchtime rumor into a real churn risk" }, next: "s7" });
+          else if (ctx.has("readCover"))
+            arr.push({ text: "Anchor the estimate to the renewal date you read this morning.", mins: 20, tone: 90, mark: { id: "linkedRumorToChurn", note: "you anchored the churn estimate to the real renewal date in the filing" }, next: "s7" });
           return arr;
         } },
       // THREAD (churn) continues — recovery option only exists BECAUSE you guessed.
@@ -1912,21 +1927,23 @@ const SIM_SCRIPTS = {
         stat: { label: "Summary time", tone: "neutral" },
         choices: (ctx) => {
           const arr = [
-            { text: "One page. Just the range, the offer, the midpoint. Read in 30 sec.", mins: 25, tone: 82, next: "s8" },
-            { text: "Two pages. The range, the three methods, the assumptions behind each.", mins: 45, tone: 68, next: "s8" },
-            { text: "One page, three cases: best, likely, worst — a short story for each.", mins: 40, tone: 86, next: "s8" }
+            { text: "One page. Just the range, the offer, the midpoint. Read in 30 sec.", mins: 25, tone: 82, sets: { tightOnePager: true }, next: "s8" },
+            { text: "Two pages. The range, the three methods, the assumptions behind each.", mins: 45, tone: 68, sets: { showedWork: true }, next: "s8" },
+            { text: "One page, three cases: best, likely, worst — a short story for each.", mins: 40, tone: 86, sets: { threeCases: true }, next: "s8" }
           ];
           if (ctx.has("guessedChurn"))
             arr.push({ text: "Same one-pager, but footnote the 15% guess so nobody reads it as fact.", mins: 15, tone: 90, mark: { id: "flaggedGuess", note: "you footnoted your churn guess before it hardened into fact" }, next: "s8" });
           return arr;
         } },
       s8: { time: "6:30 PM",
-        scene: "Boss: 'Assume the buyer saves 15% on costs after combining. Rebuild.' The answer shifts. How much do you show?",
+        scene: (ctx) => (ctx.has("builtAll")
+          ? "Boss: 'Assume the buyer saves 15% on costs after combining. Rebuild.' Your three models are tangled into each other — the change ripples everywhere at once. "
+          : "Boss: 'Assume the buyer saves 15% on costs after combining. Rebuild.' ") + "The answer shifts. How much do you show?",
         stat: { label: "New assumption", tone: "neutral" },
         choices: [
-          { text: "Just add it. The number updates. Move on.", mins: 10, tone: 66 },
-          { text: "Add it, plus a small table showing the answer at 5%, 10%, 15%.", mins: 25, tone: 90 },
-          { text: "Add it, plus a note next to every guess in the spreadsheet.", mins: 35, tone: 60 }
+          { text: "Just add it. The number updates. Move on.", mins: 10, tone: 66, mark: { id: "ranThin", note: "you dropped a 15% assumption into the valuation with nothing showing how much it moved the answer" } },
+          { text: "Add it, plus a small table showing the answer at 5%, 10%, 15%.", mins: 25, tone: 90, sets: { synergyTable: true } },
+          { text: "Add it, plus a note next to every guess in the spreadsheet.", mins: 35, tone: 60, sets: { notedGuesses: true } }
         ],
         // flag-driven pivot: if you asked your senior for context at 8:45 AM,
         // that relationship pays off now — they offer to co-review.
@@ -1993,18 +2010,22 @@ const SIM_SCRIPTS = {
           return arr;
         } },
       s11: { time: "11:50 PM",
-        scene: "Boss is back: 'The slides are fine, but the story doesn't flow. Recommendation on page one, then analysis, then details. Print-ready by 8 AM.' You've been at this 15 hours. That's ~90 more minutes.",
+        scene: (ctx) => ctx.has("threeCases")
+          ? "Boss is back: 'The three-case story actually flows — I just want the recommendation lifted to page one before it's print-ready by 8 AM.' You've been at this 15 hours."
+          : "Boss is back: 'The slides are fine, but the story doesn't flow. Recommendation on page one, then analysis, then details. Print-ready by 8 AM.' You've been at this 15 hours. That's ~90 more minutes.",
         stat: { label: "One last rework", tone: "bad" },
         choices: [
-          { text: "Restructure exactly as she said. She was clear.", mins: 70, tone: 86, next: "s12" },
-          { text: "Just move the summary to page one and tighten a few slides.", mins: 25, tone: 24, next: "s12" },
-          { text: "Walk to your senior: 'Is this a full rework or just moving pages?'", mins: 45, tone: 60, next: "s12" }
+          { text: "Restructure exactly as she said. She was clear.", mins: 70, tone: 86, sets: { restructured: true }, next: "s12" },
+          { text: "Just move the summary to page one and tighten a few slides.", mins: 25, tone: 24, mark: { id: "cutCorner", note: "you did the bare minimum on the final rework and hoped she wouldn't reread it" }, next: "s12" },
+          { text: "Walk to your senior: 'Is this a full rework or just moving pages?'", mins: 45, tone: 60, sets: { askedScope: true }, next: "s12" }
         ] },
       // The day, read back to you. Every thread you left open — or made right —
       // gets named. Recovery (salvaged, flaggedGuess, apologizedSenior)
       // rewrites the guilt.
       s12: { time: "7:45 AM (Wed)",
         scene: (ctx) => {
+          // MORAL THREADS — the things you carry into the room, the ones that
+          // can bite. People and promises.
           const threads = [];
           // senior
           if (ctx.has("ghostedCall") && !ctx.has("apologizedSenior") && !ctx.has("askedSenior"))
@@ -2034,11 +2055,39 @@ const SIM_SCRIPTS = {
           // peer
           if (ctx.has("askedPeer"))
             threads.push("a first-year holding your formatting");
+          // final rework corner
+          if (ctx.has("cutCorner"))
+            threads.push("a last rework you cut corners on");
+
+          // CRAFT THREADS — how the model underneath was actually built. Every
+          // 'dead click' from earlier in the day lands here.
+          const craft = [];
+          if (ctx.has("divedIn"))
+            craft.push("started before you understood it");
+          else if (ctx.has("readFull"))
+            craft.push("built on the whole brief, read first");
+          if (ctx.has("searchedPDF"))
+            craft.push("fed by numbers you grabbed on a keyword search");
+          else if (ctx.has("readCover"))
+            craft.push("pulled from a filing you actually read end to end");
+          if (ctx.has("ranThin"))
+            craft.push("carrying a 15% assumption with nothing to show the swing");
+          else if (ctx.has("synergyTable"))
+            craft.push("wrapped in a table your boss can move herself");
+          else if (ctx.has("notedGuesses"))
+            craft.push("with every guess labeled in the cells");
+          if (ctx.has("threeCases"))
+            craft.push("written up as three honest cases");
+          else if (ctx.has("showedWork"))
+            craft.push("written up with all three methods on the page");
+          else if (ctx.has("tightOnePager"))
+            craft.push("boiled down to a 30-second one-pager");
 
           const hid = (ctx.has("dismissedRumor") && !ctx.has("linkedRumorToChurn") && !ctx.has("salvaged"))
             || (ctx.has("guessedChurn") && !ctx.has("flaggedGuess"))
-            || (ctx.has("ghostedCall") && !ctx.has("apologizedSenior") && !ctx.has("askedSenior"));
-          const clean = !hid && (ctx.has("linkedRumorToChurn") || ctx.has("flaggedGuess") || ctx.has("apologizedSenior") || ctx.has("askedSenior") || ctx.has("researchedChurn"));
+            || (ctx.has("ghostedCall") && !ctx.has("apologizedSenior") && !ctx.has("askedSenior"))
+            || ctx.has("cutCorner") || ctx.has("ranThin");
+          const clean = !hid && (ctx.has("linkedRumorToChurn") || ctx.has("flaggedGuess") || ctx.has("apologizedSenior") || ctx.has("askedSenior") || ctx.has("researchedChurn") || ctx.has("threeCases") || ctx.has("notedGuesses") || ctx.has("readCover") || ctx.has("synergyTable"));
 
           const close = clean
             ? " Nothing you're carrying into that room is something you tried to hide. This is the job."
@@ -2049,13 +2098,18 @@ const SIM_SCRIPTS = {
           const middle = threads.length
             ? ` In two hours a $1.15B decision gets made, partly on what you built last night, and you walk in with ${oxford(threads)}.`
             : " In two hours a $1.15B decision gets made, partly on what you built last night.";
-          return opener + middle + close;
+          const built = craft.length
+            ? ` The model under it was ${oxford(craft)}.`
+            : "";
+          return opener + middle + built + close;
         },
         stat: (ctx) => {
           const debts = [
             ctx.has("dismissedRumor") && !ctx.has("linkedRumorToChurn") && !ctx.has("salvaged"),
             ctx.has("guessedChurn") && !ctx.has("flaggedGuess"),
-            ctx.has("ghostedCall") && !ctx.has("apologizedSenior") && !ctx.has("askedSenior")
+            ctx.has("ghostedCall") && !ctx.has("apologizedSenior") && !ctx.has("askedSenior"),
+            ctx.has("cutCorner"),
+            ctx.has("ranThin")
           ].filter(Boolean).length;
           return debts >= 2
             ? { label: "The bill comes due", tone: "bad" }
@@ -2074,118 +2128,151 @@ const SIM_SCRIPTS = {
         scene: "47 unread Slack messages. 3 teammates are blocked waiting on your code review. Yesterday's bug is half-solved. The team meeting is in 30 minutes.",
         stat: { label: "Morning sort-out", tone: "neutral" },
         choices: [
-          { text: "Sort through Slack first — 20 min to see what's going on before the meeting.", mins: 20, tone: 66, next: "s2" },
+          { text: "Sort through Slack first — 20 min to see what's going on before the meeting.", mins: 20, tone: 66, sets: { slackFirst: true }, next: "s2" },
           { text: "Do the 3 pending code reviews first. Teammates are blocked.", mins: 35, tone: 88, sets: { unblockedTeam: true }, next: "s2" },
-          { text: "Reopen yesterday's bug while your brain is fresh.", mins: 40, tone: 50, next: "s2_headsdown" }
+          { text: "Reopen yesterday's bug while your brain is fresh.", mins: 40, tone: 50, mark: { id: "missedMeeting", note: "you skipped the team meeting to get a head start on yesterday's bug" }, next: "s2_headsdown" }
         ] },
       s2: { time: "10:00 AM",
         scene: "Time to build the refund flow. It touches three connected systems, the written notes are two years out of date, and nobody on your team wrote any of it.",
         stat: { label: "Reading old code", tone: "bad" },
         choices: [
-          { text: "Read all three systems top to bottom. ~3 hours, but you'll understand it.", mins: 180, tone: 70, next: "s3_context" },
-          { text: "Read only the functions your code will call. Fix the rest if it breaks.", mins: 45, tone: 84, next: "s3_context" },
-          { text: "Skim function names, guess what they do, write your code, run it.", mins: 15, tone: 18, next: "s3_burned" }
+          { text: "Read all three systems top to bottom. ~3 hours, but you'll understand it.", mins: 180, tone: 70, sets: { readDeep: true }, next: "s3_context" },
+          { text: "Read only the functions your code will call. Fix the rest if it breaks.", mins: 45, tone: 84, sets: { readTargeted: true }, next: "s3_context" },
+          { text: "Skim function names, guess what they do, write your code, run it.", mins: 15, tone: 18, mark: { id: "guessedCode", note: "you guessed at code you never read, and it silently returned wrong refund amounts" }, next: "s3_burned" }
         ] },
       s2_headsdown: { time: "10:00 AM",
         scene: "You missed the team meeting, half-focused on yesterday's bug. Your manager messaged twice. You still have to build the refund flow across three systems with two-year-old notes.",
         stat: { label: "Behind before you started", tone: "bad" },
         choices: [
-          { text: "Message your manager: 'Missed the meeting — here's where I am and what I'll finish today.'", mins: 10, tone: 90, next: "s3_context" },
-          { text: "Head down. Catch up on what you missed by reading the code carefully.", mins: 60, tone: 66, next: "s3_context" },
-          { text: "Skim function names, guess what they do, write your code, run it.", mins: 15, tone: 18, next: "s3_burned" }
+          { text: "Message your manager: 'Missed the meeting — here's where I am and what I'll finish today.'", mins: 10, tone: 90, sets: { toldManager: true }, next: "s3_context" },
+          { text: "Head down. Catch up on what you missed by reading the code carefully.", mins: 60, tone: 66, mark: { id: "silentCatchup", note: "you skipped the meeting and said nothing to your manager about it" }, next: "s3_context" },
+          { text: "Skim function names, guess what they do, write your code, run it.", mins: 15, tone: 18, mark: { id: "guessedCode", note: "you guessed at code you never read, and it silently returned wrong refund amounts" }, next: "s3_burned" }
         ] },
       s3_context: { time: "11:30 AM",
         scene: "While reading old code, you spot a real bug you didn't cause — rare, silent, nobody's complained. Fixing it properly is half a day.",
         stat: { label: "Not your bug", tone: "neutral" },
         choices: [
-          { text: "Fix it now while you have context. Half a day, but it's gone.", mins: 240, tone: 74, next: "s4" },
-          { text: "File a detailed bug report for that team. Keep moving on your feature.", mins: 20, tone: 86, next: "s4" },
-          { text: "Post in the team channel: 'Anyone care about this?'", mins: 5, tone: 54, next: "s4" }
+          { text: "Fix it now while you have context. Half a day, but it's gone.", mins: 240, tone: 74, mark: { id: "fixedStrayBug", note: "you gave half a day to a silent bug that wasn't yours, while your own feature slipped" }, next: "s4" },
+          { text: "File a detailed bug report for that team. Keep moving on your feature.", mins: 20, tone: 86, sets: { filedBug: true }, next: "s4" },
+          { text: "Post in the team channel: 'Anyone care about this?'", mins: 5, tone: 54, mark: { id: "shruggedBug", note: "you tossed a real bug into a channel as a shrug and moved on" }, next: "s4" }
         ] },
       s3_burned: { time: "11:30 AM",
         scene: "You guessed at the function names, and your refund code silently returns wrong amounts for partial orders. You only caught it because a test balance looked odd. Two hours gone.",
         stat: { label: "Guess bit you", tone: "bad" },
         choices: [
-          { text: "Stop. Go back and actually read the code you called into. 45 min.", mins: 45, tone: 90, next: "s4" },
-          { text: "Patch the one case you saw, keep moving.", mins: 15, tone: 18, next: "s4" },
-          { text: "Message the team channel: 'Anyone remember how partial refunds are shaped?'", mins: 5, tone: 78, next: "s4" }
+          { text: "Stop. Go back and actually read the code you called into. 45 min.", mins: 45, tone: 90, sets: { recoveredRead: true }, next: "s4" },
+          { text: "Patch the one case you saw, keep moving.", mins: 15, tone: 18, mark: { id: "patchedBlind", note: "you patched the one refund bug you caught and left the rest of your guess in the code" }, next: "s4" },
+          { text: "Message the team channel: 'Anyone remember how partial refunds are shaped?'", mins: 5, tone: 78, sets: { askedTeam: true }, next: "s4" }
         ] },
       s4: { time: "1:00 PM",
         scene: "Your feature works on your laptop. You push it to the shared test environment and get a blank white page. No error anywhere. Same code, different place.",
         stat: { label: "Ghost bug", tone: "bad" },
         choices: [
-          { text: "Read the final file the browser actually loads. Slow, but you'll find it.", mins: 60, tone: 76, next: "s5" },
-          { text: "Undo your last three changes one at a time to isolate what broke it.", mins: 40, tone: 84, next: "s5" },
-          { text: "Blame the setup. Restart it, tag the systems team.", mins: 15, tone: 24, next: "s5" }
+          { text: "Read the final file the browser actually loads. Slow, but you'll find it.", mins: 60, tone: 76, sets: { debugRead: true }, next: "s5" },
+          { text: "Undo your last three changes one at a time to isolate what broke it.", mins: 40, tone: 84, sets: { debugBisect: true }, next: "s5" },
+          { text: "Blame the setup. Restart it, tag the systems team.", mins: 15, tone: 24, mark: { id: "blamedSetup", note: "you blamed the environment and tagged another team for a bug that turned out to be yours" }, next: "s5" }
         ] },
       s5: { time: "2:15 PM",
         scene: "Found it — code you upgraded last week quietly changed how it works. Four-line fix. It works. Nobody will ever know you lost 90 minutes to this. This is most of the job.",
         stat: { label: "Quiet fix", tone: "good" },
         choices: [
-          { text: "Spend an hour writing tests so this can't happen silently again.", mins: 60, tone: 84, next: "s6" },
-          { text: "Move on to the next thing. Tests can happen later.", mins: 0, tone: 50, next: "s6" },
-          { text: "Write a short note for the team so nobody else loses 90 minutes to this.", mins: 15, tone: 80, next: "s6" }
+          { text: "Spend an hour writing tests so this can't happen silently again.", mins: 60, tone: 84, sets: { testedEarly: true }, next: "s6" },
+          { text: "Move on to the next thing. Tests can happen later.", mins: 0, tone: 50, mark: { id: "skippedTests", note: "you left the silent fix with no test guarding it" }, next: "s6" },
+          { text: "Write a short note for the team so nobody else loses 90 minutes to this.", mins: 15, tone: 80, sets: { wroteNote: true }, next: "s6" }
         ] },
       s6: { time: "3:30 PM",
         scene: "Design messages: 'quick, three small visual tweaks to checkout.' Same minute, your product manager: 'also let's add guest checkout for the campaign.' That second one is a two-week feature, not a quick ask.",
         stat: { label: "Two asks at once", tone: "bad" },
         choices: [
-          { text: "Reply to both now: visuals this afternoon, guest checkout planned separately.", mins: 15, tone: 86, next: "s7" },
-          { text: "Take an hour to work out what's realistic before replying to either.", mins: 60, tone: 62, next: "s7" },
-          { text: "'Yes to all, I'll figure it out.' Squeeze both in tonight.", mins: 10, tone: 22, next: "s7" }
+          { text: "Reply to both now: visuals this afternoon, guest checkout planned separately.", mins: 15, tone: 86, sets: { scopedAsks: true }, next: "s7" },
+          { text: "Take an hour to work out what's realistic before replying to either.", mins: 60, tone: 62, sets: { pausedToScope: true }, next: "s7" },
+          { text: "'Yes to all, I'll figure it out.' Squeeze both in tonight.", mins: 10, tone: 22, mark: { id: "overPromised", note: "you said yes to a two-week feature as if it were a quick afternoon ask" }, next: "s7" }
         ] },
       s7: { time: "4:45 PM",
         scene: "Your intern is stuck on yesterday's task — a typo she can't see. Helping properly costs 15 minutes. Pointing at it costs 30 seconds.",
         stat: { label: "Interruption", tone: "neutral" },
         choices: [
           { text: "Sit with her 15 min, ask questions until she spots it herself.", mins: 15, tone: 88, sets: { taughtIntern: true }, next: "s8" },
-          { text: "Point at the line: 'Look here.' Back to work in 30 seconds.", mins: 2, tone: 58, next: "s8" },
-          { text: "'Give me 30 min to finish this, then I'll come to you.'", mins: 40, tone: 62, next: "s8" }
+          { text: "Point at the line: 'Look here.' Back to work in 30 seconds.", mins: 2, tone: 58, mark: { id: "pointedOnly", note: "you pointed your intern at the fix instead of teaching her to find it" }, next: "s8" },
+          { text: "'Give me 30 min to finish this, then I'll come to you.'", mins: 40, tone: 62, sets: { deferredIntern: true }, next: "s8" }
         ] },
       s8: { time: "5:45 PM",
         scene: "Your code passes all local tests. The testing team has left and won't check it till tomorrow. You're on emergency duty from 8 PM.",
         stat: { label: "Ship or wait", tone: "neutral" },
         choices: [
-          { text: "Push to the test system now. It's ready when the testers open their laptops.", mins: 15, tone: 84, next: "s9" },
-          { text: "Wait until tomorrow morning. Fresh eyes if anything breaks.", mins: 0, tone: 60, next: "s9" },
-          { text: "Push it live behind a hidden switch. Faster feedback, higher risk.", mins: 25, tone: 48, next: "s9" }
+          { text: "Push to the test system now. It's ready when the testers open their laptops.", mins: 15, tone: 84, sets: { shippedReady: true }, next: "s9" },
+          { text: "Wait until tomorrow morning. Fresh eyes if anything breaks.", mins: 0, tone: 60, sets: { waited: true }, next: "s9" },
+          { text: "Push it live behind a hidden switch. Faster feedback, higher risk.", mins: 25, tone: 48, mark: { id: "riskyFlag", note: "you pushed untested payments code live behind a hidden switch to get feedback faster" }, next: "s9" }
         ] },
       s9: { time: "7:30 PM",
         scene: "The office is emptying. Your feature works, but 'works' and 'works well' aren't the same — there are no automated tests yet. Nobody's asking you to stay.",
         stat: { label: "Invest or leave", tone: "neutral" },
         choices: [
-          { text: "Stay 90 more minutes to write proper tests. Saves someone a bad day next month.", mins: 90, tone: 82 },
-          { text: "Head home. If it breaks, deal with it then.", mins: 0, tone: 48 },
-          { text: "Push what you have, point out the risky parts to the testers.", mins: 20, tone: 84 }
+          { text: "Stay 90 more minutes to write proper tests. Saves someone a bad day next month.", mins: 90, tone: 82, sets: { stayedForTests: true } },
+          { text: "Head home. If it breaks, deal with it then.", mins: 0, tone: 48, mark: { id: "leftUntested", note: "you went home with no automated tests on a live payments feature" } },
+          { text: "Push what you have, point out the risky parts to the testers.", mins: 20, tone: 84, sets: { flaggedRisk: true } }
         ],
         next: (flags) => flags.taughtIntern ? "s10_supported" : "s10_solo" },
       s10_solo: { time: "10:20 PM",
         scene: "At home. Your pager goes off — a different service is failing on 8% of requests. Not your code, but you're on emergency duty for the whole team tonight. 15 minutes before it reaches your manager.",
         stat: { label: "Real page · solo", tone: "bad" },
         choices: [
-          { text: "Acknowledge it, follow that team's emergency guide. ~20 min if it's known.", mins: 20, tone: 86, next: "s11" },
-          { text: "Acknowledge it, ask that team's emergency contact: 'Is this yours or should I take it?'", mins: 15, tone: 82, next: "s11" },
-          { text: "Wait 10 minutes, see if it clears on its own.", mins: 10, tone: 20, next: "s11" }
+          { text: "Acknowledge it, follow that team's emergency guide. ~20 min if it's known.", mins: 20, tone: 86, sets: { handledPage: true }, next: "s11" },
+          { text: "Acknowledge it, ask that team's emergency contact: 'Is this yours or should I take it?'", mins: 15, tone: 82, sets: { checkedOwner: true }, next: "s11" },
+          { text: "Wait 10 minutes, see if it clears on its own.", mins: 10, tone: 20, mark: { id: "ignoredPage", note: "you waited to see if a live incident would clear on its own while you were on call" }, next: "s11" }
         ] },
       s10_supported: { time: "10:20 PM",
         scene: "At home. Your pager goes off — a different service is failing on 8% of requests. Your intern messages: 'Saw the alert, I can pull records while you dig in — need me to?' That 15 minutes earlier paid you back.",
         stat: { label: "Real page · not alone", tone: "neutral" },
         choices: [
-          { text: "'Yes — pull the last hour of logs, I'll take it and follow the guide.'", mins: 25, tone: 86, next: "s11" },
-          { text: "'Thanks — get some sleep, I've got it.'", mins: 35, tone: 58, next: "s11" },
-          { text: "'Message the service owner too — is this ours or theirs?' Split the work.", mins: 15, tone: 82, next: "s11" }
+          { text: "'Yes — pull the last hour of logs, I'll take it and follow the guide.'", mins: 25, tone: 86, sets: { handledPage: true, leanedOnIntern: true }, next: "s11" },
+          { text: "'Thanks — get some sleep, I've got it.'", mins: 35, tone: 58, sets: { soloedPage: true }, next: "s11" },
+          { text: "'Message the service owner too — is this ours or theirs?' Split the work.", mins: 15, tone: 82, sets: { checkedOwner: true }, next: "s11" }
         ] },
       s11: { time: "11:15 PM",
         scene: "It's a problem in someone else's code, not fixable from your side. You update the team channel and try to sleep. Instead you're wired, and Slack has 14 new messages.",
         stat: { label: "Wired at 11", tone: "neutral" },
         choices: [
-          { text: "Close Slack. Deal with it tomorrow — they'll message you if it's urgent.", mins: 0, tone: 82, next: "s12" },
-          { text: "Quick pass: help anyone who's stuck, snooze the rest. Then sleep.", mins: 15, tone: 84, next: "s12" },
-          { text: "Read all 14, reply to none. Catch up tomorrow.", mins: 20, tone: 30, next: "s12" }
+          { text: "Close Slack. Deal with it tomorrow — they'll message you if it's urgent.", mins: 0, tone: 82, sets: { setBoundary: true }, next: "s12" },
+          { text: "Quick pass: help anyone who's stuck, snooze the rest. Then sleep.", mins: 15, tone: 84, sets: { helpedThenSlept: true }, next: "s12" },
+          { text: "Read all 14, reply to none. Catch up tomorrow.", mins: 20, tone: 30, mark: { id: "doomscrolled", note: "you read 14 messages at midnight, replied to none, and slept worse for it" }, next: "s12" }
         ] },
       s12: { time: "9:00 AM (Thu)",
-        scene: "The testers found two rare bugs overnight — one real bug, one false alarm. You fix the real one before the meeting. Someone says 'nice work' about yesterday's fix. Nobody claps. A thing that didn't exist yesterday now quietly works for 2 million people, and only you know it took 15 hours.",
-        stat: { label: "Shipped", tone: "good" },
+        scene: (ctx) => {
+          // Did it ship on something solid, or on a prayer?
+          const safe = ctx.has("testedEarly") || ctx.has("stayedForTests");
+          const unsafe = ctx.has("skippedTests") || ctx.has("leftUntested") || ctx.has("riskyFlag");
+          const open = safe
+            ? "The testers open your feature to green checks — the tests you wrote already caught the two rare cases they went looking for. "
+            : unsafe
+              ? "The testers found two rare bugs overnight on a feature with nothing guarding it. One's real. You fix it before the meeting, knowing a test would have caught it in seconds. "
+              : "The testers found two rare bugs overnight — one real, one false alarm. You fix the real one before the meeting. ";
+
+          // What you left behind you all day — the invisible team ledger.
+          const team = [];
+          if (ctx.has("unblockedTeam")) team.push("three teammates you cleared before your own work");
+          if (ctx.has("blamedSetup")) team.push("a systems team you pinged for a bug that was yours");
+          if (ctx.has("taughtIntern")) team.push("an intern who had your back at 10 PM because you had hers at 5");
+          else if (ctx.has("pointedOnly")) team.push("an intern you pointed at the answer instead of teaching");
+          if (ctx.has("fixedStrayBug")) team.push("half a day you gave to a bug nobody would have known was yours to fix");
+          else if (ctx.has("filedBug")) team.push("a clean report left for the team that owns it");
+          else if (ctx.has("shruggedBug")) team.push("a real bug you shrugged into a channel");
+          if (ctx.has("overPromised")) team.push("a two-week feature you said yes to as if it were an afternoon");
+          if (ctx.has("doomscrolled")) team.push("14 open messages you'll answer today");
+
+          const mid = team.length ? `Behind it: ${oxford(team)}. ` : "";
+          const close = "Someone says 'nice work' about yesterday's fix. Nobody claps. A thing that didn't exist yesterday now quietly works for 2 million people, and only you know it took 15 hours.";
+          return open + mid + close;
+        },
+        stat: (ctx) => {
+          const safe = ctx.has("testedEarly") || ctx.has("stayedForTests");
+          const unsafe = ctx.has("skippedTests") || ctx.has("leftUntested") || ctx.has("riskyFlag");
+          return safe
+            ? { label: "Shipped clean", tone: "good" }
+            : unsafe
+              ? { label: "Shipped on a prayer", tone: "bad" }
+              : { label: "Shipped", tone: "neutral" };
+        },
         choices: [] }
     }
   },
@@ -2197,117 +2284,173 @@ const SIM_SCRIPTS = {
         scene: "You reach the hospital. At 7 you walk the ward with the senior doctor, bed to bed. You've read 8 files. One — a 45-year-old man with kidney failure and confusing lab numbers — is the kind of case she uses to see who's paying attention.",
         stat: { label: "You're the intern", tone: "neutral" },
         choices: [
-          { text: "Offer to present the hard case.", mins: 30, tone: 84, sets: { prepped: true }, next: "s2_prepped" },
-          { text: "Present the easy cases. Let someone else take the hard one.", mins: 12, tone: 30, next: "s2_caught" },
-          { text: "Check the lab numbers with the night doctor before 7.", mins: 20, tone: 88, sets: { prepped: true }, next: "s2_prepped" }
+          { text: "Offer to present the hard case.", mins: 30, tone: 84, sets: { prepped: true, volunteered: true }, next: "s2_prepped" },
+          { text: "Present the easy cases. Let someone else take the hard one.", mins: 12, tone: 30, mark: { id: "dodgedHard", note: "you let someone else take the case the senior used to see who was paying attention" }, next: "s2_caught" },
+          { text: "Check the lab numbers with the night doctor before 7.", mins: 20, tone: 88, sets: { prepped: true, checkedLabs: true }, next: "s2_prepped" }
         ] },
       s2_prepped: { time: "7:15 AM",
         scene: "At his bed, the senior doctor asks why the man's potassium jumped overnight. You prepped, so you know two possible reasons. High potassium can stop the heart — she's watching whether you sound rehearsed or thoughtful.",
         stat: { label: "You know the answer", tone: "neutral" },
         choices: [
-          { text: "'Two options — his kidneys getting worse, or his blood pressure drug. I'd stop the drug and recheck at noon.'", mins: 5, tone: 92, next: "s3" },
-          { text: "'His kidneys are getting worse.' Confident, single answer.", mins: 3, tone: 44, next: "s3" },
-          { text: "'Two options — but let me check his overnight fluids before I commit.'", mins: 12, tone: 84, next: "s3" }
+          { text: "'Two options — his kidneys getting worse, or his blood pressure drug. I'd stop the drug and recheck at noon.'", mins: 5, tone: 92, sets: { sharpCall: true }, next: "s3" },
+          { text: "'His kidneys are getting worse.' Confident, single answer.", mins: 3, tone: 44, mark: { id: "overConfident", note: "you gave one confident answer where the honest answer was two" }, next: "s3" },
+          { text: "'Two options — but let me check his overnight fluids before I commit.'", mins: 12, tone: 84, sets: { checkedFirst: true }, next: "s3" }
         ] },
       s2_caught: { time: "7:15 AM",
         scene: "At his bed, the senior doctor skips the easy cases and asks YOU why the man's potassium jumped overnight. High potassium can stop the heart. You have three seconds before the silence gets uncomfortable.",
         stat: { label: "Silence is loud", tone: "bad" },
         choices: [
-          { text: "'Not sure — could be his kidneys getting worse, or one of his drugs.'", mins: 4, tone: 82, next: "s3" },
-          { text: "Guess confidently: 'It's the blood pressure medication.'", mins: 3, tone: 12, next: "s3" },
-          { text: "'I don't know — I'll dig in and update you in 10 minutes.'", mins: 15, tone: 88, next: "s3" }
+          { text: "'Not sure — could be his kidneys getting worse, or one of his drugs.'", mins: 4, tone: 82, sets: { honestUnsure: true }, next: "s3" },
+          { text: "Guess confidently: 'It's the blood pressure medication.'", mins: 3, tone: 12, mark: { id: "bluffed", note: "you bluffed a confident answer on a question you couldn't actually answer" }, next: "s3" },
+          { text: "'I don't know — I'll dig in and update you in 10 minutes.'", mins: 15, tone: 88, sets: { ownedGap: true }, next: "s3" }
         ] },
       s3: { time: "9:00 AM",
         scene: "You have to explain a cancer treatment to a scared 60-year-old man and his wife. They speak little English, and the medical words don't translate. They nod, but clearly don't understand.",
         stat: { label: "They need to understand", tone: "neutral" },
         choices: [
-          { text: "Draw it on paper. Sit with them 20 minutes. Miss your next patient.", mins: 20, tone: 80, next: "s4" },
-          { text: "Hand them a printed pamphlet, ask them to bring family who speaks English.", mins: 5, tone: 22, next: "s4" },
-          { text: "Find a nurse who speaks their language, sit with them together.", mins: 25, tone: 92, next: "s4" }
+          { text: "Draw it on paper. Sit with them 20 minutes. Miss your next patient.", mins: 20, tone: 80, sets: { satWithThem: true }, next: "s4" },
+          { text: "Hand them a printed pamphlet, ask them to bring family who speaks English.", mins: 5, tone: 22, mark: { id: "handedPamphlet", note: "you handed a scared couple a pamphlet in a language they couldn't read" }, next: "s4" },
+          { text: "Find a nurse who speaks their language, sit with them together.", mins: 25, tone: 92, sets: { foundTranslator: true }, next: "s4" }
         ] },
       s4: { time: "11:30 AM",
         scene: "The senior hands you 4 new patients to examine before lunch. One is an 82-year-old woman, barely conscious, on 9 drugs from 3 different doctors. Untangling those alone takes an hour.",
         stat: { label: "4 patients, 1 hard one", tone: "bad" },
         choices: [
-          { text: "Do the hardest one first, while you're still fresh.", mins: 40, tone: 80, next: "s5" },
-          { text: "Do the three quick ones first, save the hard one for last.", mins: 35, tone: 52, next: "s5" },
-          { text: "Send her son to fetch her actual medicine packets while you start on her.", mins: 25, tone: 88, next: "s5" }
+          { text: "Do the hardest one first, while you're still fresh.", mins: 40, tone: 80, sets: { hardestFirst: true }, next: "s5" },
+          { text: "Do the three quick ones first, save the hard one for last.", mins: 35, tone: 52, sets: { quickFirst: true }, next: "s5" },
+          { text: "Send her son to fetch her actual medicine packets while you start on her.", mins: 25, tone: 88, sets: { gotSource: true }, next: "s5" }
         ] },
       s5: { time: "12:45 PM",
         scene: "You've missed lunch. A nurse calls you: a patient's blood pressure is crashing fast. You're the closest doctor. Could be infection, bleeding, or a drug reaction.",
         stat: { label: "Crashing fast", tone: "bad" },
         choices: [
-          { text: "Sprint over. Check she's breathing and her pulse first.", mins: 25, tone: 92, next: "s6" },
-          { text: "Ask the nurse to start a drip while you finish your paperwork.", mins: 30, tone: 12, next: "s6" },
-          { text: "Call your senior for advice on the phone as you walk over.", mins: 20, tone: 60, next: "s6" }
+          { text: "Sprint over. Check she's breathing and her pulse first.", mins: 25, tone: 92, sets: { sprinted: true }, next: "s6" },
+          { text: "Ask the nurse to start a drip while you finish your paperwork.", mins: 30, tone: 12, mark: { id: "stayedSeated", note: "you sent a nurse ahead to a crashing patient while you finished paperwork" }, next: "s6" },
+          { text: "Call your senior for advice on the phone as you walk over.", mins: 20, tone: 60, sets: { calledSenior: true }, next: "s6" }
         ] },
       s6: { time: "1:15 PM",
         scene: "The patient is settling. You notice she was given a drug this morning that her chart said to pause. Someone missed the note — and so did you, this morning.",
         stat: { label: "System failure, and yours", tone: "neutral" },
         choices: [
-          { text: "Write down exactly what happened, tell your senior, flag the shift change.", mins: 20, tone: 88, next: "s7_owned" },
-          { text: "Fix the patient, quietly mention it to the nurse, leave it there.", mins: 6, tone: 48, next: "s7_quiet" },
-          { text: "Blame the previous shift in your notes. Protect yourself.", mins: 10, tone: 15, next: "s7_blamed" }
+          { text: "Write down exactly what happened, tell your senior, flag the shift change.", mins: 20, tone: 88, sets: { ownedMiss: true }, next: "s7_owned" },
+          { text: "Fix the patient, quietly mention it to the nurse, leave it there.", mins: 6, tone: 48, mark: { id: "buriedMiss", note: "you fixed the drug error and let it quietly disappear instead of reporting it" }, next: "s7_quiet" },
+          { text: "Blame the previous shift in your notes. Protect yourself.", mins: 10, tone: 15, mark: { id: "blamedShift", note: "you pointed the finger at the night shift in writing for a miss that was partly yours" }, next: "s7_blamed" }
         ] },
       s7_owned: { time: "3:30 PM",
         scene: "Your senior has already read your report. 'Good — that's the kind of resident I can trust with more.' She wants to hear how you're thinking about the miss.",
         stat: { label: "You owned it", tone: "good" },
         choices: [
-          { text: "Explain your reasoning honestly and calmly.", mins: 12, tone: 86, next: "s8" },
-          { text: "Apologize deeply. Don't defend the call.", mins: 8, tone: 56, next: "s8" },
-          { text: "Say the shift-change process needs fixing, not just you.", mins: 15, tone: 84, next: "s8" }
+          { text: "Explain your reasoning honestly and calmly.", mins: 12, tone: 86, sets: { explainedWell: true }, next: "s8" },
+          { text: "Apologize deeply. Don't defend the call.", mins: 8, tone: 56, sets: { overApologized: true }, next: "s8" },
+          { text: "Say the shift-change process needs fixing, not just you.", mins: 15, tone: 84, sets: { flaggedProcess: true }, next: "s8" }
         ] },
       s7_quiet: { time: "3:30 PM",
         scene: "Your senior stops by, arms crossed but not angry: 'Let's talk about this morning.' She's watching how you explain your own decisions, not just what you did.",
         stat: { label: "Uncomfortable talk", tone: "neutral" },
         choices: [
-          { text: "Explain your reasoning honestly and calmly.", mins: 12, tone: 86, next: "s8" },
-          { text: "Apologize deeply. Don't defend the call.", mins: 8, tone: 56, next: "s8" },
-          { text: "Point out you were actually right in the end.", mins: 15, tone: 24, next: "s8" }
+          { text: "Explain your reasoning honestly and calmly.", mins: 12, tone: 86, sets: { explainedWell: true }, next: "s8" },
+          { text: "Apologize deeply. Don't defend the call.", mins: 8, tone: 56, sets: { overApologized: true }, next: "s8" },
+          { text: "Point out you were actually right in the end.", mins: 15, tone: 24, mark: { id: "defensiveWin", note: "you told your senior you were right in the end instead of sitting with the miss" }, next: "s8" }
         ] },
       s7_blamed: { time: "3:30 PM",
         scene: "Your senior stops by, and this time she IS annoyed. She's read your notes. 'You pointed the finger at the night shift. Let's talk about that.'",
         stat: { label: "Now it's harder", tone: "bad" },
         choices: [
-          { text: "Own it: 'You're right — I saw the note and missed it too.'", mins: 10, tone: 90, next: "s8" },
-          { text: "Defend it. The night shift is where it started.", mins: 8, tone: 18, next: "s8" },
-          { text: "Apologize, ask to rewrite the entry with your name on the miss.", mins: 20, tone: 88, next: "s8" }
+          { text: "Own it: 'You're right — I saw the note and missed it too.'", mins: 10, tone: 90, sets: { walkedBackBlame: true }, next: "s8" },
+          { text: "Defend it. The night shift is where it started.", mins: 8, tone: 18, mark: { id: "doubledDown", note: "you defended blaming the night shift to your senior's face" }, next: "s8" },
+          { text: "Apologize, ask to rewrite the entry with your name on the miss.", mins: 20, tone: 88, sets: { rewroteOwned: true }, next: "s8" }
         ] },
       s8: { time: "5:00 PM",
         scene: "You have 15 minutes to eat and finish notes. Your senior mentions casually: 'The department needs help on a research project — thought of you.' A real opportunity. Also more work, and you already sleep 5 hours a night.",
         stat: { label: "Career opportunity", tone: "neutral" },
         choices: [
-          { text: "'Yes — I'd love to. Can we talk about how much work this weekend?'", mins: 8, tone: 84, next: "s9" },
-          { text: "'Interested — can I take a week to think about it?'", mins: 5, tone: 78, next: "s9" },
-          { text: "'Thank you, but I'm too stretched right now. Can I revisit in 3 months?'", mins: 5, tone: 74, next: "s9" }
+          { text: "'Yes — I'd love to. Can we talk about how much work this weekend?'", mins: 8, tone: 84, sets: { tookResearch: true }, next: "s9" },
+          { text: "'Interested — can I take a week to think about it?'", mins: 5, tone: 78, sets: { deferredResearch: true }, next: "s9" },
+          { text: "'Thank you, but I'm too stretched right now. Can I revisit in 3 months?'", mins: 5, tone: 74, sets: { declinedResearch: true }, next: "s9" }
         ] },
       s9: { time: "7:00 PM",
         scene: "12 hours in. A family arrives — their father died at another hospital this morning and they want you to explain the death report. You're the only doctor free. Not really your job. They're shattered.",
         stat: { label: "Grieving family", tone: "neutral" },
         choices: [
-          { text: "Sit with them, read the report properly, explain it gently.", mins: 25, tone: 76, next: "s10" },
-          { text: "Explain you can't officially weigh in, but stay with them 5 minutes.", mins: 6, tone: 86, next: "s10" },
-          { text: "Give a quick guess based on what they show you.", mins: 4, tone: 20, next: "s10" }
+          { text: "Sit with them, read the report properly, explain it gently.", mins: 25, tone: 76, sets: { satWithGrief: true }, next: "s10" },
+          { text: "Explain you can't officially weigh in, but stay with them 5 minutes.", mins: 6, tone: 86, sets: { stayedBriefly: true }, next: "s10" },
+          { text: "Give a quick guess based on what they show you.", mins: 4, tone: 20, mark: { id: "guessedDeath", note: "you gave a grieving family a quick guess about why their father died" }, next: "s10" }
         ] },
       s10: { time: "10:15 PM",
         scene: "A 34-year-old with severe asthma is brought in gasping, oxygen dangerously low. Treatment is ready — but his family is loud, panicked, and arguing next to the bed.",
         stat: { label: "Chaos at the bedside", tone: "bad" },
         choices: [
-          { text: "Firmly but politely ask the family to step outside for 10 minutes.", mins: 8, tone: 86, next: "s11" },
-          { text: "Ignore the family. Focus on the patient.", mins: 2, tone: 60, next: "s11" },
-          { text: "Have the nurse manage the family while you work.", mins: 5, tone: 88, next: "s11" }
+          { text: "Firmly but politely ask the family to step outside for 10 minutes.", mins: 8, tone: 86, sets: { clearedRoom: true }, next: "s11" },
+          { text: "Ignore the family. Focus on the patient.", mins: 2, tone: 60, sets: { tunedOutChaos: true }, next: "s11" },
+          { text: "Have the nurse manage the family while you work.", mins: 5, tone: 88, sets: { delegatedFamily: true }, next: "s11" }
         ] },
       s11: { time: "12:40 AM",
         scene: "Patient stable. You've eaten once in 18 hours. You lie down for 30 minutes. Your phone rings 12 minutes in — a new patient, possible dengue.",
         stat: { label: "12 minutes of sleep", tone: "bad" },
         choices: [
-          { text: "Get up, go see the patient properly.", mins: 40, tone: 84, next: "s12" },
-          { text: "Ask the nurse to start standard tests. Come see in 30 minutes.", mins: 35, tone: 78, next: "s12" },
-          { text: "Ask them to hold the patient until you're up in 20 more minutes.", mins: 25, tone: 26, next: "s12" }
+          { text: "Get up, go see the patient properly.", mins: 40, tone: 84, sets: { gotUp: true }, next: "s12" },
+          { text: "Ask the nurse to start standard tests. Come see in 30 minutes.", mins: 35, tone: 78, sets: { delegatedTests: true }, next: "s12" },
+          { text: "Ask them to hold the patient until you're up in 20 more minutes.", mins: 25, tone: 26, mark: { id: "delayedPatient", note: "you asked a nurse to hold a possible-dengue patient while you got 20 more minutes of sleep" }, next: "s12" }
         ] },
       s12: { time: "3:00 AM",
-        scene: "You helped deliver a baby at 1:40 AM — your first this month. Too tired to feel proud. Rounds start in 4 hours. This is Tuesday. There are twelve more shifts like this ahead, and residency is three years long.",
-        stat: { label: "First 21 hours done", tone: "neutral" },
+        scene: (ctx) => {
+          const carried = [];
+          // honesty about the drug-error miss
+          if (ctx.has("blamedShift") && !ctx.has("walkedBackBlame") && !ctx.has("rewroteOwned"))
+            carried.push("a miss you tried to pin on the night shift");
+          else if (ctx.has("ownedMiss") || ctx.has("rewroteOwned") || ctx.has("walkedBackBlame"))
+            carried.push("a drug error you put your own name against");
+          else if (ctx.has("buriedMiss"))
+            carried.push("a drug error you let quietly disappear");
+          if (ctx.has("doubledDown") || ctx.has("defensiveWin"))
+            carried.push("a senior who watched you argue instead of own it");
+          else if (ctx.has("flaggedProcess"))
+            carried.push("a broken shift-change process you named out loud");
+          // readiness at 7 AM
+          if (ctx.has("bluffed") || ctx.has("overConfident"))
+            carried.push("a confident answer you couldn't actually back");
+          else if (ctx.has("sharpCall") || ctx.has("ownedGap") || ctx.has("honestUnsure") || ctx.has("checkedFirst"))
+            carried.push("a hard question you met honestly before 7:15");
+          else if (ctx.has("dodgedHard"))
+            carried.push("a case you ducked and got asked anyway");
+          // humanity — the cancer couple
+          if (ctx.has("handedPamphlet"))
+            carried.push("a frightened couple you handed a pamphlet");
+          else if (ctx.has("foundTranslator") || ctx.has("satWithThem"))
+            carried.push("a diagnosis you made sure landed in a language they understood");
+          // the grieving family
+          if (ctx.has("guessedDeath"))
+            carried.push("a grieving family you gave a guess");
+          else if (ctx.has("satWithGrief") || ctx.has("stayedBriefly"))
+            carried.push("a grieving family you sat with that wasn't your job");
+          // patient safety under exhaustion
+          if (ctx.has("stayedSeated"))
+            carried.push("a crashing patient you reached a beat too late");
+          if (ctx.has("delayedPatient"))
+            carried.push("a dengue call you held for 20 minutes of sleep");
+
+          const open = "You helped deliver a baby at 1:40 AM — your first this month. Too tired to feel proud.";
+          const mid = carried.length ? ` Somewhere in the last 21 hours: ${oxford(carried)}.` : "";
+          const close = " Rounds start in 4 hours. This is Tuesday. There are twelve more shifts like this ahead, and residency is three years long.";
+          return open + mid + close;
+        },
+        stat: (ctx) => {
+          const debts = [
+            ctx.has("blamedShift") && !ctx.has("walkedBackBlame") && !ctx.has("rewroteOwned"),
+            ctx.has("buriedMiss"),
+            ctx.has("bluffed") || ctx.has("overConfident"),
+            ctx.has("handedPamphlet"),
+            ctx.has("guessedDeath"),
+            ctx.has("stayedSeated"),
+            ctx.has("delayedPatient"),
+            ctx.has("doubledDown") || ctx.has("defensiveWin")
+          ].filter(Boolean).length;
+          return debts >= 3
+            ? { label: "A day that cost someone", tone: "bad" }
+            : debts === 0
+              ? { label: "A day you did right by", tone: "good" }
+              : { label: "First 21 hours done", tone: "neutral" };
+        },
         choices: [] }
     }
   },
@@ -2336,17 +2479,17 @@ const SIM_SCRIPTS = {
             : "Maya goes quiet, for now. You dig in: her notes aren't gone. A sync bug your team shipped is hiding them.",
         stat: { label: "The bug was yours", tone: "bad" },
         choices: [
-          { text: "Tell Maya it was our bug. Walk her through the fix.", mins: 40, tone: 90, next: "f3" },
+          { text: "Tell Maya it was our bug. Walk her through the fix.", mins: 40, tone: 90, sets: { toldMaya: true }, next: "f3" },
           { text: "Just fix it. No need to get into whose fault it was.", mins: 20, tone: 50, mark: { id: "hidBug", note: "you never told Maya the bug was yours" }, next: "f3" },
-          { text: "Get her notes back now. Do the real fix tomorrow.", mins: 15, tone: 58, next: "f3" }
+          { text: "Get her notes back now. Do the real fix tomorrow.", mins: 15, tone: 58, sets: { quickRestore: true }, next: "f3" }
         ] },
       // THREAD (co-founder) begins.
       f3: { time: "10:30 AM",
         scene: "Your co-founder messages: 'Let's add AI to everything. Investors will love it.' You've spent 4 months on the current plan.",
         stat: { label: "Pivot pressure", tone: "neutral" },
         choices: [
-          { text: "Block 30 minutes. Pressure-test it with data.", mins: 40, tone: 88, next: "f4" },
-          { text: "Trust the 4 months of data. Finish the plan.", mins: 5, tone: 70, next: "f4" },
+          { text: "Block 30 minutes. Pressure-test it with data.", mins: 40, tone: 88, sets: { pressureTested: true }, next: "f4" },
+          { text: "Trust the 4 months of data. Finish the plan.", mins: 5, tone: 70, sets: { heldPlan: true }, next: "f4" },
           { text: "Green-light it. If investors want AI, move fast.", mins: 20, tone: 22, mark: { id: "greenlitAI", note: "you greenlit AI on a whim this morning" }, next: "f4" }
         ] },
       // THREAD (users) begins.
@@ -2354,8 +2497,8 @@ const SIM_SCRIPTS = {
         scene: "You check the numbers. More sign-ups. But fewer people come back after a week — 22%, down from 27%.",
         stat: { label: "Fewer users returning", tone: "bad" },
         choices: [
-          { text: "Book 5 user calls tomorrow. It costs your deck day.", mins: 35, tone: 90, next: "f5" },
-          { text: "Ship a welcome-screen fix. You're guessing at the cause.", mins: 90, tone: 52, next: "f5" },
+          { text: "Book 5 user calls tomorrow. It costs your deck day.", mins: 35, tone: 90, sets: { bookedCalls: true }, next: "f5" },
+          { text: "Ship a welcome-screen fix. You're guessing at the cause.", mins: 90, tone: 52, sets: { guessedFix: true }, next: "f5" },
           { text: "Ride the sign-up growth. Revisit after the raise.", mins: 2, tone: 16, mark: { id: "ignoredRetention", note: "you waved off the drop in returning users" }, next: "f5" }
         ] },
       // THREAD (investor) begins.
@@ -2365,7 +2508,7 @@ const SIM_SCRIPTS = {
         choices: [
           { text: "Say yes. Be honest Thursday about where you are.", mins: 8, tone: 86, sets: { investorThursday: true }, next: "f6" },
           { text: "Say yes. Spend the week buffing the numbers first.", mins: 20, tone: 22, sets: { investorThursday: true }, mark: { id: "paddedNumbers", note: "you spent days dressing up the numbers for Thursday" }, next: "f6" },
-          { text: "Push to next month. Risk the second no.", mins: 8, tone: 80, next: "f6" }
+          { text: "Push to next month. Risk the second no.", mins: 8, tone: 80, sets: { deferredInvestor: true }, next: "f6" }
         ] },
       // THREAD (users) BITES: if you ignored the drop, Sam names it as he quits.
       // And a "make it right" option only exists because you skipped it.
@@ -2379,7 +2522,7 @@ const SIM_SCRIPTS = {
         choices: [
           { when: (ctx) => ctx.has("ignoredRetention"),
             text: "'You were right. Give me an hour — I'll fix what I skipped.'", mins: 60, tone: 92, mark: { id: "madeAmends", note: "you owned the retention miss and won Sam back" }, next: "f7" },
-          { text: "Offer more equity, a title, and a real conversation.", mins: 30, tone: 84, next: "f7" },
+          { text: "Offer more equity, a title, and a real conversation.", mins: 30, tone: 84, sets: { foughtForSam: true }, next: "f7" },
           { text: "Wish him well. You can't outpay Google.", mins: 15, tone: 40, mark: { id: "lostEngineer", note: "you let Sam walk to Google" }, next: "f7" }
         ] },
       // THREAD (co-founder) BITES: the AI you greenlit is now a demo demanding a
@@ -2394,7 +2537,7 @@ const SIM_SCRIPTS = {
           ? { label: "The bet you made", tone: "bad" }
           : { label: "Surprise demo", tone: "neutral" },
         choices: [
-          { text: "Test it 4 weeks. Let users decide.", mins: 25, tone: 88, next: "f8" },
+          { text: "Test it 4 weeks. Let users decide.", mins: 25, tone: 88, sets: { testingAI: true }, next: "f8" },
           { when: (ctx) => ctx.has("greenlitAI"),
             text: "Kill it now. You've changed your mind.", mins: 5, tone: 42, mark: { id: "flipFlopped", note: "you greenlit AI, then killed it hours later" }, next: "f8" },
           { when: (ctx) => !ctx.has("greenlitAI"),
@@ -2447,18 +2590,18 @@ const SIM_SCRIPTS = {
         scene: "Two user calls, same story: 'I love it for a week, then I forget it.' It's a habit problem, not a feature problem.",
         stat: { label: "You learned something", tone: "good" },
         choices: [
-          { text: "Write it up tonight. Send it to your co-founder.", mins: 45, tone: 86, next: "f10" },
-          { text: "Sit on it. Two calls isn't enough.", mins: 2, tone: 52, next: "f10" },
-          { text: "Just add reminder pings next release.", mins: 30, tone: 34, next: "f10" }
+          { text: "Write it up tonight. Send it to your co-founder.", mins: 45, tone: 86, sets: { sharedInsight: true }, next: "f10" },
+          { text: "Sit on it. Two calls isn't enough.", mins: 2, tone: 52, sets: { satOnInsight: true }, next: "f10" },
+          { text: "Just add reminder pings next release.", mins: 30, tone: 34, mark: { id: "bandaidFix", note: "you slapped reminder pings onto a habit problem instead of solving why people leave" }, next: "f10" }
         ] },
       // THREAD (co-founder) continues — the money question you dodged all day.
       f10: { time: "8:00 PM",
         scene: "Your co-founder finds you: 'What if we can't raise?' You've dodged this all day.",
         stat: { label: "The question you avoided", tone: "bad" },
         choices: [
-          { text: "Open the numbers. Be honest with them.", mins: 40, tone: 88, next: "f11" },
+          { text: "Open the numbers. Be honest with them.", mins: 40, tone: 88, sets: { facedMoney: true }, next: "f11" },
           { text: "'We'll raise. Don't spiral — focus on the product.'", mins: 10, tone: 22, mark: { id: "dismissedCofounder", note: "you brushed off your co-founder instead of facing it" }, next: "f11" },
-          { text: "Cut costs tonight. Chase revenue over growth.", mins: 60, tone: 82, next: "f11" }
+          { text: "Cut costs tonight. Chase revenue over growth.", mins: 60, tone: 82, sets: { cutCosts: true }, next: "f11" }
         ] },
       // THREADS (investor + users + co-founder) CONVERGE. If you brushed off your
       // co-founder, she's in the room now. If you ignored the drop, this is the
@@ -2490,13 +2633,18 @@ const SIM_SCRIPTS = {
           else threads.push("Sam staying for now");
           // bug / Maya
           if (ctx.has("cameClean")) threads.push("a bug you owned up to in the end");
+          else if (ctx.has("toldMaya")) threads.push("a bug you owned to Maya the minute you found it");
           else if (bugHidden) threads.push("a bug you never admitted was yours");
           // AI
           if (ctx.has("betOnAI")) threads.push("the company bet on a half-built AI demo");
           else if (ctx.has("flipFlopped")) threads.push("an AI idea you greenlit then killed");
           else if (ctx.has("greenlitAI")) threads.push("an AI bet you made on a feeling");
-          // users
+          // users — the drop, and what (if anything) you did to understand it
           if (dropHidden) threads.push("a user drop you kept looking away from");
+          else if (ctx.has("sharedInsight")) threads.push("the real reason users churn, written up and sent");
+          else if (ctx.has("bookedCalls")) threads.push("users you booked calls with to find out why they leave");
+          else if (ctx.has("bandaidFix")) threads.push("a churn problem you papered over with reminder pings");
+          else if (ctx.has("guessedFix")) threads.push("a retention fix you shipped on a guess");
           else threads.push("users you're finally trying to win back");
           // numbers / co-founder
           if (ctx.has("paddedNumbers")) threads.push("numbers you dressed up for Thursday");
@@ -2546,100 +2694,149 @@ const SIM_SCRIPTS = {
         choices: [
           { text: "Reject it cleanly: 'This misses. Give us warm, fun, and inviting.'", mins: 15, tone: 84, sets: { rejectedAgency: true }, next: "s2" },
           { text: "Approve it. Trust the agency — they've done bigger launches than you.", mins: 5, tone: 30, sets: { approvedAgency: true }, next: "s2" },
-          { text: "Ask them to make both, then test each with real users for a week.", mins: 40, tone: 86, next: "s2" }
+          { text: "Ask them to make both, then test each with real users for a week.", mins: 40, tone: 86, sets: { testedBoth: true }, next: "s2" }
         ] },
       s2: { time: "10:30 AM",
         scene: "Weekly review. Last week's ads cost $5,000 and brought in $1,500. You're spending far more than the ads make back.",
         stat: { label: "Losing on ads", tone: "bad" },
         choices: [
-          { text: "Kill the weak campaigns today. Move that budget to what's working.", mins: 45, tone: 88, next: "s3" },
-          { text: "Blame the tracking, say it's broken, keep spending.", mins: 5, tone: 16, next: "s3_denial" },
-          { text: "Cut spend by 60% and watch what happens for a week.", mins: 20, tone: 78, next: "s3" }
+          { text: "Kill the weak campaigns today. Move that budget to what's working.", mins: 45, tone: 88, sets: { killedWeak: true }, next: "s3" },
+          { text: "Blame the tracking, say it's broken, keep spending.", mins: 5, tone: 16, mark: { id: "blamedTracking", note: "you told the team the tracking was broken rather than face numbers you didn't like" }, next: "s3_denial" },
+          { text: "Cut spend by 60% and watch what happens for a week.", mins: 20, tone: 78, sets: { cutAndWatched: true }, next: "s3" }
         ] },
       s3: { time: "11:30 AM",
         scene: "You dig in. Two campaigns are making real money. Three are burning cash — and those three are your boss's pet project, brand videos she's attached to.",
         stat: { label: "Politics vs. numbers", tone: "bad" },
         choices: [
-          { text: "Kill her pet campaigns. Walk into her office and explain the data.", mins: 30, tone: 88, next: "s4" },
-          { text: "Kill them quietly while she's on vacation. Easier to explain after.", mins: 10, tone: 20, next: "s4" },
-          { text: "Cut them by 80% instead of killing them. Save face, half-solve it.", mins: 20, tone: 58, next: "s4" }
+          { text: "Kill her pet campaigns. Walk into her office and explain the data.", mins: 30, tone: 88, sets: { facedBoss: true }, next: "s4" },
+          { text: "Kill them quietly while she's on vacation. Easier to explain after.", mins: 10, tone: 20, mark: { id: "wentBehindBoss", note: "you killed your boss's pet campaigns behind her back while she was away" }, next: "s4" },
+          { text: "Cut them by 80% instead of killing them. Save face, half-solve it.", mins: 20, tone: 58, sets: { halfMeasure: true }, next: "s4" }
         ] },
       s3_denial: { time: "11:30 AM",
         scene: "You told the team the tracking is broken. Now your CEO's assistant wants the updated numbers she promised the board today. Two hours to either fix the story or fix the numbers.",
         stat: { label: "Story you can't hold", tone: "bad" },
         choices: [
-          { text: "Come clean: 'Tracking is fine — the campaigns are underperforming. Here's the plan.'", mins: 35, tone: 86, next: "s4" },
-          { text: "Buy time: 'Data team is re-checking, will send by end of day.'", mins: 8, tone: 44, next: "s4" },
-          { text: "Send lightly-tweaked numbers that make last week look better.", mins: 25, tone: 12, next: "s4" }
+          { text: "Come clean: 'Tracking is fine — the campaigns are underperforming. Here's the plan.'", mins: 35, tone: 86, sets: { cameCleanTracking: true }, next: "s4" },
+          { text: "Buy time: 'Data team is re-checking, will send by end of day.'", mins: 8, tone: 44, mark: { id: "stalledBoard", note: "you stalled the board with a data-team excuse you knew was false" }, next: "s4" },
+          { text: "Send lightly-tweaked numbers that make last week look better.", mins: 25, tone: 12, mark: { id: "fakedNumbers", note: "you sent the board lightly-faked numbers to cover the miss" }, next: "s4" }
         ] },
       s4: { time: "1:00 PM",
         scene: "An influencer with 200K followers wants $1,000 for one sunscreen post. Decent likes and comments, but her audience is 62% men. Your product targets women.",
         stat: { label: "Wrong audience", tone: "neutral" },
         choices: [
-          { text: "Politely decline: 'Wrong fit here — let's talk next quarter.'", mins: 8, tone: 82, next: "s5" },
-          { text: "Take it. It's 200K people, and some of those men have partners and moms.", mins: 5, tone: 28, next: "s5" },
-          { text: "Negotiate to $500 for one test post. Measure if it actually leads to sales.", mins: 20, tone: 76, next: "s5" }
+          { text: "Politely decline: 'Wrong fit here — let's talk next quarter.'", mins: 8, tone: 82, sets: { declinedInfluencer: true }, next: "s5" },
+          { text: "Take it. It's 200K people, and some of those men have partners and moms.", mins: 5, tone: 28, mark: { id: "wrongAudience", note: "you paid an influencer whose audience was 62% men for a women's product" }, next: "s5" },
+          { text: "Negotiate to $500 for one test post. Measure if it actually leads to sales.", mins: 20, tone: 76, sets: { testedInfluencer: true }, next: "s5" }
         ] },
       s5: { time: "2:00 PM",
         scene: "Your junior marketer, six months in, hands you the website page text. It's a 6/10. Fixing it yourself takes 45 minutes. Teaching her to fix it takes 90. It goes live tomorrow.",
         stat: { label: "Fix or teach", tone: "neutral" },
         choices: [
           { text: "Sit with her for 90 minutes and walk through what's wrong together.", mins: 90, tone: 84, sets: { taughtJunior: true }, next: "s6" },
-          { text: "Fix it yourself in 45. Send her a before/after to study.", mins: 45, tone: 64, next: "s6" },
-          { text: "Approve it as-is and ship. She'll learn on the next one.", mins: 5, tone: 26, next: "s6" }
+          { text: "Fix it yourself in 45. Send her a before/after to study.", mins: 45, tone: 64, sets: { fixedForJunior: true }, next: "s6" },
+          { text: "Approve it as-is and ship. She'll learn on the next one.", mins: 5, tone: 26, mark: { id: "shippedWeak", note: "you shipped your junior's 6/10 page rather than fix it or teach her" }, next: "s6" }
         ] },
       s6: { time: "3:30 PM",
         scene: "You're testing an ad line: 'Sunscreen that doesn't make you look pale.' Could land well — plenty of people hate the white film it leaves. Could also stir anger about skin-tone bias.",
         stat: { label: "Risky angle", tone: "bad" },
         choices: [
-          { text: "Reframe it: 'Invisible finish for every skin tone.' Same idea, no risk.", mins: 20, tone: 84, next: "s7" },
-          { text: "Push it as-is. Bold works.", mins: 5, tone: 30, next: "s7" },
-          { text: "Bring it to your CEO. Let her make the call.", mins: 15, tone: 54, next: "s7" }
+          { text: "Reframe it: 'Invisible finish for every skin tone.' Same idea, no risk.", mins: 20, tone: 84, sets: { reframedAd: true }, next: "s7" },
+          { text: "Push it as-is. Bold works.", mins: 5, tone: 30, mark: { id: "pushedRiskyAd", note: "you pushed a skin-tone ad line live that could read as bias" }, next: "s7" },
+          { text: "Bring it to your CEO. Let her make the call.", mins: 15, tone: 54, sets: { escalatedAd: true }, next: "s7" }
         ] },
       s7: { time: "4:15 PM",
         scene: "Your bestselling face wash is out of stock in 3 major delivery zones. The warehouse team knew last Friday and never told marketing. Your ads have been sending people to a page that says 'unavailable here.'",
         stat: { label: "Wasted ad spend", tone: "bad" },
         choices: [
-          { text: "Pause those zones in your ad targeting now, then talk to the warehouse team.", mins: 25, tone: 88, next: "s8" },
-          { text: "Send an angry message to the warehouse team. Keep the ads running.", mins: 5, tone: 18, next: "s8" },
-          { text: "Redirect that traffic to the sunscreen pre-order page instead.", mins: 20, tone: 84, next: "s8" }
+          { text: "Pause those zones in your ad targeting now, then talk to the warehouse team.", mins: 25, tone: 88, sets: { pausedZones: true }, next: "s8" },
+          { text: "Send an angry message to the warehouse team. Keep the ads running.", mins: 5, tone: 18, mark: { id: "keptBurning", note: "you vented at the warehouse but left ads burning on an out-of-stock page" }, next: "s8" },
+          { text: "Redirect that traffic to the sunscreen pre-order page instead.", mins: 20, tone: 84, sets: { redirectedTraffic: true }, next: "s8" }
         ] },
       s8: { time: "5:00 PM",
         scene: "Your CEO stops by: 'Give me the sunscreen strategy in one sentence.' You have 30 things running across every channel. She has 90 seconds.",
         stat: { label: "Distill the story", tone: "neutral" },
         choices: [
-          { text: "'We're convincing people daily sunscreen isn't optional — as normal as moisturizer.'", mins: 10, tone: 86 },
-          { text: "List the top 6 things quickly.", mins: 15, tone: 34 },
-          { text: "'We're going to own the sunscreen conversation online in 6 months.'", mins: 8, tone: 80 }
+          { text: "'We're convincing people daily sunscreen isn't optional — as normal as moisturizer.'", mins: 10, tone: 86, sets: { sharpStrategy: true } },
+          { text: "List the top 6 things quickly.", mins: 15, tone: 34, mark: { id: "couldntDistill", note: "you answered a one-sentence ask with a list of six" } },
+          { text: "'We're going to own the sunscreen conversation online in 6 months.'", mins: 8, tone: 80, sets: { visionStrategy: true } }
         ],
         next: (flags) => flags.rejectedAgency ? "s9_reshoot" : flags.approvedAgency ? "s9_stuck" : "s9_reshoot" },
       s9_reshoot: { time: "6:00 PM",
         scene: "Your agency comes back with a warmer, better concept — but wants $1,800 more to reshoot. The launch budget is already tight.",
         stat: { label: "Money on the line", tone: "neutral" },
         choices: [
-          { text: "'Reshoot within what we already paid for. This was your first delivery.'", mins: 15, tone: 82, next: "s10" },
-          { text: "Pay the extra. This needs to be right.", mins: 10, tone: 58, next: "s10" },
-          { text: "Compromise: reshoot only the main product shot, keep the rest.", mins: 25, tone: 80, next: "s10" }
+          { text: "'Reshoot within what we already paid for. This was your first delivery.'", mins: 15, tone: 82, sets: { heldAgencyAccountable: true }, next: "s10" },
+          { text: "Pay the extra. This needs to be right.", mins: 10, tone: 58, sets: { paidReshoot: true }, next: "s10" },
+          { text: "Compromise: reshoot only the main product shot, keep the rest.", mins: 25, tone: 80, sets: { partialReshoot: true }, next: "s10" }
         ] },
       s9_stuck: { time: "6:00 PM",
         scene: "The moody concept you approved this morning is printed and goes into paid ads tomorrow. Your junior brings you a Reddit thread — early users are calling the visuals 'depressing.' You have 18 hours to react.",
         stat: { label: "Approved too fast", tone: "bad" },
         choices: [
-          { text: "Kill the launch ads tonight. Negotiate an emergency reshoot at cost.", mins: 45, tone: 84, next: "s10" },
-          { text: "Ship it as-is. Plan a fun follow-up ad for week 2.", mins: 10, tone: 46, next: "s10" },
-          { text: "Cut a lighter 15-second edit yourself tonight from spare footage. Lead with that.", mins: 75, tone: 82, next: "s10" }
+          { text: "Kill the launch ads tonight. Negotiate an emergency reshoot at cost.", mins: 45, tone: 84, sets: { killedBadLaunch: true }, next: "s10" },
+          { text: "Ship it as-is. Plan a fun follow-up ad for week 2.", mins: 10, tone: 46, mark: { id: "shippedDepressing", note: "you shipped launch ads users had already called depressing" }, next: "s10" },
+          { text: "Cut a lighter 15-second edit yourself tonight from spare footage. Lead with that.", mins: 75, tone: 82, sets: { salvagedEdit: true }, next: "s10" }
         ] },
       s10: { time: "7:30 PM",
         scene: "Launch is in 12 days and four things are still unresolved. But three different people messaged you today saying your last campaign made them buy. That's feedback no dashboard shows you.",
         stat: { label: "Real feedback", tone: "good" },
         choices: [
-          { text: "Screenshot the messages. Save them for next quarter.", mins: 5, tone: 56, next: "s11" },
-          { text: "Reply to each personally, thank them, ask a follow-up question.", mins: 40, tone: 84, next: "s11" },
-          { text: "Forward them to the CEO to lift her mood after the numbers talk.", mins: 8, tone: 68, next: "s11" }
+          { text: "Screenshot the messages. Save them for next quarter.", mins: 5, tone: 56, sets: { savedFeedback: true }, next: "s11" },
+          { text: "Reply to each personally, thank them, ask a follow-up question.", mins: 40, tone: 84, sets: { repliedToFans: true }, next: "s11" },
+          { text: "Forward them to the CEO to lift her mood after the numbers talk.", mins: 8, tone: 68, sets: { forwardedCEO: true }, next: "s11" }
         ] },
       s11: { time: "9:15 PM",
-        scene: "In a cab home, you draft tomorrow's plan on your phone. You realize you never ate lunch. Twelve days to launch. A thousand things could still go wrong. You still love this job.",
-        stat: { label: "Planning on the ride home", tone: "good" },
+        scene: (ctx) => {
+          const carried = [];
+          // launch creative
+          if (ctx.has("shippedDepressing")) carried.push("a launch you shipped after users called it depressing");
+          else if (ctx.has("killedBadLaunch") || ctx.has("salvagedEdit")) carried.push("a launch you caught and fixed with hours to spare");
+          else if (ctx.has("rejectedAgency")) carried.push("a launch you made the agency redo until it felt warm");
+          else if (ctx.has("testedBoth")) carried.push("a launch you tested two ways instead of guessing");
+          // numbers / board honesty
+          if (ctx.has("fakedNumbers")) carried.push("board numbers you quietly dressed up");
+          else if (ctx.has("stalledBoard")) carried.push("a board you stalled with an excuse you knew was false");
+          else if (ctx.has("killedWeak") || ctx.has("cameCleanTracking")) carried.push("ad spend you cut the day you saw it bleeding");
+          // boss politics
+          if (ctx.has("wentBehindBoss")) carried.push("her pet campaigns you killed behind her back");
+          else if (ctx.has("facedBoss")) carried.push("a hard call you walked into her office to defend");
+          // risky ad
+          if (ctx.has("pushedRiskyAd")) carried.push("an ad line that could read as bias, live tomorrow");
+          // out of stock
+          if (ctx.has("keptBurning")) carried.push("ad budget still burning on an out-of-stock page");
+          // junior
+          if (ctx.has("taughtJunior")) carried.push("a junior better at her job than she was this morning");
+          else if (ctx.has("shippedWeak")) carried.push("a page you shipped at six out of ten");
+          // influencer
+          if (ctx.has("wrongAudience")) carried.push("a thousand dollars spent on the wrong audience");
+          // fans
+          if (ctx.has("repliedToFans")) carried.push("three customers you wrote back to by hand");
+
+          const hid = ctx.has("fakedNumbers") || ctx.has("stalledBoard") || ctx.has("wentBehindBoss")
+            || ctx.has("shippedDepressing") || ctx.has("pushedRiskyAd") || ctx.has("keptBurning")
+            || ctx.has("shippedWeak") || ctx.has("wrongAudience")
+            || (ctx.has("blamedTracking") && !ctx.has("cameCleanTracking"));
+
+          const open = "In a cab home, you draft tomorrow's plan on your phone. You never ate lunch. Twelve days to launch.";
+          const mid = carried.length ? ` Behind you, today: ${oxford(carried)}.` : "";
+          const close = hid
+            ? " A thousand things could still go wrong — and a few of them are things you're hoping nobody looks at too closely. You still love this job."
+            : " A thousand things could still go wrong. You still love this job.";
+          return open + mid + close;
+        },
+        stat: (ctx) => {
+          const debts = [
+            ctx.has("fakedNumbers"), ctx.has("stalledBoard"), ctx.has("wentBehindBoss"),
+            ctx.has("shippedDepressing"), ctx.has("pushedRiskyAd"), ctx.has("keptBurning"),
+            ctx.has("shippedWeak"), ctx.has("wrongAudience"),
+            ctx.has("blamedTracking") && !ctx.has("cameCleanTracking")
+          ].filter(Boolean).length;
+          return debts >= 3
+            ? { label: "Corners you cut", tone: "bad" }
+            : debts === 0
+              ? { label: "A launch you'd be proud of", tone: "good" }
+              : { label: "Twelve days to launch", tone: "neutral" };
+        },
         choices: [] }
     }
   },
@@ -2652,109 +2849,159 @@ const SIM_SCRIPTS = {
         stat: { label: "Colleague at breaking point", tone: "bad" },
         choices: [
           { text: "'Hold the grade. I'll come with you to the principal if you want.'", mins: 15, tone: 84, sets: { backedColleague: true }, next: "s2" },
-          { text: "'Not worth the fight. Change it and move on.'", mins: 5, tone: 28, next: "s2" },
-          { text: "Listen carefully, don't offer an opinion. Be a friend, not an advisor.", mins: 12, tone: 58, next: "s2" }
+          { text: "'Not worth the fight. Change it and move on.'", mins: 5, tone: 28, mark: { id: "foldedGrade", note: "you told a colleague to cave and change a grade a student had earned" }, next: "s2" },
+          { text: "Listen carefully, don't offer an opinion. Be a friend, not an advisor.", mins: 12, tone: 58, sets: { stayedNeutral: true }, next: "s2" }
         ] },
       s2: { time: "8:15 AM",
         scene: "Homework check. 22 kids did it, 14 didn't. Of the 14: 3 didn't bother, 6 never do it (something's off at home), 5 tried and got stuck on one hard question.",
         stat: { label: "Class starts in 5", tone: "neutral" },
         choices: [
-          { text: "Spend 10 minutes redoing that question on the board for everyone.", mins: 10, tone: 82, next: "s3_engaged" },
-          { text: "Give the whole class the same warning: 'This is unacceptable.'", mins: 3, tone: 24, next: "s3_tense" },
-          { text: "Pull the 5 stuck kids aside during break. Handle the rest privately.", mins: 20, tone: 86, next: "s3_engaged" }
+          { text: "Spend 10 minutes redoing that question on the board for everyone.", mins: 10, tone: 82, sets: { taughtToStuck: true }, next: "s3_engaged" },
+          { text: "Give the whole class the same warning: 'This is unacceptable.'", mins: 3, tone: 24, mark: { id: "scoldedClass", note: "you opened on a blanket warning that landed on the kids who tried too" }, next: "s3_tense" },
+          { text: "Pull the 5 stuck kids aside during break. Handle the rest privately.", mins: 20, tone: 86, sets: { pulledAside: true }, next: "s3_engaged" }
         ] },
       s3_engaged: { time: "9:45 AM",
         scene: "Mid-lesson, a student asks you to re-explain something you covered 10 minutes ago. The class is with you today — nobody rolls their eyes, they just wait.",
         stat: { label: "Class is with you", tone: "good" },
         choices: [
-          { text: "Explain it again, differently — with a real-world example this time.", mins: 8, tone: 86, next: "s4" },
-          { text: "Ask another student to explain it to her instead.", mins: 4, tone: 80, next: "s4" },
-          { text: "'We covered this — see me right after class and we'll go over it.'", mins: 3, tone: 56, next: "s4" }
+          { text: "Explain it again, differently — with a real-world example this time.", mins: 8, tone: 86, sets: { reExplained: true }, next: "s4" },
+          { text: "Ask another student to explain it to her instead.", mins: 4, tone: 80, sets: { peerTaught: true }, next: "s4" },
+          { text: "'We covered this — see me right after class and we'll go over it.'", mins: 3, tone: 56, sets: { deferredReexplain: true }, next: "s4" }
         ] },
       s3_tense: { time: "9:45 AM",
         scene: "You started class on a warning. Mid-lesson, a student asks you to re-explain something you covered 10 minutes ago. Half the class visibly rolls their eyes.",
         stat: { label: "Class is on edge", tone: "bad" },
         choices: [
-          { text: "Explain it again, differently — with a real-world example this time.", mins: 8, tone: 84, next: "s4" },
-          { text: "Ask another student to explain it to her instead.", mins: 4, tone: 78, next: "s4" },
-          { text: "'We covered this — see me right after class and we'll go over it.'", mins: 3, tone: 34, next: "s4" }
+          { text: "Explain it again, differently — with a real-world example this time.", mins: 8, tone: 84, sets: { reExplained: true }, next: "s4" },
+          { text: "Ask another student to explain it to her instead.", mins: 4, tone: 78, sets: { peerTaught: true }, next: "s4" },
+          { text: "'We covered this — see me right after class and we'll go over it.'", mins: 3, tone: 34, sets: { deferredReexplain: true }, next: "s4" }
         ] },
       s4: { time: "10:30 AM",
         scene: "A usually punctual student walks in 12 minutes late, no bag, red-eyed. The whole class watches.",
         stat: { label: "Something's wrong", tone: "bad" },
         choices: [
-          { text: "'Come in, catch up.' Pull her aside quietly during the next activity.", mins: 6, tone: 88, next: "s5" },
-          { text: "Follow policy: 'That's a late mark, please sit down.'", mins: 2, tone: 24, next: "s5" },
-          { text: "Skip the moment, teach, catch her at the end of class.", mins: 10, tone: 60, next: "s5" }
+          { text: "'Come in, catch up.' Pull her aside quietly during the next activity.", mins: 6, tone: 88, sets: { gentleOnLate: true }, next: "s5" },
+          { text: "Follow policy: 'That's a late mark, please sit down.'", mins: 2, tone: 24, mark: { id: "policyOnLate", note: "you stamped a late mark on a red-eyed, struggling student in front of everyone" }, next: "s5" },
+          { text: "Skip the moment, teach, catch her at the end of class.", mins: 10, tone: 60, sets: { caughtLater: true }, next: "s5" }
         ] },
       s5: { time: "11:15 AM",
         scene: "You catch her in the corridor after class. Her parents fought again last night, she didn't sleep, and she's holding it together for school. She doesn't want a counselor and doesn't want you to call anyone.",
         stat: { label: "Trust given", tone: "neutral" },
         choices: [
-          { text: "Respect what she asked. Check in on her privately every day this week.", mins: 15, tone: 82, next: "s6" },
-          { text: "Report it to the school counselor anyway. That's the rule.", mins: 10, tone: 64, next: "s6" },
-          { text: "Offer to talk to her homeroom teacher confidentially.", mins: 12, tone: 76, next: "s6" }
+          { text: "Respect what she asked. Check in on her privately every day this week.", mins: 15, tone: 82, sets: { respectedTrust: true }, next: "s6" },
+          { text: "Report it to the school counselor anyway. That's the rule.", mins: 10, tone: 64, sets: { reportedAnyway: true }, next: "s6" },
+          { text: "Offer to talk to her homeroom teacher confidentially.", mins: 12, tone: 76, sets: { loopedHomeroom: true }, next: "s6" }
         ] },
       s6: { time: "12:30 PM",
         scene: "Lunch. You planned to grade 40 tests. Instead a colleague vents about the new admin software, and another drops an unsigned field trip form you haven't reviewed.",
         stat: { label: "Lunch already gone", tone: "bad" },
         choices: [
-          { text: "Eat, read and sign the form, grade tonight instead.", mins: 25, tone: 82 },
-          { text: "Skip lunch, grade during the break.", mins: 40, tone: 50 },
-          { text: "Eat, don't grade, don't sign. Protect your lunch.", mins: 5, tone: 54 }
+          { text: "Eat, read and sign the form, grade tonight instead.", mins: 25, tone: 82, sets: { signedForm: true } },
+          { text: "Skip lunch, grade during the break.", mins: 40, tone: 50, mark: { id: "skippedLunch", note: "you gave up your one break of the day to grade" } },
+          { text: "Eat, don't grade, don't sign. Protect your lunch.", mins: 5, tone: 54, sets: { protectedLunch: true } }
         ],
         next: (flags) => flags.backedColleague ? "s7_ally" : "s7_alone" },
       s7_ally: { time: "1:30 PM",
         scene: "Your co-teacher stops by. 'Principal backed off — I told him you'd come with me. Thank you.' She leaves you a coffee. Meanwhile: your top student is texting under his desk, second time this week.",
         stat: { label: "Small return", tone: "good" },
         choices: [
-          { text: "Take the phone quietly. Tell him to see you after class.", mins: 3, tone: 82, next: "s8" },
-          { text: "Call him out publicly — make an example, especially since he's the top kid.", mins: 2, tone: 26, next: "s8" },
-          { text: "Ignore it for now. Address it privately after class.", mins: 10, tone: 62, next: "s8" }
+          { text: "Take the phone quietly. Tell him to see you after class.", mins: 3, tone: 82, sets: { handledPhonePrivately: true }, next: "s8" },
+          { text: "Call him out publicly — make an example, especially since he's the top kid.", mins: 2, tone: 26, mark: { id: "madeExample", note: "you made a public example of your top student over a phone" }, next: "s8" },
+          { text: "Ignore it for now. Address it privately after class.", mins: 10, tone: 62, sets: { ignoredPhone: true }, next: "s8" }
         ] },
       s7_alone: { time: "1:30 PM",
         scene: "Your top student is texting under his desk — second time this week. He gets top marks without trying. You're already worn out from a morning where you kept your head down.",
         stat: { label: "Discipline call", tone: "neutral" },
         choices: [
-          { text: "Take the phone quietly. Tell him to see you after class.", mins: 3, tone: 82, next: "s8" },
-          { text: "Call him out publicly — make an example, especially since he's the top kid.", mins: 2, tone: 26, next: "s8" },
-          { text: "Ignore it for now. Address it privately after class.", mins: 10, tone: 60, next: "s8" }
+          { text: "Take the phone quietly. Tell him to see you after class.", mins: 3, tone: 82, sets: { handledPhonePrivately: true }, next: "s8" },
+          { text: "Call him out publicly — make an example, especially since he's the top kid.", mins: 2, tone: 26, mark: { id: "madeExample", note: "you made a public example of your top student over a phone" }, next: "s8" },
+          { text: "Ignore it for now. Address it privately after class.", mins: 10, tone: 60, sets: { ignoredPhone: true }, next: "s8" }
         ] },
       s8: { time: "2:30 PM",
         scene: "Free period, 90 minutes. Options: grade 20 tests, prep tomorrow's lesson, or answer 8 unread parent emails.",
         stat: { label: "90 minutes, 3 things", tone: "neutral" },
         choices: [
-          { text: "Prep tomorrow's lesson. Teaching well tomorrow serves 180 kids.", mins: 50, tone: 82, next: "s9" },
-          { text: "Grade 20 tests. Kids and parents want scores.", mins: 60, tone: 60, next: "s9" },
-          { text: "Answer parent emails. Saves you trouble later.", mins: 35, tone: 58, next: "s9" }
+          { text: "Prep tomorrow's lesson. Teaching well tomorrow serves 180 kids.", mins: 50, tone: 82, sets: { preppedLesson: true }, next: "s9" },
+          { text: "Grade 20 tests. Kids and parents want scores.", mins: 60, tone: 60, sets: { gradedTests: true }, next: "s9" },
+          { text: "Answer parent emails. Saves you trouble later.", mins: 35, tone: 58, sets: { clearedEmails: true }, next: "s9" }
         ] },
       s9: { time: "3:30 PM",
         scene: "School's out. 40 tests still to grade. You also promised your own kid you'd be at their football game at 5 — a 25-minute drive.",
         stat: { label: "40 tests, one game", tone: "bad" },
         choices: [
-          { text: "Grade 10 now, drive to the game, finish the rest tonight.", mins: 30, tone: 84, next: "s10" },
-          { text: "Skip the game. Finish grading.", mins: 90, tone: 30, next: "s10" },
-          { text: "Go to the game, grade half-heartedly during it.", mins: 45, tone: 34, next: "s10" }
+          { text: "Grade 10 now, drive to the game, finish the rest tonight.", mins: 30, tone: 84, sets: { splitTheGame: true }, next: "s10" },
+          { text: "Skip the game. Finish grading.", mins: 90, tone: 30, mark: { id: "skippedGame", note: "you missed your own kid's game to finish a stack of grading" }, next: "s10" },
+          { text: "Go to the game, grade half-heartedly during it.", mins: 45, tone: 34, sets: { halfGraded: true }, next: "s10" }
         ] },
+      // Reacts to whether you actually went. Skipping the game at s9 used to
+      // still land you "at the game watching your kid score" — the exact
+      // continuity bug this pass is built to kill.
       s10: { time: "5:15 PM",
-        scene: "At the game, your kid scores a goal — you see it. Between plays, a parent's email pops up, complaining you're 'too harsh in grading.'",
+        scene: (ctx) => ctx.has("skippedGame")
+          ? "You stayed back to grade. Your phone lights up — a clip from the game: your kid scored, then looked to the stands for a face that wasn't there. Under it, a parent's email: you're 'too harsh in grading.'"
+          : "At the game, your kid scores a goal — you see it. Between plays, a parent's email pops up, complaining you're 'too harsh in grading.'",
         stat: { label: "Not now", tone: "neutral" },
-        choices: [
-          { text: "Put the phone away. This is your kid's moment. Reply tonight.", mins: 2, tone: 86, next: "s11" },
-          { text: "Reply now, briefly, to defuse it.", mins: 6, tone: 32, next: "s11" },
-          { text: "Read it, don't reply. Don't let it ruin the evening.", mins: 3, tone: 58, next: "s11" }
-        ] },
+        choices: (ctx) => ctx.has("skippedGame")
+          ? [
+              { text: "Close the laptop. Call your kid right now to hear about the goal.", mins: 10, tone: 84, sets: { calledKid: true }, next: "s11" },
+              { text: "Reply to the parent now, briefly, to defuse it.", mins: 6, tone: 30, mark: { id: "repliedAtGame", note: "you answered a complaining parent instead of calling the kid whose goal you missed" }, next: "s11" },
+              { text: "Keep grading. Deal with all of it later.", mins: 3, tone: 40, sets: { keptGrading: true }, next: "s11" }
+            ]
+          : [
+              { text: "Put the phone away. This is your kid's moment. Reply tonight.", mins: 2, tone: 86, sets: { wasPresent: true }, next: "s11" },
+              { text: "Reply now, briefly, to defuse it.", mins: 6, tone: 32, mark: { id: "repliedAtGame", note: "you answered a complaining parent from the bleachers during your kid's game" }, next: "s11" },
+              { text: "Read it, don't reply. Don't let it ruin the evening.", mins: 3, tone: 58, sets: { readNotReplied: true }, next: "s11" }
+            ] },
       s11: { time: "9:30 PM",
         scene: "Kids asleep. 30 of 40 tests graded, one parent email still to answer. Another parent emails: 'My daughter said your class helped her finally understand math. Thank you.' You save that one.",
         stat: { label: "One good email", tone: "good" },
         choices: [
-          { text: "Answer the difficult parent tonight, briefly. Finish the tests in the morning.", mins: 25, tone: 80, next: "s12" },
-          { text: "Finish the 10 tests. Answer the parent tomorrow when you're less tired.", mins: 60, tone: 76, next: "s12" },
-          { text: "Sleep. Answer everything tomorrow.", mins: 0, tone: 58, next: "s12" }
+          { text: "Answer the difficult parent tonight, briefly. Finish the tests in the morning.", mins: 25, tone: 80, sets: { answeredHardParent: true }, next: "s12" },
+          { text: "Finish the 10 tests. Answer the parent tomorrow when you're less tired.", mins: 60, tone: 76, sets: { finishedTests: true }, next: "s12" },
+          { text: "Sleep. Answer everything tomorrow.", mins: 0, tone: 58, sets: { sleptOnIt: true }, next: "s12" }
         ] },
       s12: { time: "10:45 PM",
-        scene: "Lights off. Tomorrow: a new lesson, a check-in, a reply, unfinished tests. This is Wednesday — 22 more school days this term, each one like this in some shape. Somewhere out there, a kid you taught will remember you as the reason math finally made sense. You don't know who yet. You sleep.",
-        stat: { label: "One day of many", tone: "neutral" },
+        scene: (ctx) => {
+          const held = [];
+          // colleague
+          if (ctx.has("backedColleague")) held.push("a colleague who kept her spine because you offered yours");
+          else if (ctx.has("foldedGrade")) held.push("a grade you told her to cave on");
+          // the struggling student
+          if (ctx.has("policyOnLate")) held.push("a late mark you stamped on a kid who hadn't slept");
+          else if (ctx.has("respectedTrust")) held.push("a kid holding it together at home you quietly check on");
+          else if (ctx.has("reportedAnyway")) held.push("a trust you handed to a counselor against her wishes");
+          // class
+          if (ctx.has("scoldedClass")) held.push("a class you opened on a threat");
+          if (ctx.has("madeExample")) held.push("a top student you called out to make a point");
+          // your own kid
+          if (ctx.has("skippedGame"))
+            held.push(ctx.has("calledKid")
+              ? "your kid's game you missed but called about the second you could"
+              : "your kid's game you traded for a stack of tests");
+          else if (ctx.has("wasPresent")) held.push("your own kid's goal you actually looked up to see");
+          else if (ctx.has("repliedAtGame")) held.push("a parent email you answered from the bleachers");
+
+          const hid = ctx.has("foldedGrade") || ctx.has("scoldedClass") || ctx.has("policyOnLate")
+            || ctx.has("madeExample") || ctx.has("skippedGame") || ctx.has("repliedAtGame");
+          const open = "Lights off. Tomorrow: a new lesson, a check-in, a reply, unfinished tests.";
+          const mid = held.length ? ` Today held ${oxford(held)}.` : "";
+          const line = hid
+            ? " Some of it you'd teach differently if you got the day back."
+            : " You did right by most of the people who needed you today.";
+          const close = " This is Wednesday — 22 more school days this term. Somewhere out there, a kid you taught will remember you as the reason math finally made sense. You don't know who yet. You sleep.";
+          return open + mid + line + close;
+        },
+        stat: (ctx) => {
+          const debts = [
+            ctx.has("foldedGrade"), ctx.has("scoldedClass"), ctx.has("policyOnLate"),
+            ctx.has("madeExample"), ctx.has("skippedGame"), ctx.has("repliedAtGame")
+          ].filter(Boolean).length;
+          return debts >= 3
+            ? { label: "A day that cost a kid", tone: "bad" }
+            : debts === 0
+              ? { label: "A day you'd teach again", tone: "good" }
+              : { label: "One day of many", tone: "neutral" };
+        },
         choices: [] }
     }
   },
@@ -2766,65 +3013,65 @@ const SIM_SCRIPTS = {
         scene: "Last night's training finished — the new program is 6% worse than the one already live. You have no idea why. The team meeting is in 45 minutes and your manager will ask.",
         stat: { label: "Model got worse", tone: "bad" },
         choices: [
-          { text: "Dig into the training records now. 30 min, might spot it before the meeting.", mins: 30, tone: 78, next: "s2_diagnosed" },
-          { text: "Say 'still investigating' at the meeting, look properly after.", mins: 2, tone: 54, next: "s2_blind" },
-          { text: "Compare the two setups side by side. Fastest way to spot the difference.", mins: 15, tone: 86, next: "s2_diagnosed" }
+          { text: "Dig into the training records now. 30 min, might spot it before the meeting.", mins: 30, tone: 78, sets: { diggedEarly: true }, next: "s2_diagnosed" },
+          { text: "Say 'still investigating' at the meeting, look properly after.", mins: 2, tone: 54, mark: { id: "dodgedMeeting", note: "you dodged the meeting with 'still investigating' before you'd even looked" }, next: "s2_blind" },
+          { text: "Compare the two setups side by side. Fastest way to spot the difference.", mins: 15, tone: 86, sets: { comparedSetups: true }, next: "s2_diagnosed" }
         ] },
       s2_diagnosed: { time: "10:30 AM",
         scene: "You walked into the meeting with a theory, and you were right. The new weather data you added is missing 40% of its values for the last month. The program treats missing as zero, which breaks predictions in the rain.",
         stat: { label: "Cause found", tone: "good" },
         choices: [
-          { text: "Drop the weather data for now and train it again.", mins: 25, tone: 58, next: "s3" },
-          { text: "Fill the missing numbers with the monthly average and train it again.", mins: 20, tone: 50, next: "s3" },
-          { text: "Fix where the data comes from first, then train it again.", mins: 75, tone: 88, next: "s3" }
+          { text: "Drop the weather data for now and train it again.", mins: 25, tone: 58, sets: { droppedData: true }, next: "s3" },
+          { text: "Fill the missing numbers with the monthly average and train it again.", mins: 20, tone: 50, sets: { filledAverage: true }, next: "s3" },
+          { text: "Fix where the data comes from first, then train it again.", mins: 75, tone: 88, sets: { fixedSource: true }, next: "s3" }
         ] },
       s2_blind: { time: "10:30 AM",
         scene: "You dodged the meeting with 'still investigating.' Now your manager messages: 'The product manager is asking — what's the story?' You just found it: the new weather data is missing 40% of its values, and the program treats missing as zero.",
         stat: { label: "Answer under pressure", tone: "bad" },
         choices: [
-          { text: "Message your manager the honest cause plus a 4-hour fix timeline.", mins: 10, tone: 88, next: "s3" },
-          { text: "'It was a data issue — fixing now.' Vague, buys time.", mins: 3, tone: 50, next: "s3" },
-          { text: "Drop the weather data quietly, train it again, don't tell anyone yet.", mins: 20, tone: 20, next: "s3" }
+          { text: "Message your manager the honest cause plus a 4-hour fix timeline.", mins: 10, tone: 88, sets: { cameCleanManager: true }, next: "s3" },
+          { text: "'It was a data issue — fixing now.' Vague, buys time.", mins: 3, tone: 50, mark: { id: "vagueToManager", note: "you gave your manager a vague 'data issue' instead of the real cause" }, next: "s3" },
+          { text: "Drop the weather data quietly, train it again, don't tell anyone yet.", mins: 20, tone: 20, mark: { id: "hidTheFix", note: "you quietly dropped the weather data and told no one what had broken" }, next: "s3" }
         ] },
       s3: { time: "11:45 AM",
         scene: "The product manager messages: 'CEO wants a demo of \"how AI is improving delivery\" for investors on Friday.' That's 48 hours away. Your model isn't ready and you have no slides.",
         stat: { label: "Demo in 48h", tone: "bad" },
         choices: [
-          { text: "'The current model is 4 min off — I can show an honest before/after by Friday.'", mins: 10, tone: 86, next: "s4" },
-          { text: "Say yes. Spend tonight making a hand-picked demo look impressive.", mins: 90, tone: 18, next: "s4" },
-          { text: "'I can demo the previous model's wins. The new one isn't ready.'", mins: 8, tone: 80, next: "s4" }
+          { text: "'The current model is 4 min off — I can show an honest before/after by Friday.'", mins: 10, tone: 86, sets: { honestDemo: true }, next: "s4" },
+          { text: "Say yes. Spend tonight making a hand-picked demo look impressive.", mins: 90, tone: 18, mark: { id: "cherryPicked", note: "you cherry-picked a demo to look impressive for investors" }, next: "s4" },
+          { text: "'I can demo the previous model's wins. The new one isn't ready.'", mins: 8, tone: 80, sets: { safeDemo: true }, next: "s4" }
         ] },
       s4: { time: "12:30 PM",
         scene: "You check the training machines. Another team is running a huge job — you're stuck in line for 3 hours. You could bump them (they're just experimenting) or wait.",
         stat: { label: "Stuck in line", tone: "neutral" },
         choices: [
-          { text: "Ask their lead: 'Can I go first? This one affects real customers.'", mins: 5, tone: 86, next: "s5" },
-          { text: "Wait the 3 hours. Use them to write your test properly.", mins: 120, tone: 78, next: "s5" },
-          { text: "Kill their job. Yours affects real users, theirs doesn't.", mins: 10, tone: 20, next: "s5" }
+          { text: "Ask their lead: 'Can I go first? This one affects real customers.'", mins: 5, tone: 86, sets: { askedLead: true }, next: "s5" },
+          { text: "Wait the 3 hours. Use them to write your test properly.", mins: 120, tone: 78, sets: { waitedWroteTests: true }, next: "s5" },
+          { text: "Kill their job. Yours affects real users, theirs doesn't.", mins: 10, tone: 20, mark: { id: "killedTheirJob", note: "you killed another team's training job to jump the line" }, next: "s5" }
         ] },
       s5: { time: "2:00 PM",
         scene: "While waiting, you eyeball the training data. Deliveries in one zip code have times that look impossible — 2 minutes for a 4-mile ride. Someone on the delivery side is faking the numbers.",
         stat: { label: "Bad labels", tone: "bad" },
         choices: [
-          { text: "Filter that zip code out and retrain. Log what you found.", mins: 25, tone: 62, next: "s6" },
-          { text: "Filter it out silently. Not your problem — the delivery team will handle it.", mins: 10, tone: 26, next: "s6" },
+          { text: "Filter that zip code out and retrain. Log what you found.", mins: 25, tone: 62, sets: { loggedBadData: true }, next: "s6" },
+          { text: "Filter it out silently. Not your problem — the delivery team will handle it.", mins: 10, tone: 26, mark: { id: "silentFilter", note: "you quietly filtered faked delivery numbers and left someone else to find the fraud" }, next: "s6" },
           { text: "Message the delivery data lead: 'Seeing something weird — can we talk?'", mins: 20, tone: 86, sets: { flaggedOps: true }, next: "s6" }
         ] },
       s6: { time: "3:15 PM",
         scene: "A junior data scientist messages: 'Quick question — my code's been running for 40 min, is that normal?' It's a five-minute problem for you and she's clearly stuck. Your job is queued.",
         stat: { label: "Small interruption", tone: "neutral" },
         choices: [
-          { text: "Screen share for 10 min and walk through what she's actually doing.", mins: 10, tone: 82, next: "s7" },
-          { text: "Send her a link to the guide. You'll help properly tomorrow.", mins: 2, tone: 56, next: "s7" },
-          { text: "Send a one-line hint: 'You're loading the whole table — just take a piece.'", mins: 4, tone: 84, next: "s7" }
+          { text: "Screen share for 10 min and walk through what she's actually doing.", mins: 10, tone: 82, sets: { mentoredFully: true }, next: "s7" },
+          { text: "Send her a link to the guide. You'll help properly tomorrow.", mins: 2, tone: 56, sets: { deferredJunior: true }, next: "s7" },
+          { text: "Send a one-line hint: 'You're loading the whole table — just take a piece.'", mins: 4, tone: 84, sets: { quickHint: true }, next: "s7" }
         ] },
       s7: { time: "4:30 PM",
         scene: "Training finishes. The new program is 2.8 min off — a real improvement. But break the numbers down and predictions are 30% worse for deliveries after 10 PM. Late night is a small group of users. Nobody would notice.",
         stat: { label: "Hidden downgrade", tone: "bad" },
         choices: [
-          { text: "Launch it. The overall number is what the bosses track.", mins: 5, tone: 22, next: "s8" },
-          { text: "Don't launch. Look into the late-night group first, even if it takes 2 more days.", mins: 120, tone: 78, next: "s8" },
-          { text: "Launch it behind a switch — old program at night, new one for the rest.", mins: 25, tone: 88, next: "s8" }
+          { text: "Launch it. The overall number is what the bosses track.", mins: 5, tone: 22, mark: { id: "shippedHiddenDowngrade", note: "you shipped a model 30% worse for late-night users because no boss tracks that number" }, next: "s8" },
+          { text: "Don't launch. Look into the late-night group first, even if it takes 2 more days.", mins: 120, tone: 78, sets: { protectedNightUsers: true }, next: "s8" },
+          { text: "Launch it behind a switch — old program at night, new one for the rest.", mins: 25, tone: 88, sets: { switchedNight: true }, next: "s8" }
         ] },
       s8: { time: "5:45 PM",
         scene: "Late night has fewer riders, so the predictions are just less reliable. Fixing it properly means collecting more data or building a separate model. Neither happens today.",
