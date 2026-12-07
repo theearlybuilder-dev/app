@@ -11403,10 +11403,10 @@ const CHECKOUT_LABEL = {
 };
 
 // Feature flag — the "Include your Compass report" add-on is fully wired on the
-// backend (pricing bundle, create-order, verify grant, coupon), but kept OUT of
-// the UI until the report's entry flow (2 sims gated by the 5 assessment
-// quizzes) is settled. Flip to true to show the toggle in checkout again.
-const REPORT_ADDON_UI = false;
+// backend (pricing bundle, create-order, verify grant, coupon). The report's
+// entry flow is now settled (report unlocks on the 5 quizzes; sims optional),
+// so the add-on is live in checkout again.
+const REPORT_ADDON_UI = true;
 
 function reportOwned() {
   return !!(state.entitlements && state.entitlements.report);
