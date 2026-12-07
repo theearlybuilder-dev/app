@@ -11879,6 +11879,20 @@ async function generateReport() {
     render();
     return;
   }
+  // PAYWALL — the report is a paid product. Never build it without an
+  // entitlement, or finishing the 5 quizzes would hand it over for free.
+  // Entitlements load async, so for a potentially-paid user refresh once
+  // before deciding, then send anyone still unpaid to the buy screen.
+  if (!reportOwned()) {
+    try { await refreshEntitlements(); } catch (e) {}
+  }
+  if (!reportOwned()) {
+    state.reportError = null;
+    state.reportLoading = false;
+    state.screen = 'report';
+    render();
+    return;
+  }
   state.reportLoading = true;
   state.reportError = null;
   render();
