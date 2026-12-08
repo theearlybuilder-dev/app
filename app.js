@@ -8391,7 +8391,7 @@ function fullProfileText() {
 // TOP NAV
 // ============================================================
 // Authed "hub" screens get the left sidebar chrome instead of the top bar.
-const SIDEBAR_SCREENS = new Set(["dashboard", "careers", "sim", "report", "compare", "verdict", "quiz-result"]);
+const SIDEBAR_SCREENS = new Set(["dashboard", "careers", "sim", "report", "compare", "verdict", "quiz-result", "sim-feedback"]);
 
 function renderNav() {
   const u = state.user;
@@ -9726,6 +9726,45 @@ function timeToleranceCopy(tolerance) {
 // ============================================================
 // VERDICT
 // ============================================================
+function renderSimFeedback() {
+  const lv = state.lastVerdict;
+  if (!lv) return renderDashboard();
+  return `
+    ${renderNav()}
+    <div class="container" style="max-width:720px;">
+      <div class="mono" style="font-size:11.5px;color:var(--faint);letter-spacing:.16em;margin-bottom:18px;text-transform:uppercase;text-align:center;">
+        Sim complete · ${esc(lv.career)}
+      </div>
+      <h1 style="font-family:var(--font-sans);font-weight:700;letter-spacing:-0.02em;font-size:clamp(28px,4vw,38px);line-height:1.15;text-align:center;margin:0 0 10px;">
+        Before the verdict — how was the sim?
+      </h1>
+      <p style="text-align:center;color:var(--sub);font-size:15px;line-height:1.55;margin:0 auto 24px;max-width:520px;">
+        Quick rating + an optional note. We read every one — it's how the sims get better.
+      </p>
+
+      <div class="card mb-lg" style="padding:12px;">
+        <iframe
+          id="JotFormIFrame-263410236677054"
+          title="Sim feedback"
+          allowtransparency="true"
+          allow="geolocation; microphone; camera; fullscreen; payment"
+          src="https://form.jotform.com/263410236677054"
+          frameborder="0"
+          style="width:100%;height:620px;border:none;border-radius:10px;background:transparent;display:block;"
+          scrolling="auto"
+        ></iframe>
+      </div>
+
+      <div class="row" style="justify-content:center;padding-top:16px;">
+        <button class="btn btn-primary" data-action="go" data-screen="verdict">Continue to verdict →</button>
+      </div>
+      <p style="text-align:center;color:var(--faint);font-size:12.5px;margin-top:14px;">
+        Didn't fill it in? That's fine — hit continue.
+      </p>
+    </div>
+  `;
+}
+
 function renderVerdict() {
   const lv = state.lastVerdict;
   if (!lv) return renderDashboard();
@@ -10901,7 +10940,7 @@ function render(preserveScroll = false) {
   let html;
   let includeFooter = true;
   // Guard: authed-only screens must not render without a valid session.
-  const AUTHED_ONLY = ["dashboard", "quiz", "quiz-result", "careers", "sim", "verdict", "report", "compare", "welcome"];
+  const AUTHED_ONLY = ["dashboard", "quiz", "quiz-result", "careers", "sim", "sim-feedback", "verdict", "report", "compare", "welcome"];
   if (!state.user && AUTHED_ONLY.includes(state.screen)) { state.screen = "login"; }
   if (state.screen === "landing") { html = renderLanding(); }
   else if (state.screen === "login") { html = renderLogin(); includeFooter = false; }
@@ -10911,6 +10950,7 @@ function render(preserveScroll = false) {
   else if (state.screen === "quiz-result") html = renderQuizResult();
   else if (state.screen === "careers") html = renderCareers();
   else if (state.screen === "sim") html = renderSim();
+  else if (state.screen === "sim-feedback") html = renderSimFeedback();
   else if (state.screen === "verdict") html = renderVerdict();
   else if (state.screen === "report") html = renderReport();
   else if (state.screen === "checkout") html = renderCheckout();
@@ -11842,7 +11882,7 @@ async function finishSim() {
   // Report references simInsights and Compare references all sims — new sim = stale
   state.report = null;
   state.compareResult = null;
-  state.screen = "verdict";
+  state.screen = "sim-feedback";
   advanceOnboarding();
   render();
   // Write to localStorage FIRST so the sim survives even if the user isn't
