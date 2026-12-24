@@ -285,17 +285,18 @@ async function auEnterIfVerified() {
 }
 
 // Back from Firebase's "email verified" or "password changed" page. boot()
-// calls this before the first render. The same browser still has the session
-// and goes straight in; any other one is asked to sign in.
+// calls this before the first render. It returns true after a verification, so
+// boot() can let them straight in if this browser still has the session. Any
+// other browser asks them to sign in.
 function auReturn() {
   const from = new URLSearchParams(location.search).get("auth");
-  if (from !== "verified" && from !== "reset") return;
+  if (from !== "verified" && from !== "reset") return false;
   history.replaceState({}, document.title, location.origin + location.pathname);
-  if (state.user) return;
+  if (state.user) return false;
   state.screen = "login";
   state.authMode = "signin";
   state.authNotice = from === "verified" ? "Email verified. Sign in to get started." : "If you changed your password, sign in with the new one.";
-  if (from === "verified") addEventListener("load", async () => { await window.EB?.ready; auEnterIfVerified(); }, { once: true });
+  return from === "verified";
 }
 
 function auTogglePassword(btn) {

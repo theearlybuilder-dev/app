@@ -47,7 +47,10 @@ body[data-chrome="desk"] {
 .db-wrap { position: relative; width: min(1240px, 100% - var(--pad) * 2); margin-inline: auto; }
 
 /* ---------- top bar and tabs ---------- */
-.db-top { position: relative; z-index: 30; display: flex; align-items: center; justify-content: space-between; min-height: 58px; margin: 20px 24px 0 32px; }
+/* The bar sits over the tabs so the account menu can open above them. Its empty
+   middle has to let clicks through, or the tabs can't be pressed. */
+.db-top { position: relative; z-index: 30; display: flex; align-items: center; justify-content: space-between; min-height: 58px; margin: 20px 24px 0 32px; pointer-events: none; }
+.db-top > * { pointer-events: auto; }
 .db-tabs {
   position: sticky;
   z-index: 25;

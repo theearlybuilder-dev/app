@@ -12,7 +12,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Molle:ital@1&text=Early%20Builder&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css?v=112" />
   <link rel="stylesheet" href="landing.css?v=5" />
-  <link rel="stylesheet" href="dashboard.css?v=1" />
+  <link rel="stylesheet" href="dashboard.css?v=2" />
   <link rel="stylesheet" href="auth.css?v=1" />
   <link rel="stylesheet" href="legal.css?v=1" />
 </head>
@@ -29,7 +29,7 @@
       signInWithRedirect, getRedirectResult
     } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-auth.js";
     import {
-      getFirestore, doc, getDoc, setDoc, serverTimestamp
+      getFirestore, doc, getDoc, setDoc, runTransaction, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js";
 
     const firebaseConfig = {
@@ -239,28 +239,36 @@
         }
       },
 
-      async saveData(patch) {
+      // Reads the account's latest copy and writes back what merge() makes of it,
+      // as one step. If another device saves in between, Firestore runs it again,
+      // so the two can't overwrite each other. mergeFields swaps each field whole:
+      // a plain merge would leave old answers behind after a retake.
+      async saveData(merge) {
         const u = auth.currentUser || currentUser;
         if (!u) return { ok: false, error: "not signed in" };
+        const ref = doc(db, "users", u.uid);
         try {
-          await setDoc(doc(db, "users", u.uid), {
-            ...patch,
-            updatedAt: serverTimestamp(),
-          }, { merge: true });
-          return { ok: true };
+          const data = await runTransaction(db, async (tx) => {
+            const snap = await tx.get(ref);
+            const next = merge(snap.exists() ? snap.data() : null);
+            tx.set(ref, { ...next, updatedAt: serverTimestamp() }, { mergeFields: [...Object.keys(next), "updatedAt"] });
+            return next;
+          });
+          return { ok: true, data };
         } catch (err) {
           console.warn("[EB.saveData]", err);
           return { ok: false, error: friendlyError(err) };
         }
       },
     };
+    window.dispatchEvent(new Event("eb-loaded")); // boot() in app.js is waiting for this
   </script>
 
   <script src="landing.js?v=8"></script>
   <script src="dashboard.js?v=2"></script>
-  <script src="auth.js?v=1"></script>
+  <script src="auth.js?v=2"></script>
   <script src="legal.js?v=1"></script>
-  <script src="app.js?v=152"></script>
+  <script src="app.js?v=153"></script>
 
   <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
   <script src="payments.js?v=4"></script>

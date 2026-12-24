@@ -7504,6 +7504,7 @@ function buildLocalReport() {
 
   return {
     schemaVersion: REPORT_SCHEMA_VERSION,
+    generatedAt: new Date().toISOString(),
     headline: generateHeadline(dims),
     profile: generateProfile(dims),
     compass: buildCompass(dims),
@@ -8100,6 +8101,9 @@ const state = {
   // The one sim the user got free (their first completed one). Locked in once
   // set; everything else then needs a purchase. Persisted + synced.
   freeSimId: store.get(dataKey("freeSim", _initEmail), null),
+  // When each quiz was last answered or restarted, and when the hidden careers
+  // were last brought back, so mergeProgress() can tell which copy is newer.
+  progressMeta: store.get(dataKey("progressMeta", _initEmail), {}),
   buyModal: null,             // ephemeral: active buy-modal state
 };
 
@@ -8131,113 +8135,176 @@ function persist() {
   store.set(dataKey("report", email), state.report);
   store.set(dataKey("dismissed", email), state.dismissedCareers);
   store.set(dataKey("freeSim", email), state.freeSimId);
+  store.set(dataKey("progressMeta", email), state.progressMeta);
   store.set("cc_onboarded", state.onboarded);
   store.set("cc_onboardingPath", state.onboardingPath);
   store.set("cc_onboardingStep", state.onboardingStep);
   scheduleCloudSync();
 }
 
-// Debounced Firestore sync. Triggers 1.5s after the last state change so a
-// burst of edits (e.g. answering quiz questions rapidly) collapses into a
-// single write, staying well within the free-tier quota. Milestone moments
-// (finishing a sim, completing a quiz, generating a report) additionally
-// call flushCloudSync() to bypass the debounce — losing a sim because the
-// user closed the tab within 1.5s is not acceptable.
+// ============================================================
+// CLOUD SYNC
+// The account keeps a copy of someone's progress in Firestore and each browser
+// keeps one in localStorage. Either can be ahead: work done offline, a save that
+// failed, another device. So neither ever replaces the other. Every load and
+// every save goes through mergeProgress(), which keeps the newest of each thing.
+// ============================================================
 let _cloudSyncTimer = null;
-// Cloud writes use setDoc(merge:true), which REPLACES array fields (completedSims,
-// etc.) wholesale rather than merging them. So ANY sync fired while state is empty
-// — e.g. a cold return where loadData() blipped and left completedSims = [] — would
-// overwrite the user's real cloud array with []. That is how FINISHED sims were
-// vanishing after "logging off for a while": not a failed save, a destructive one.
-// Guard: never write to the cloud until a load has actually SUCCEEDED (or the
-// account was just created). Until then persist() still saves to localStorage, and
-// the next successful load merges that local work back up — so nothing is lost and
-// nothing good is ever clobbered.
-let _cloudHydrated = false;
-function markCloudHydrated() { _cloudHydrated = true; }
-function _syncPayload() {
-  return {
+let _syncUid = null;     // the Firebase account the progress in `state` belongs to
+let _syncedCopy = null;  // what the account was last known to hold, so idle redraws don't save
+let _saveFails = 0;
+let _lastPull = 0;
+
+function localProgress() {
+  // The round trip drops undefined values, which Firestore refuses, and keeps
+  // this copy still while the save is in flight.
+  return JSON.parse(JSON.stringify({
     profile: state.user || null,
     quizAnswers: state.quizAnswers,
     completedSims: state.completedSims,
     report: state.report,
     dismissedCareers: state.dismissedCareers,
+    freeSimId: state.freeSimId,
+    progressMeta: state.progressMeta,
     onboarded: state.onboarded,
     onboardingPath: state.onboardingPath,
     onboardingStep: state.onboardingStep,
-    freeSimId: state.freeSimId,
-  };
-}
-function scheduleCloudSync() {
-  if (!window.EB || !window.EB.currentUser || !window.EB.currentUser()) return;
-  // Don't risk clobbering good cloud data with an unhydrated (empty) state.
-  if (!_cloudHydrated) return;
-  if (_cloudSyncTimer) clearTimeout(_cloudSyncTimer);
-  _cloudSyncTimer = setTimeout(() => {
-    _cloudSyncTimer = null;
-    _doCloudSave(_syncPayload());
-  }, 1500);
-}
-async function flushCloudSync() {
-  if (!window.EB || !window.EB.currentUser || !window.EB.currentUser()) return { ok: false, error: "no user" };
-  if (!_cloudHydrated) return { ok: false, error: "not hydrated" };
-  if (_cloudSyncTimer) { clearTimeout(_cloudSyncTimer); _cloudSyncTimer = null; }
-  return _doCloudSave(_syncPayload());
-}
-async function _doCloudSave(payload) {
-  try {
-    const res = await window.EB.saveData(payload);
-    if (!res || !res.ok) {
-      console.error("[cloud-sync] saveData failed", res && res.error);
-      showNote("Couldn't save your progress to the cloud — try again in a moment.");
-    }
-    return res;
-  } catch (err) {
-    console.error("[cloud-sync] threw", err);
-    showNote("Couldn't save your progress to the cloud — try again in a moment.");
-    return { ok: false, error: String(err) };
-  }
+  }));
 }
 
-// Merge cloud + local data on hydrate. `[]` and `{}` are truthy so the old
-// `cloud.completedSims || state.completedSims` pattern silently wiped local
-// data whenever cloud came back empty (fresh device, blip during first sync).
-// Merge instead: cloud wins on conflict for the same career/quiz key, but any
-// local-only entry survives. This is how a sim finished offline (or in the
-// 1.5s debounce window before a close) still makes it back to the user.
-function mergeCompletedSims(cloud, local) {
-  const cloudArr = Array.isArray(cloud) ? cloud : [];
-  const localArr = Array.isArray(local) ? local : [];
-  const byCareer = new Map();
-  // Insert local first so cloud overwrites on the same career; but if local's
-  // date is newer than cloud's for the same career, prefer local (recent work
-  // that hadn't synced yet).
-  for (const s of localArr) if (s && s.career) byCareer.set(s.career, s);
-  for (const s of cloudArr) {
-    if (!s || !s.career) continue;
-    const existing = byCareer.get(s.career);
-    if (!existing || new Date(s.date || 0) >= new Date(existing.date || 0)) {
-      byCareer.set(s.career, s);
-    }
-  }
-  return [...byCareer.values()];
+// What this browser has saved for an account that isn't open yet.
+function storedProgress(email) {
+  return {
+    quizAnswers: store.get(dataKey("quizAnswers", email), {}),
+    completedSims: store.get(dataKey("sims", email), []),
+    report: loadReport(email),
+    dismissedCareers: store.get(dataKey("dismissed", email), []),
+    freeSimId: store.get(dataKey("freeSim", email), null),
+    progressMeta: store.get(dataKey("progressMeta", email), {}),
+  };
 }
-function mergeQuizAnswers(cloud, local) {
-  const out = { ...(local || {}) };
-  for (const k of Object.keys(cloud || {})) {
-    const cAns = cloud[k] || {};
-    const lAns = out[k] || {};
-    out[k] = { ...lAns, ...cAns }; // cloud wins per-question
+
+function applyProgress({ profile, ...rest }) {
+  Object.assign(state, rest, { user: profile });
+}
+
+// kind is "at" for an answer, "reset" for starting over.
+function stampProgress(key, kind) {
+  state.progressMeta = { ...state.progressMeta, [key]: { ...state.progressMeta[key], [kind]: new Date().toISOString() } };
+}
+
+function mergeProgress(cloud, local) {
+  const a = cloud || {}, b = local || {};
+  const metaA = a.progressMeta || {}, metaB = b.progressMeta || {}, progressMeta = {};
+  // Each part has the same two rules. Whoever started over most recently wins
+  // outright, so a retake isn't undone by old answers. Otherwise both are kept.
+  const merge = (key, inA, inB, both) => {
+    const ma = metaA[key] || {}, mb = metaB[key] || {}, resetA = ma.reset || "", resetB = mb.reset || "";
+    const aIsNewer = (ma.at || "") > (mb.at || "");
+    if (metaA[key] || metaB[key]) progressMeta[key] = resetA > resetB ? ma : resetB > resetA ? mb : aIsNewer ? ma : mb;
+    return resetA > resetB ? inA : resetB > resetA ? inB : both(aIsNewer);
+  };
+
+  const quizAnswers = {};
+  for (const key of new Set([...Object.keys(a.quizAnswers || {}), ...Object.keys(b.quizAnswers || {})])) {
+    const inA = a.quizAnswers?.[key] || {}, inB = b.quizAnswers?.[key] || {};
+    quizAnswers[key] = merge(key, inA, inB, (aIsNewer) => aIsNewer ? { ...inB, ...inA } : { ...inA, ...inB });
   }
+  const hiddenA = a.dismissedCareers || [], hiddenB = b.dismissedCareers || [];
+  const out = {
+    profile: a.profile || b.profile || null,
+    quizAnswers,
+    completedSims: mergeCompletedSims(a.completedSims, b.completedSims),
+    dismissedCareers: merge("dismissed", hiddenA, hiddenB, () => [...new Set([...hiddenA, ...hiddenB])]),
+    freeSimId: a.freeSimId || b.freeSimId || null,
+    progressMeta,
+    onboarded: cloud ? inferOnboardedFromCloud(cloud) || !!b.onboarded : b.onboarded ?? true,
+    onboardingPath: b.onboardingPath ?? a.onboardingPath ?? null,
+    onboardingStep: b.onboardingStep ?? a.onboardingStep ?? 0,
+  };
+  // A report only counts if it was written from exactly what we ended up with.
+  // Otherwise it's stale, and the report screen writes a new one.
+  const basis = (p) => JSON.stringify([
+    QUIZZES.map(q => q.items.map((_, i) => p.quizAnswers?.[q.key]?.[i] ?? null)),
+    (p.completedSims || []).map(x => `${x.career} ${x.date}`).sort(),
+    [...(p.dismissedCareers || [])].sort(),
+  ]);
+  const want = basis(out);
+  out.report = [b, a]
+    .filter(p => p.report?.schemaVersion === REPORT_SCHEMA_VERSION && basis(p) === want)
+    .map(p => p.report)
+    .sort((x, y) => (y.generatedAt || "").localeCompare(x.generatedAt || ""))[0] || null;
   return out;
 }
 
-// Called on successful login — swap current data with the user's saved data
-function loadAccountData(email) {
-  state.quizAnswers = store.get(dataKey("quizAnswers", email), {});
-  state.completedSims = store.get(dataKey("sims", email), []);
-  state.report = loadReport(email);
-  state.dismissedCareers = store.get(dataKey("dismissed", email), []);
+// One entry per career. A replayed sim replaces the older run.
+function mergeCompletedSims(cloud, local) {
+  const byCareer = new Map();
+  for (const s of [...(local || []), ...(cloud || [])]) {
+    if (!s || !s.career) continue;
+    const seen = byCareer.get(s.career);
+    if (!seen || new Date(s.date || 0) >= new Date(seen.date || 0)) byCareer.set(s.career, s);
+  }
+  return [...byCareer.values()];
+}
+
+// Waits 1.5s after the last change so a burst of quiz answers is one save.
+// Milestones (a finished sim, quiz or report) call flushCloudSync() directly.
+function scheduleCloudSync() {
+  if (!_syncUid) return;
+  clearTimeout(_cloudSyncTimer);
+  _cloudSyncTimer = setTimeout(flushCloudSync, 1500);
+}
+async function flushCloudSync() {
+  clearTimeout(_cloudSyncTimer);
+  _cloudSyncTimer = null;
+  const uid = _syncUid;
+  if (!uid || window.EB?.currentUser()?.uid !== uid) return { ok: false, error: "no user" };
+  const mine = localProgress(), copy = JSON.stringify(mine);
+  if (copy === _syncedCopy) return { ok: true };
+  if (navigator.onLine === false) return { ok: false, error: "offline" }; // the "online" listener tries again
+  let res;
+  try { res = await window.EB.saveData((cloud) => mergeProgress(cloud, mine)); }
+  catch (err) { res = { ok: false, error: String(err) }; }
+  if (_syncUid !== uid) return res; // signed out while it was saving
+  if (!res.ok) {
+    console.error("[cloud-sync] save failed", res.error);
+    if (!_saveFails++) showNote("Couldn't save to your account just now. It's safe in this browser, and we'll keep trying.");
+    _cloudSyncTimer = setTimeout(flushCloudSync, Math.min(300, 10 * 2 ** _saveFails) * 1000);
+    return res;
+  }
+  _saveFails = 0;
+  // Take in whatever another device had added. Anything done here while this was
+  // saving is newer, so it stays and goes up next time.
+  const changedSince = JSON.stringify(localProgress()) !== copy;
+  applyProgress(mergeProgress(res.data, localProgress()));
+  if (!changedSince) _syncedCopy = JSON.stringify(localProgress());
+  persist();
+  return res;
+}
+
+// Brings in work done on other devices.
+async function pullCloud() {
+  const uid = _syncUid;
+  if (!uid) return;
+  _lastPull = Date.now();
+  const cloud = await window.EB.loadData();
+  if (_syncUid !== uid) return;
+  if (cloud) applyProgress(mergeProgress(cloud, localProgress()));
+  // Never redraw under someone who is mid-quiz or mid-simulation.
+  if (DESK_SCREENS.has(state.screen) && state.screen !== "checkout") render(true);
+  else persist();
+  flushCloudSync(); // send up anything only this browser had, without the wait
+}
+
+// Everything in memory belongs to the account that was open. Its saved copy
+// stays in this browser and merges back in at the next sign-in.
+function clearSession() {
+  clearTimeout(_cloudSyncTimer);
+  _cloudSyncTimer = null;
+  _syncUid = _syncedCopy = null;
+  _saveFails = 0;
+  applyProgress({ ...storedProgress(null), freeSimId: null, profile: null, onboarded: true, onboardingPath: null, onboardingStep: 0 });
 }
 
 // Fire-and-forget telemetry ping. Silently ignored if the network is down or
@@ -8374,7 +8441,6 @@ function fullProfileText() {
 // The sim keeps the left sidebar instead of the top bar. The dashboard and its
 // tabs (DESK_SCREENS) bring their own shell from dashboard.js.
 const SIDEBAR_SCREENS = new Set(["sim", "sim-feedback"]);
-const isHubScreen = (screen) => SIDEBAR_SCREENS.has(screen) || DESK_SCREENS.has(screen);
 
 function renderNav() {
   const u = state.user;
@@ -9152,6 +9218,7 @@ function quizAnswer(value) {
   const cur = state.quizAnswers[key] || {};
   const previousAnswer = cur[state.currentQuizIdx];
   state.quizAnswers[key] = { ...cur, [state.currentQuizIdx]: val };
+  stampProgress(key, "at");
   // If an existing answer just changed, the cached report is stale
   if (previousAnswer !== undefined && previousAnswer !== val) {
     state.report = null;
@@ -10094,41 +10161,14 @@ async function finishSignIn({ profile, isNew, grade = "10", provider }) {
     provider,
   } : null);
   const cloud = await window.EB.loadData();
-  if (cloud) {
-    state.user = cloud.profile || fallbackProfile;
-    // Merge cloud with any local-namespaced data for this email. Cloud
-    // may be empty on a fresh device or if the last write blipped, in
-    // which case anything still in this browser's localStorage under
-    // cc_u:{email}:* must survive.
-    const email = state.user?.email || fbUser?.email || null;
-    const localQ = store.get(dataKey("quizAnswers", email), {});
-    const localS = store.get(dataKey("sims", email), []);
-    const localD = store.get(dataKey("dismissed", email), []);
-    state.quizAnswers = mergeQuizAnswers(cloud.quizAnswers, localQ);
-    state.completedSims = mergeCompletedSims(cloud.completedSims, localS);
-    state.report = (cloud.report && cloud.report.schemaVersion === REPORT_SCHEMA_VERSION)
-      ? cloud.report
-      : loadReport(email);
-    const cloudD = Array.isArray(cloud.dismissedCareers) ? cloud.dismissedCareers : [];
-    state.dismissedCareers = cloudD.length ? cloudD : localD;
-    state.onboarded = inferOnboardedFromCloud(cloud);
-    state.onboardingPath = cloud.onboardingPath || null;
-    state.onboardingStep = typeof cloud.onboardingStep === "number" ? cloud.onboardingStep : 0;
-    // Load succeeded — safe to sync to the cloud from here on.
-    markCloudHydrated();
-    const localHadExtra =
-      state.completedSims.length > ((cloud.completedSims || []).length) ||
-      Object.keys(state.quizAnswers).length > Object.keys(cloud.quizAnswers || {}).length;
-    if (localHadExtra) flushCloudSync();
-  } else {
-    // Cloud read failed right after sign-in — keep cloud sync paused
-    // (not hydrated) so we never overwrite real data with empty state.
-    state.user = fallbackProfile;
-  }
+  const email = cloud?.profile?.email || fallbackProfile?.email || null;
+  applyProgress(mergeProgress(cloud, { ...storedProgress(email), profile: fallbackProfile }));
   if (!state.user) {
     console.error("[sign-in] no profile after sign-in", { provider, hasFbUser: !!fbUser });
     return "You're signed in, but we couldn't load your profile. Try refreshing.";
   }
+  _syncUid = window.EB.currentUser()?.uid || null;
+  _lastPull = Date.now();
   state.authSent = null;
   state.authNotice = null;
   // A password account's profile is saved at sign-up, before they've been let
@@ -10142,6 +10182,7 @@ async function finishSignIn({ profile, isNew, grade = "10", provider }) {
   } else {
     go("dashboard");
   }
+  flushCloudSync(); // send up anything only this browser had, without the wait
   return "";
 }
 
@@ -10172,23 +10213,8 @@ document.addEventListener("click", (e) => {
   else if (action === "logout") {
     // Save this user's data under their namespace before clearing state
     persist();
-    if (window.EB) { try { window.EB.signOut(); } catch {} }
-    // Signing out ends the hydrated session: cancel any pending debounced sync
-    // (its payload would be built AFTER the reset below, i.e. empty) and require
-    // the next account to re-load before it may write. The data just saved by
-    // persist() lives in this user's namespaced localStorage and merges back up
-    // on their next sign-in.
-    if (_cloudSyncTimer) { clearTimeout(_cloudSyncTimer); _cloudSyncTimer = null; }
-    _cloudHydrated = false;
-    state.user = null;
-    // Reset in-memory state to what the guest would see
-    state.quizAnswers = store.get(dataKey("quizAnswers", null), {});
-    state.completedSims = store.get(dataKey("sims", null), []);
-    state.report = loadReport(null);
-    state.dismissedCareers = store.get(dataKey("dismissed", null), []);
-    state.onboarded = true;
-    state.onboardingPath = null;
-    state.onboardingStep = 0;
+    window.EB?.signOut(); // if Firebase hasn't loaded yet, boot() does this
+    clearSession();
     go("landing");
   }
   else if (action === "toggle-theme") { state.dark = !state.dark; render(true); }
@@ -10278,6 +10304,7 @@ document.addEventListener("click", (e) => {
   else if (action === "retake-quiz") {
     const key = btn.dataset.key;
     state.quizAnswers = { ...state.quizAnswers, [key]: {} };
+    stampProgress(key, "reset");
     // Retaking a quiz means the report is stale
     state.report = null;
     // Persist the cleared state (this path used to rely on go(), which doesn't
@@ -10377,6 +10404,7 @@ document.addEventListener("click", (e) => {
   }
   else if (action === "restore-dismissed") {
     state.dismissedCareers = [];
+    stampProgress("dismissed", "reset");
     state.report = buildLocalReport();
     persist();
     render();
@@ -10434,134 +10462,64 @@ document.addEventListener("keydown", (e) => {
 // BOOT
 // ============================================================
 (async function boot() {
-  auReturn(); // back from a "verified" or "password changed" page?
-  // If Firebase is present, wait for it to tell us whether the user is
-  // already signed in. If they are, pull their data from Firestore before
-  // the first render so the dashboard shows real data, not a flash of
-  // guest state.
-  if (window.EB && window.EB.ready) {
-    try {
-      await window.EB.ready;
-      // Wait for any in-flight Google redirect sign-in to finish writing the
-      // Firestore doc — otherwise consumePendingGoogleRedirect() races the
-      // async ensureUserDoc() call and returns null, and the new-user branch
-      // below (welcome screen) never fires.
-      if (window.EB.googleRedirectReady) {
-        try { await window.EB.googleRedirectReady; } catch {}
+  const justVerified = auReturn(); // back from a "verified" or "password changed" page?
+  const opened = !!state.user;
+  render(); // straight away, from this browser's copy
+
+  // window.EB comes from the module in index.html, which always runs after plain
+  // scripts like this one, so it's never here yet. The module says when it is. If
+  // Firebase can't load, the app carries on with this browser's copy.
+  if (!window.EB) await new Promise(r => window.addEventListener("eb-loaded", r, { once: true }));
+  try {
+    await window.EB.ready;
+    await window.EB.googleRedirectReady;
+    const fbUser = window.EB.currentUser(), redirect = window.EB.consumePendingGoogleRedirect();
+    if (_syncUid) return; // they signed in while we were waiting
+    if (opened && !state.user) { window.EB.signOut(); return; } // or signed out
+
+    if (!fbUser) {
+      if (!state.user) return;
+      // This browser remembers an account that Firebase no longer has open, so
+      // nothing they do would be saved. Ask them to sign in again.
+      persist();
+      clearSession();
+      if (state.screen !== "landing" && !Object.hasOwn(LEGAL, state.screen)) {
+        state.screen = "login";
+        state.authMode = "signin";
+        state.authNotice = "You've been signed out. Sign in to pick up where you left off.";
       }
-      const fbUser = window.EB.currentUser();
-      const googleRedirect = window.EB.consumePendingGoogleRedirect
-        ? window.EB.consumePendingGoogleRedirect()
-        : null;
-      if (fbUser && !fbUser.emailVerified) {
-        // Signed in but never confirmed their email — don't let them in. Sign
-        // out and fall back to the landing/login screen. (Google sign-ins come
-        // back emailVerified, so this only ever catches email/password accounts
-        // that skipped the verification link.)
-        try { await window.EB.signOut(); } catch {}
-        state.user = null;
-        if (isHubScreen(state.screen)) state.screen = "landing";
-      } else if (fbUser) {
-        // If the cached entitlements belonged to a DIFFERENT account, drop them
-        // so we don't briefly show someone else's unlocks before the fetch.
-        try { const _c = store.get('eb_ent_cache', null); if (_c && _c.uid && _c.uid !== fbUser.uid) state.entitlements = { report: false, allSims: false, sims: [] }; } catch (e) {}
-        // Load paid unlocks as soon as we know who the user is — independent of
-        // the cloud-data load below — so a reload reliably restores entitlements
-        // even if the Firestore read blips or returns nothing.
-        loadEntitlements(fbUser.uid);
-        const cloud = await window.EB.loadData();
-        if (cloud) {
-          state.user = cloud.profile || state.user || {
-            name: fbUser.displayName || (fbUser.email || "").split("@")[0],
-            email: fbUser.email,
-            grade: "10",
-            joined: new Date().toISOString(),
-          };
-          // Merge instead of clobber — cloud may have empty arrays if it's a
-          // fresh device or the last write blipped, in which case any local
-          // progress in this browser should survive and be synced back up.
-          // Pull this browser's email-namespaced localStorage into the merge,
-          // not just the in-memory (guest) state. This is the returning-user
-          // path ("logged off for a while, came back"), so it must recover any
-          // answer/sim that reached localStorage but whose cloud write hadn't
-          // confirmed yet — exactly what the sign-in paths already do.
-          const _email = state.user?.email || fbUser?.email || null;
-          const _localQ = store.get(dataKey("quizAnswers", _email), {});
-          const _localS = store.get(dataKey("sims", _email), []);
-          const _localD = store.get(dataKey("dismissed", _email), []);
-          state.quizAnswers = mergeQuizAnswers(cloud.quizAnswers, mergeQuizAnswers(_localQ, state.quizAnswers));
-          state.completedSims = mergeCompletedSims(cloud.completedSims, mergeCompletedSims(_localS, state.completedSims));
-          state.report = (cloud.report && cloud.report.schemaVersion === REPORT_SCHEMA_VERSION) ? cloud.report : state.report;
-          const _cloudD = Array.isArray(cloud.dismissedCareers) ? cloud.dismissedCareers : [];
-          state.dismissedCareers = _cloudD.length ? _cloudD : (_localD.length ? _localD : (state.dismissedCareers || []));
-          state.onboarded = inferOnboardedFromCloud(cloud);
-          state.onboardingPath = cloud.onboardingPath || null;
-          state.onboardingStep = typeof cloud.onboardingStep === "number" ? cloud.onboardingStep : 0;
-          if (cloud.freeSimId && !state.freeSimId) state.freeSimId = cloud.freeSimId;
-          // Load succeeded — safe to let syncs write to the cloud from here on.
-          markCloudHydrated();
-          // If local had anything cloud didn't, push it up right away so the
-          // merged view is durable — otherwise the next hydrate from another
-          // device would still see the old cloud state.
-          const localHadExtra =
-            state.completedSims.length > (cloud.completedSims || []).length ||
-            Object.keys(state.quizAnswers).length > Object.keys(cloud.quizAnswers || {}).length;
-          if (localHadExtra) flushCloudSync();
-        } else {
-          // Cloud read FAILED or returned nothing for a signed-in user. This is
-          // the dangerous moment the old code had no guard for. Do NOT mark
-          // hydrated — that keeps scheduleCloudSync/flushCloudSync from writing
-          // our empty state over the user's real cloud data. Show whatever this
-          // browser has locally so they aren't staring at a wiped dashboard, and
-          // leave the cloud untouched until a later load succeeds.
-          const _email = fbUser?.email || state.user?.email || null;
-          state.user = state.user || {
-            name: fbUser.displayName || (fbUser.email || "").split("@")[0],
-            email: fbUser.email,
-            grade: "10",
-            joined: new Date().toISOString(),
-          };
-          state.quizAnswers = mergeQuizAnswers(store.get(dataKey("quizAnswers", _email), {}), state.quizAnswers);
-          state.completedSims = mergeCompletedSims(store.get(dataKey("sims", _email), []), state.completedSims);
-          state.report = state.report || loadReport(_email);
-          const _localD = store.get(dataKey("dismissed", _email), []);
-          if (_localD.length) state.dismissedCareers = _localD;
-          console.warn("[boot] cloud load returned empty — showing local data, cloud sync paused until a load succeeds");
-        }
-        // A Google redirect that just completed on this load: new accounts go to
-        // welcome, returning ones to the dashboard.
-        if (googleRedirect) {
-          if (googleRedirect.isNew) {
-            state.onboarded = false;
-            state.onboardingPath = null;
-            state.onboardingStep = 0;
-            trackEvent("onboarding_start");
-            state.screen = "welcome";
-          } else if (state.screen === "login" || state.screen === "landing") {
-            state.screen = "dashboard";
-          }
-        }
-      } else if (state.user) {
-        // Firebase says nobody's signed in but we have a stale local user object
-        // (e.g. legacy localStorage account). Drop it so the app returns to the
-        // landing/login screen instead of showing a broken dashboard.
-        state.user = null;
-        if (isHubScreen(state.screen)) state.screen = "landing";
-      }
-    } catch (err) {
-      console.warn("[boot] firebase hydrate failed", err);
+      render();
+      return;
     }
+
+    // Cached unlocks that belong to a different account must not show here.
+    const cached = store.get("eb_ent_cache", null);
+    if (cached?.uid && cached.uid !== fbUser.uid) state.entitlements = { report: false, allSims: false, sims: [] };
+    loadEntitlements(fbUser.uid);
+
+    if (state.user && (state.user.email || "").toLowerCase() === (fbUser.email || "").toLowerCase()) {
+      _syncUid = fbUser.uid;
+      await pullCloud();
+    } else if (justVerified) {
+      await auEnterIfVerified();
+    } else if (fbUser.emailVerified) {
+      // Back from Google, or verified on another device since the last visit.
+      await finishSignIn({ profile: redirect?.profile, isNew: redirect?.isNew, provider: redirect ? "google" : "password" });
+    }
+    // Anyone left is still waiting to verify. Their session has to stay open:
+    // it's what lets the "Check your inbox" page move on once they tap the link.
+  } catch (err) {
+    console.warn("[boot] could not load the account", err);
   }
-  render();
 })();
 
-// Flush any pending debounced save when the tab is about to go away.
-// `pagehide` fires reliably on both close AND bfcache; `visibilitychange` to
-// hidden covers backgrounded tabs, which iOS may kill without a pagehide.
-// The saveData call is async and can't finish before unload, but Firestore's
-// SDK will retry on next load if the write queue survives — better to at
-// least start it than to sit on the timer.
+// Start any waiting save when the tab is about to go away. It may not finish,
+// but this browser has a copy and the next visit sends it up. `pagehide` covers
+// closing; `visibilitychange` covers background tabs, which iOS can kill without
+// a pagehide. Coming back to a tab checks for work done elsewhere.
 window.addEventListener("pagehide", () => { if (_cloudSyncTimer) flushCloudSync(); });
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "hidden" && _cloudSyncTimer) flushCloudSync();
+  if (document.visibilityState === "hidden") { if (_cloudSyncTimer) flushCloudSync(); }
+  else if (Date.now() - _lastPull > 30000) pullCloud();
 });
+window.addEventListener("online", () => flushCloudSync());
