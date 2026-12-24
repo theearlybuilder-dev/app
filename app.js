@@ -8984,156 +8984,7 @@ function buildCompass(dims) {
   ];
 }
 
-// ============================================================
-// LEGAL PAGES
-// ============================================================
-function renderLegalShell(title, kicker, updated, sections) {
-  return `
-    ${renderNav()}
-    <div class="container rise" style="max-width:780px;">
-      <button class="back-link" data-action="go" data-screen="landing">← BACK TO HOME</button>
-
-      <div class="mb-lg" style="padding-bottom:24px;border-bottom:1px solid var(--line);">
-        <div class="mono" style="font-size:11px;letter-spacing:1.2px;color:var(--sub);margin-bottom:14px;">${esc(kicker)}</div>
-        <h1 class="lin-h lin-h1" style="margin-bottom:12px;">${esc(title)}</h1>
-        <p class="sub-text" style="font-size:15px;color:var(--sub);">Last updated: ${esc(updated)}</p>
-      </div>
-
-      <div class="legal-body" style="font-size:16px;line-height:1.75;color:var(--fg);">
-        ${sections.map(s => `
-          <section style="margin-bottom:38px;">
-            <h2 class="lin-h lin-h2" style="margin:0 0 12px;">${esc(s.h)}</h2>
-            ${s.body}
-          </section>
-        `).join("")}
-      </div>
-
-      <div style="padding:28px 0 60px;border-top:1px solid var(--line);margin-top:20px;">
-        <p style="font-size:14px;color:var(--sub);margin:0 0 14px;">Questions? Email <a href="mailto:hello@theearlybuilder.com" style="color:var(--brand);">hello@theearlybuilder.com</a>.</p>
-        <div class="row" style="gap:10px;flex-wrap:wrap;">
-          <button class="btn btn-ghost btn-sm" data-action="go" data-screen="privacy">Privacy</button>
-          <button class="btn btn-ghost btn-sm" data-action="go" data-screen="terms">Terms</button>
-          <button class="btn btn-ghost btn-sm" data-action="go" data-screen="disclaimer">Disclaimer</button>
-        </div>
-      </div>
-    </div>
-  `;
-}
-
-function renderPrivacy() {
-  return renderLegalShell("Privacy Policy", "LEGAL · PRIVACY", "July 13, 2026", [
-    { h: "The short version.", body: `
-      <p>The Early Builder is a self-reflection tool for students. We collect the minimum needed to make your compass work — your quiz answers, career simulation choices, and the email you sign up with. We do not sell your data. We do not run ads based on it. Your career answers are yours.</p>
-    ` },
-    { h: "What we collect.", body: `
-      <ul>
-        <li><strong>Account info:</strong> email address, name (if you provide one), and a hashed password.</li>
-        <li><strong>Compass data:</strong> quiz answers, career simulation choices, verdicts, and generated report content.</li>
-        <li><strong>Usage:</strong> pages visited, features used, approximate device/browser info, and rough location (country-level) from your IP for security and analytics.</li>
-        <li><strong>Cloud storage:</strong> we save your progress to a secure cloud database (Firebase) so it syncs across devices and doesn't get lost between sessions. You can request deletion at any time.</li>
-      </ul>
-    ` },
-    { h: "What we don't collect.", body: `
-      <ul>
-        <li>Payment or bank details — The Early Builder is free for students during our current phase.</li>
-        <li>Government IDs, phone numbers, or physical addresses.</li>
-        <li>Contact lists, social graphs, or anything from other apps.</li>
-        <li>Precise GPS location.</li>
-      </ul>
-    ` },
-    { h: "How we use it.", body: `
-      <p>We use your data to (1) run the product — score your quizzes, generate simulations and reports; (2) improve the product — figure out which questions are confusing, which careers people want that we don't yet cover; (3) keep it secure — detect abuse and prevent account takeovers; (4) email you occasionally about your compass. Nothing else.</p>
-    ` },
-    { h: "Who we share it with.", body: `
-      <p>A small number of infrastructure providers help us run The Early Builder — hosting, email delivery, analytics, and error monitoring. They only see what they need to do their job, and they're contractually bound to keep it confidential. We do not sell your data to advertisers, recruiters, colleges, coaching companies, or anyone else. If a career-adjacent service ever wants to reach our users, they can advertise on the site — they never get your data.</p>
-    ` },
-    { h: "How long we keep it.", body: `
-      <p>We keep your account and compass data as long as your account exists. If you delete your account, we remove your personal data within 30 days. Aggregated, non-identifiable statistics (e.g. "34% of engineering students picked X") may be retained.</p>
-    ` },
-    { h: "Your rights.", body: `
-      <p>You can view, export, or delete your data at any time by emailing <a href="mailto:hello@theearlybuilder.com" style="color:var(--brand);">hello@theearlybuilder.com</a>. If you're in the EU, UK, or California, you have additional rights under GDPR / CCPA — the right to access, correct, port, and erase your data, and to object to processing. We'll honor those requests within 30 days.</p>
-    ` },
-    { h: "Cookies.", body: `
-      <p>We use a small number of first-party cookies (and localStorage) to keep you signed in and remember your progress. We use privacy-respecting analytics — no third-party ad trackers, no cross-site fingerprinting.</p>
-    ` },
-    { h: "Kids.", body: `
-      <p>The Early Builder is intended for users 13 and older. If you're under 13, please don't create an account. If we learn we've collected data from a child under 13, we'll delete it.</p>
-    ` },
-    { h: "Changes.", body: `
-      <p>If we materially change this policy, we'll notify you by email or by a banner in the app before the change takes effect. Continued use after the effective date means you accept the new policy.</p>
-    ` }
-  ]);
-}
-
-function renderTerms() {
-  return renderLegalShell("Terms of Service", "LEGAL · TERMS", "July 13, 2026", [
-    { h: "The deal.", body: `
-      <p>By using The Early Builder you agree to these terms. If you don't agree, don't use the product. These terms are written in plain English on purpose — no clever traps.</p>
-    ` },
-    { h: "Who can use it.", body: `
-      <p>You need to be at least 13 years old, and old enough in your country to consent to an online service without a parent. You agree to give accurate information when you sign up, keep your login secure, and not share your account.</p>
-    ` },
-    { h: "What The Early Builder is (and isn't).", body: `
-      <p>The Early Builder is a self-reflection and career-exploration tool. The quizzes, simulations, verdicts, and reports are <strong>guidance, not advice</strong>. We are not your career counselor, therapist, doctor, financial advisor, or lawyer. Don't base major life decisions on the app alone — talk to real humans who know you.</p>
-    ` },
-    { h: "Your content.", body: `
-      <p>You own your answers, choices, and anything you write into the product. By using The Early Builder, you grant us a limited license to store and process your content only to run the product for you and to improve it in aggregate, non-identifiable ways. We won't publish your content, sell it, or attribute it to you without your consent.</p>
-    ` },
-    { h: "Our content.", body: `
-      <p>The quiz questions, career simulations, report templates, code, design, and everything else we made are owned by The Early Builder. You can use them personally through the product. You can't scrape them, repackage them, resell them, or feed them into a competing product.</p>
-    ` },
-    { h: "Acceptable use.", body: `
-      <p>Don't do anything illegal, abusive, or harmful with The Early Builder. Specifically, don't (a) try to break into other accounts, (b) probe or attack our infrastructure, (c) scrape at scale, (d) upload malware, or (e) use The Early Builder to harass anyone. We can suspend accounts that break these rules.</p>
-    ` },
-    { h: "AI-generated content.", body: `
-      <p>Parts of the product — reports, verdicts, some career text — are generated with the help of AI models. Generated content can be wrong, incomplete, or biased. Treat it as a starting point for your own thinking, not as a source of truth. Verify anything that matters.</p>
-    ` },
-    { h: "Availability.", body: `
-      <p>We try to keep The Early Builder running smoothly, but we don't promise uptime, uninterrupted service, or that your data will always be recoverable. Back up anything you care about.</p>
-    ` },
-    { h: "Pricing.", body: `
-      <p>The Early Builder is currently free for students. If we introduce paid tiers, we'll tell you before your existing usage becomes a paid feature — and free features will stay free.</p>
-    ` },
-    { h: "Ending it.", body: `
-      <p>You can delete your account any time. We can suspend or terminate accounts that break these terms or that put other users or our infrastructure at risk. If we terminate your account without cause, we'll help you export your data.</p>
-    ` },
-    { h: "Warranties and liability.", body: `
-      <p>The Early Builder is provided "as is," without warranties of any kind. To the maximum extent permitted by law, we're not liable for indirect, incidental, or consequential damages, and our total liability for any claim is limited to $100 (or the amount you've paid us in the last 12 months, whichever is greater).</p>
-    ` },
-    { h: "Governing law.", body: `
-      <p>These terms are governed by the laws of the State of Delaware, United States. Disputes go to the state and federal courts located in Delaware, unless a mandatory local law says otherwise.</p>
-    ` },
-    { h: "Changes.", body: `
-      <p>We may update these terms as the product evolves. For material changes, we'll notify you at least 14 days in advance. Continued use after the effective date means you accept the new terms.</p>
-    ` }
-  ]);
-}
-
-function renderDisclaimer() {
-  return renderLegalShell("Disclaimer", "LEGAL · DISCLAIMER", "July 13, 2026", [
-    { h: "Read this before betting your life on a quiz.", body: `
-      <p>The Early Builder helps you think about your career. It does not decide it for you. Everything below is common sense, but we're saying it out loud so nobody is surprised.</p>
-    ` },
-    { h: "Not professional advice.", body: `
-      <p>Nothing on The Early Builder is career, legal, financial, medical, or psychological advice. Career fit is complicated — the app looks at a slice of it. For big decisions, talk to people who know you personally and to qualified professionals when relevant.</p>
-    ` },
-    { h: "Career simulations are simplified.", body: `
-      <p>A 15-minute simulation cannot capture what a career actually feels like across ten years. We compress days into scenes, exaggerate contrasts, and omit boring middles. That's the point — but it also means the simulation is a caricature, not a documentary.</p>
-    ` },
-    { h: "Salary and market data.", body: `
-      <p>Salary ranges, market demand indicators, and "day in the life" descriptions are approximate and change quickly. They are based on public data and our editorial judgment at the time of writing. Don't quote them in negotiations.</p>
-    ` },
-    { h: "AI limitations.", body: `
-      <p>Some content is AI-generated. AI models make mistakes, hallucinate facts, reflect biases in their training data, and can be confidently wrong. Cross-check anything important.</p>
-    ` },
-    { h: "No guarantees of outcome.", body: `
-      <p>Using The Early Builder will not guarantee you a job, an internship, admission, income, or happiness in any career. It's a mirror, not a magic wand.</p>
-    ` },
-    { h: "External links.", body: `
-      <p>We sometimes link to other sites for context — colleges, employers, articles. We don't control those sites and aren't responsible for what they say or do.</p>
-    ` }
-  ]);
-}
+// Privacy, terms, refunds and the disclaimer live in legal.js.
 
 // ============================================================
 // ROUTER
@@ -9172,6 +9023,7 @@ function renderAppFooter() {
           <div class="saas-footer-col-title">Legal</div>
           <a data-action="go" data-screen="privacy">Privacy</a>
           <a data-action="go" data-screen="terms">Terms</a>
+          <a data-action="go" data-screen="refunds">Refunds</a>
           <a data-action="go" data-screen="disclaimer">Disclaimer</a>
         </div>
       </div>
@@ -9205,9 +9057,7 @@ function render(preserveScroll = false) {
   else if (state.screen === "report") html = renderReport();
   else if (state.screen === "checkout") html = renderCheckout();
   else if (state.screen === "compare") html = renderCompare();
-  else if (state.screen === "privacy") html = renderPrivacy();
-  else if (state.screen === "terms") html = renderTerms();
-  else if (state.screen === "disclaimer") html = renderDisclaimer();
+  else if (Object.hasOwn(LEGAL, state.screen)) { html = renderLegal(state.screen); includeFooter = false; }
   else { state.screen = "landing"; html = renderLanding(); includeFooter = false; }
 
   // Chrome: the paper panel on the dashboard and its tabs, the left sidebar on
@@ -9231,6 +9081,7 @@ function render(preserveScroll = false) {
   if (state.screen === "landing") mountLanding();
   mountDesk();
   mountLogin();
+  mountLegal();
   window.scrollTo({ top: preserveScroll ? scrollY : 0, behavior: "instant" });
   if (state.palette) mountPalette();
   persist();

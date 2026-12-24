@@ -146,6 +146,7 @@ function renderDesk(inner) {
           <button data-action="mailto-suggest">Suggest a career</button>
           <button ${dbGo("privacy")}>Privacy</button>
           <button ${dbGo("terms")}>Terms</button>
+          <button ${dbGo("refunds")}>Refunds</button>
           <button ${dbGo("disclaimer")}>Disclaimer</button>
         </nav>
       </footer>

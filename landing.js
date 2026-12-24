@@ -245,6 +245,7 @@ function renderLanding() {
           <button data-action="mailto-suggest">Suggest a career</button>
           <button data-action="go" data-screen="privacy">Privacy</button>
           <button data-action="go" data-screen="terms">Terms</button>
+          <button data-action="go" data-screen="refunds">Refunds</button>
           <button data-action="go" data-screen="disclaimer">Disclaimer</button>
         </nav>
       </div>
