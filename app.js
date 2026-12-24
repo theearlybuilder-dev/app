@@ -8082,7 +8082,6 @@ const state = {
   simNote: false,
   palette: false,
   lastVerdict: null,
-  compareResult: null,
   reportLoading: false,
   reportError: null,
 
@@ -8329,24 +8328,6 @@ async function askGemini(prompt, system, timeoutMs = 20000) {
 // ============================================================
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-function scoreClass(s) { return s >= 75 ? "high" : s >= 50 ? "mid" : "low"; }
-
-function scoreRing(score, size = 88) {
-  const r = size / 2 - 10;
-  const c = 2 * Math.PI * r;
-  const color = score >= 75 ? "var(--green)" : score >= 50 ? "var(--amber)" : "var(--red)";
-  const offset = c * (1 - score / 100);
-  return `
-    <svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" style="flex-shrink:0">
-      <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="var(--line)" stroke-width="8" />
-      <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${color}" stroke-width="8"
-        stroke-dasharray="${c}" stroke-dashoffset="${offset}" stroke-linecap="round"
-        transform="rotate(-90 ${size/2} ${size/2})" style="transition:stroke-dashoffset .8s ease" />
-      <text x="${size/2}" y="${size/2}" text-anchor="middle" dominant-baseline="central"
-        style="font-family:var(--font-mono);font-weight:600;letter-spacing:-0.02em;font-size:${size*0.32}px;fill:var(--ink)">${score}</text>
-    </svg>`;
-}
-
 function spinner(label) {
   return `<div class="spinner"><span class="spinner-dot"></span>${esc(label)}</div>`;
 }
@@ -8390,8 +8371,10 @@ function fullProfileText() {
 // ============================================================
 // TOP NAV
 // ============================================================
-// Authed "hub" screens get the left sidebar chrome instead of the top bar.
-const SIDEBAR_SCREENS = new Set(["dashboard", "careers", "sim", "report", "compare", "verdict", "quiz-result", "sim-feedback"]);
+// The sim keeps the left sidebar instead of the top bar. The dashboard and its
+// tabs (DESK_SCREENS) bring their own shell from dashboard.js.
+const SIDEBAR_SCREENS = new Set(["sim", "sim-feedback"]);
+const isHubScreen = (screen) => SIDEBAR_SCREENS.has(screen) || DESK_SCREENS.has(screen);
 
 function renderNav() {
   const u = state.user;
@@ -8437,22 +8420,9 @@ function renderSidebar() {
   const u = state.user;
   const initial = u ? esc((u.name || u.email)[0].toUpperCase()) : "";
   const shortName = u ? esc(u.name?.split(" ")[0] || u.email.split("@")[0]) : "";
-  const simsDone = state.completedSims.length;
-  const items = [
-    { screen: "dashboard", label: "Dashboard", icon: `<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/>` },
-    { screen: "careers", label: "Careers", icon: `<rect x="2.5" y="6.5" width="19" height="13" rx="2"/><path d="M8.5 6.5V5a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v1.5"/>` },
-    { screen: "report", label: "Report", icon: `<path d="M4 19V5a1 1 0 0 1 1-1h11l4 4v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M8 12h8M8 16h5"/>`, disabled: !state.report },
-    { screen: "compare", label: "Compare", icon: `<path d="M12 3v18"/><path d="M6 8l-3 4 3 4"/><path d="M18 8l3 4-3 4"/>`, disabled: simsDone < 2 },
-  ];
-  const nav = items.map(it => {
-    const active = state.screen === it.screen;
-    if (it.disabled) {
-      return `<span class="side-item disabled" title="Not ready yet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${it.icon}</svg>${it.label}</span>`;
-    }
-    return `<button class="side-item ${active ? "active" : ""}" data-action="go" data-screen="${it.screen}">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${it.icon}</svg>${it.label}
-    </button>`;
-  }).join("");
+  const nav = DB_TABS.map(t => `<button class="side-item" data-action="go" data-screen="${t.screen}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${t.icon}</svg>${t.label}
+    </button>`).join("");
 
   return `
     <aside class="sidebar">
@@ -8485,18 +8455,18 @@ function renderSidebar() {
 // ── Command palette (⌘K) ─────────────────────────────────────────
 function paletteCommands() {
   const cmds = [];
-  cmds.push({ label: "Go to Dashboard", hint: "Screen", action: "go", screen: "dashboard", kw: "home" });
-  cmds.push({ label: "Browse Careers", hint: "Screen", action: "go", screen: "careers", kw: "simulate jobs" });
-  if (state.report) cmds.push({ label: "Open Compass Report", hint: "Screen", action: "go", screen: "report", kw: "results insights" });
-  if (state.completedSims.length >= 2) cmds.push({ label: "Compare careers", hint: "Screen", action: "go", screen: "compare", kw: "versus" });
+  cmds.push({ label: "Home", hint: "Tab", action: "go", screen: "dashboard", kw: "dashboard" });
+  cmds.push({ label: "Careers", hint: "Tab", action: "go", screen: "careers", kw: "browse simulate jobs" });
+  cmds.push({ label: "Results", hint: "Tab", action: "go", screen: "compare", kw: "compare versus scores verdicts" });
+  cmds.push({ label: "Compass", hint: "Tab", action: "go", screen: "report", kw: "report insights assessments" });
   QUIZZES.forEach(q => {
     const done = Object.keys(state.quizAnswers[q.key] || {}).length === q.items.length;
-    cmds.push({ label: q.title, hint: done ? "Quiz · done" : "Quiz", action: "go", screen: (done ? "quiz-result:" : "quiz:") + q.key, kw: "assessment test " + q.key });
+    cmds.push({ label: q.title, hint: done ? "Assessment, done" : "Assessment", action: "go", screen: (done ? "quiz-result:" : "quiz:") + q.key, kw: "assessment test " + q.key });
   });
   CAREERS.filter(c => SIM_READY.has(c.id)).forEach(c => {
-    cmds.push({ label: "Simulate: " + c.label, hint: "Sim · " + (c.subgroup || c.group), action: "start-sim", careerId: c.id, kw: "live day " + (c.subgroup || c.group).toLowerCase() });
+    cmds.push({ label: "Live a day: " + c.label, hint: c.subgroup || c.group, action: "start-sim", careerId: c.id, kw: "live day " + (c.subgroup || c.group).toLowerCase() });
   });
-  cmds.push({ label: (state.dark ? "Switch to light theme" : "Switch to dark theme"), hint: "Action", action: "toggle-theme", kw: "appearance mode" });
+  if (!DESK_SCREENS.has(state.screen)) cmds.push({ label: (state.dark ? "Switch to light theme" : "Switch to dark theme"), hint: "Action", action: "toggle-theme", kw: "appearance mode" });
   cmds.push({ label: "Sign out", hint: "Action", action: "logout", kw: "log out" });
   return cmds;
 }
@@ -8572,41 +8542,8 @@ function paletteEnter() {
 
 function closePalette() { if (state.palette) { state.palette = false; render(true); } }
 
-// Monochrome line icons (lucide-style), keyed by career id. Inner SVG paths only.
-const CAREER_ICON = {
-  ib: `<rect width="20" height="14" x="2" y="7" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/><path d="M2 13h20"/>`,
-  consult: `<path d="M2 4h20"/><path d="M3 4v10a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V4"/><path d="M12 15v5"/><path d="M9 20l3-3 3 3"/>`,
-  quant: `<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>`,
-  founder: `<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/>`,
-  pm: `<circle cx="12" cy="12" r="10"/><path d="M16.24 7.76l-2.12 6.36-6.36 2.12 2.12-6.36 6.36-2.12z"/>`,
-  marketing: `<path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>`,
-  swe: `<path d="M16 18l6-6-6-6"/><path d="M8 6l-6 6 6 6"/>`,
-  ml: `<rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v2M15 2v2M9 20v2M15 20v2M20 9h2M20 15h2M2 9h2M2 15h2"/>`,
-  designer: `<path d="M15.5 3.5l5 5-9.5 9.5-5-5z"/><path d="M6 13l-3 8 8-3"/><path d="M13.5 5.5l5 5"/>`,
-  econ: `<rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/>`,
-  doctor: `<path d="M5 3H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2h-1"/><path d="M8 16v1a5 5 0 0 0 5 5 5 5 0 0 0 5-5v-4"/><circle cx="20" cy="10" r="2"/>`,
-  law: `<path d="M16 16l3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1z"/><path d="M2 16l3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/>`,
-  teacher: `<path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2.5 9 2.5 12 0v-5"/>`,
-  journalist: `<path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8M15 18h-5M10 6h8v4h-8z"/>`,
-  director: `<path d="M20.2 6L3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3z"/><path d="M6.2 5.3l3.1 3.9M12.4 3.4l3.1 4M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>`,
-  architect: `<path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4M10 10h4M10 14h4M10 18h4"/>`,
-  gamedesign: `<line x1="6" y1="11" x2="10" y2="11"/><line x1="8" y1="9" x2="8" y2="13"/><line x1="15" y1="12" x2="15.01" y2="12"/><line x1="18" y1="10" x2="18.01" y2="10"/><rect width="20" height="12" x="2" y="6" rx="6" ry="6"/>`,
-  chef: `<path d="M17 21a1 1 0 0 0 1-1v-5.35c1.36-.9 2.35-2.6 2.35-4.5A4.5 4.5 0 0 0 16 5.5a4.5 4.5 0 0 0-8 0A4.5 4.5 0 0 0 3.65 10c0 1.9.99 3.6 2.35 4.5V20a1 1 0 0 0 1 1z"/><path d="M6 17h12"/>`,
-  astro: `<path d="M10.06 12.49l-6.18 1.32a.93.93 0 0 1-1.11-.7l-.54-2.15a1.07 1.07 0 0 1 .69-1.27l13.5-4.44"/><path d="M13.56 11.75l4.33-.92"/><path d="M16 21l-3.1-6.21"/><path d="M16.49 5.94a2 2 0 0 1 1.45-2.43l1.09-.27a1 1 0 0 1 1.21.73l1.52 6.06a1 1 0 0 1-.73 1.21l-1.09.27a2 2 0 0 1-2.43-1.45z"/><path d="M6.16 8.63l1.11 4.46"/><path d="M8 21l3.1-6.21"/>`,
-  aero: `<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 4.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>`,
-  robot: `<path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/>`,
-  quantum: `<circle cx="12" cy="12" r="1"/><path d="M20.2 20.2c2.04-2.03.02-7.36-4.5-11.9-4.54-4.52-9.87-6.54-11.9-4.5-2.04 2.03-.02 7.36 4.5 11.9 4.54 4.52 9.87 6.54 11.9 4.5Z"/><path d="M15.7 15.7c4.52-4.54 6.54-9.87 4.5-11.9-2.03-2.04-7.36-.02-11.9 4.5-4.52 4.54-6.54 9.87-4.5 11.9 2.03 2.04 7.36.02 11.9-4.5Z"/>`,
-  marinebio: `<path d="M6.5 12c.94-3.46 4.94-6 8.5-6 3.56 0 6.06 2.54 7 6-.94 3.47-3.44 6-7 6s-7.56-2.53-8.5-6Z"/><path d="M18 12v.5"/><path d="M16 17.93a9.77 9.77 0 0 1 0-11.86"/><path d="M7 10.67C7 8 5.58 5.97 2.73 5.5c-1 1.5-1 5 .23 6.5-1.24 1.5-1.24 5-.23 6.5C5.58 18.03 7 16 7 13.33"/><path d="M10.46 7.26C10.2 5.88 9.17 4.24 8 3h5.8a2 2 0 0 1 1.98 1.67l.23 1.4"/><path d="M16.01 17.93 15.8 19.4A2 2 0 0 1 13.8 21H8c1.17-1.24 2.2-2.88 2.46-4.26"/>`,
-  forensic: `<path d="M2 12C2 6.5 6.5 2 12 2a10 10 0 0 1 8 4"/><path d="M5 19.5C5.5 18 6 15 6 12c0-.7.12-1.37.34-2"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M9 6.8a6 6 0 0 1 9 5.2c0 .47 0 1.17-.02 2"/>`,
-  climate: `<path d="M12 9a4 4 0 0 0-2 7.5"/><path d="M12 3v2"/><path d="m6.6 18.4-1.4 1.4"/><path d="M20 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/><path d="M4 13H2"/><path d="M6.34 7.34 4.93 5.93"/>`,
-};
-function careerIcon(id, size = 20) {
-  const p = CAREER_ICON[id];
-  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p || `<circle cx="12" cy="12" r="1.5"/>`}</svg>`;
-}
-const CAREER_TILE_ACCENT = { "Business & Money": "", "Tech & Science": "cool", "People & Impact": "warm", "Creative": "warm" };
-
 // renderLanding() / mountLanding() / unmountLanding() live in landing.js.
+// The dashboard, its tabs and onboarding live in dashboard.js.
 
 // ============================================================
 // LOGIN
@@ -8772,178 +8709,12 @@ function getNextCareerSuggestions(currentLabel, verdict, count = 2) {
   return out.slice(0, count);
 }
 
-function nextSuggestionHook(angle) {
-  switch (angle) {
-    case "deeper":   return "Same direction, different role";
-    case "stretch":  return "Different world — see if the pattern holds";
-    case "contrast": return "Try the opposite — helps you triangulate";
-    case "sameLane": return "Same field, different day";
-    default:         return "Worth a look next";
-  }
-}
-
-// ============================================================
-// DASHBOARD
-// ============================================================
-function renderDashboard() {
-  const u = state.user;
-  const quizProgress = QUIZZES.map(q => {
-    const total = q.items.length;
-    const done = Object.keys(state.quizAnswers[q.key] || {}).length;
-    return { key: q.key, title: q.title, done, total, pct: Math.round(done / total * 100) };
-  });
-  const overallPct = Math.round(quizProgress.reduce((a, b) => a + b.pct, 0) / quizProgress.length);
-  const quizzesDone = quizProgress.filter(q => q.pct === 100).length;
-  const simsDone = state.completedSims.length;
-  const reportReady = !!state.report;
-  const firstName = esc(u?.name?.split(" ")[0] || "there");
-  // The whole Compass — 5 quizzes + report — is one paid product. Until it's
-  // bought, the quizzes stay locked and the dashboard leads to checkout.
-  const locked = !reportOwned();
-
-  // Suggested top-2 sims (optional sharpener), and which of them aren't done yet.
-  const requiredRemaining = requiredSimsRemaining();
-
-  let nextStep;
-  if (locked) {
-    nextStep = { title: "Unlock your Compass", meta: `5 quizzes + your full report · ${priceDisplay('report')}`, buy: true };
-  } else if (quizzesDone < 5) {
-    const nq = quizProgress.find(q => q.pct < 100);
-    nextStep = { title: nq.title, meta: `${nq.done}/${nq.total} answered · ~2 min`, action: `quiz:${nq.key}` };
-  } else if (!reportReady) {
-    nextStep = {
-      title: "Generate your Compass report",
-      meta: requiredRemaining.length ? "ready now — or live a top match first to sharpen it" : "everything's ready",
-      action: "report",
-    };
-  } else {
-    nextStep = { title: "Revisit your Compass report", meta: "or live another career", action: "report" };
-  }
-
-  const hour = new Date().getHours();
-  const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
-
-  const careersTotal = CAREERS.length;
-  const bestSim = state.completedSims.reduce((best, s) => (!best || s.verdict.score > best.verdict.score ? s : best), null);
-  const firstIncomplete = quizProgress.findIndex(q => q.pct < 100);
-  const tierOf = (sc) => sc >= 75 ? { t: "Strong fit", c: "var(--green)", bg: "var(--greensoft)" }
-    : sc >= 60 ? { t: "Worth exploring", c: "var(--amber)", bg: "var(--ambersoft)" }
-    : { t: "Weak fit", c: "var(--sub)", bg: "var(--accsoft)" };
-  const iconFor = (label) => { const c = CAREERS.find(x => x.label === label); return c ? careerIcon(c.id, 16) : `<circle cx="12" cy="12" r="1.5"/>`; };
-
-  return `
-    ${renderNav()}
-    <div class="dash2 rise">
-      <div class="dash2-glow" aria-hidden="true"></div>
-
-      <div class="dash2-head">
-        <div>
-          <div class="dash2-eyebrow">${greeting}</div>
-          <h1 class="dash2-h1">Welcome back, ${firstName}</h1>
-        </div>
-        <button class="dash2-search" data-action="open-palette">
-          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"></circle><path d="M21 21l-4.3-4.3"></path></svg>
-          Search <span class="dash2-kbd">⌘K</span>
-        </button>
-      </div>
-
-      <button class="dash2-next" ${nextStep.buy ? `data-action="buy-report"` : `data-action="go" data-screen="${nextStep.action}"`}>
-        <span class="dash2-next-icon">${nextStep.buy ? `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>` : "▶"}</span>
-        <span class="dash2-next-body">
-          <span class="dash2-next-kicker">${locked ? "Locked" : quizzesDone < 5 ? "Pick up where you left off" : !reportReady ? "You're ready" : "Keep going"}</span>
-          <span class="dash2-next-title">${esc(nextStep.title)}</span>
-          <span class="dash2-next-meta">${esc(nextStep.meta)}</span>
-        </span>
-        <span class="dash2-next-btn">${nextStep.buy ? "Unlock" : (quizzesDone < 5 || simsDone > 0 ? "Resume" : "Start")} →</span>
-      </button>
-
-      <div class="dash2-stats">
-        <div class="dash2-stat">
-          <div class="dash2-stat-k">Assessments</div>
-          <div class="dash2-stat-v">${quizzesDone}<span class="dash2-stat-of"> / 5</span></div>
-          <div class="dash2-stat-bar"><span style="width:${quizzesDone / 5 * 100}%;background:var(--green)"></span></div>
-        </div>
-        <div class="dash2-stat">
-          <div class="dash2-stat-k">Careers explored</div>
-          <div class="dash2-stat-v">${simsDone}<span class="dash2-stat-of"> / ${careersTotal}</span></div>
-          <div class="dash2-stat-bar"><span style="width:${Math.round(simsDone / careersTotal * 100)}%;background:var(--sky)"></span></div>
-        </div>
-        <div class="dash2-stat">
-          <div class="dash2-stat-k">Top fit so far</div>
-          <div class="dash2-stat-v" style="color:var(--acclite)">${bestSim ? bestSim.verdict.score : "—"}</div>
-          <div class="dash2-stat-sub">${bestSim ? esc(bestSim.career) : "Live a career to find out"}</div>
-        </div>
-      </div>
-
-      <div class="dash2-cols">
-        <div class="dash2-card">
-          <div class="dash2-card-head">
-            <div class="dash2-card-title">Recent career fits</div>
-            ${simsDone >= 2 ? `<button class="dash2-viewall" data-action="go" data-screen="compare">Compare all</button>` : ""}
-          </div>
-          <div class="dash2-fits">
-            ${simsDone === 0
-              ? `<div class="dash2-empty">Nothing here yet. The founder day is a popular first pick — five minutes of glorious chaos.</div>`
-              : state.completedSims.slice(0, 5).map(s => {
-                  const tier = tierOf(s.verdict.score);
-                  return `
-                    <div class="dash2-fit">
-                      <span class="dash2-fit-icon" style="background:${tier.bg};color:${tier.c}">${iconFor(s.career)}</span>
-                      <span class="dash2-fit-body">
-                        <span class="dash2-fit-name">${esc(s.career)}</span>
-                        <span class="dash2-fit-tier">${tier.t}</span>
-                      </span>
-                      <span class="dash2-fit-score" style="color:${tier.c}">${s.verdict.score}</span>
-                    </div>
-                  `;
-                }).join("")}
-          </div>
-          <button class="dash2-add" data-action="go" data-screen="careers">
-            <span>${simsDone === 0 ? "Live your first career day" : "Simulate another career"}</span>
-            <span>→</span>
-          </button>
-        </div>
-
-        <div class="dash2-card">
-          <div class="dash2-card-title" style="margin-bottom:16px">Finish your compass</div>
-          <div class="dash2-check-list">
-            ${quizProgress.map((q, i) => {
-              const done = q.pct === 100;
-              const current = !done && i === firstIncomplete;
-              const lockIcon = `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`;
-              return `
-                <button class="dash2-check-row" ${locked ? `data-action="buy-report"` : `data-action="go" data-screen="${done ? `quiz-result:${q.key}` : `quiz:${q.key}`}"`}>
-                  <span class="dash2-check ${locked ? "" : done ? "done" : current ? "current" : ""}">${locked ? lockIcon : done ? "✓" : ""}</span>
-                  <span class="dash2-check-name ${locked || current ? "" : done ? "done" : "todo"}" ${locked ? 'style="opacity:.7"' : ""}>${esc(q.title)}</span>
-                  ${locked || done ? "" : `<span class="dash2-check-pct">${q.pct}%</span>`}
-                </button>
-              `;
-            }).join("")}
-          </div>
-          <div class="dash2-report ${reportReady ? "ready" : ""}">
-            <div class="dash2-report-k">${reportReady ? "Your report is ready" : locked ? "Unlock your Compass" : "Compass report"}</div>
-            <div class="dash2-report-v">${
-              reportReady ? "View anytime"
-              : locked ? `All 5 quizzes + your full report · ${priceDisplay('report')}`
-              : quizzesDone < 5 ? `Unlocks after ${5 - quizzesDone} more ${5 - quizzesDone === 1 ? "quiz" : "quizzes"}`
-              : "Ready to generate"
-            }</div>
-            ${reportReady ? `<button class="dash2-report-btn" data-action="go" data-screen="report">Open report →</button>`
-              : locked ? `<button class="dash2-report-btn" data-action="buy-report">Unlock · ${priceDisplay('report')}</button>`
-              : quizzesDone === 5 ? `<button class="dash2-report-btn" data-action="go" data-screen="report">Generate report →</button>` : ""}
-          </div>
-        </div>
-      </div>
-    </div>
-  `;
-}
-
 // ============================================================
 // QUIZ RUNNER
 // ============================================================
 function renderQuiz() {
   const quiz = QUIZZES.find(q => q.key === state.currentQuiz);
-  if (!quiz) return renderDashboard();
+  if (!quiz) { state.screen = "dashboard"; return renderDashboard(); }
   const answers = state.quizAnswers[quiz.key] || {};
   const idx = state.currentQuizIdx;
   const item = quiz.items[idx];
@@ -8980,120 +8751,6 @@ function renderQuiz() {
           <button class="btn btn-ghost btn-sm" data-action="quiz-nav" data-dir="next"
             ${idx === quiz.items.length - 1 || answers[idx] === undefined ? "disabled" : ""}>Next →</button>
         </div>
-      </div>
-    </div>
-  `;
-}
-
-// ============================================================
-// QUIZ RESULT (per-quiz breakdown)
-// ============================================================
-function renderQuizResult() {
-  const key = state.currentQuiz;
-  const quiz = QUIZZES.find(q => q.key === key);
-  if (!quiz) return renderDashboard();
-  const answers = state.quizAnswers[key] || {};
-  const total = quiz.items.length;
-  const done = Object.keys(answers).length;
-
-  // If not fully done — bounce back to the quiz itself
-  if (done < total) { go(`quiz:${key}`); return ""; }
-
-  // Compute this quiz's dimension scores in isolation
-  const dims = scoreSingleQuiz(key);
-  const bands = (score) => {
-    if (score >= 75) return "very strong";
-    if (score >= 60) return "strong";
-    if (score >= 45) return "moderate";
-    if (score >= 30) return "mild";
-    return "weak";
-  };
-  const sortedDims = Object.entries(dims).filter(([_, v]) => v > 0).sort((a, b) => b[1] - a[1]);
-  const takeaway = quizTakeawayFor(key, sortedDims);
-
-  // Meta: quiz idx among all quizzes
-  const quizIdx = QUIZZES.findIndex(q => q.key === key);
-
-  return `
-    ${renderNav()}
-    <div class="container wide rise">
-      <button class="back-link" data-action="go" data-screen="dashboard">← BACK TO DASHBOARD</button>
-
-      <div class="mb-lg" style="padding-bottom:24px;border-bottom:1px solid var(--line);">
-        <h1 class="lin-h lin-h1" style="margin-bottom:12px;">${esc(quiz.title)}</h1>
-        <p class="sub-text" style="max-width:640px;font-size:17px;">You answered ${done} of ${total} questions. Here's what your answers actually mapped to — dimension by dimension.</p>
-      </div>
-
-      <!-- Dimension bars -->
-      <div class="mb-lg">
-        <h2 class="lin-h lin-h2" style="margin-bottom:16px;">The signal, in bars.</h2>
-        ${sortedDims.length ? `
-          <div class="card" style="padding:28px;">
-            <div class="stack-md">
-              ${sortedDims.map(([dim, score]) => {
-                // Work style is a set of either/or picks (stored as 1), not a
-                // 0-100 score — rendering it as a bar showed "1% · weak".
-                if (key === "workstyle") {
-                  const opt = quiz.items.flatMap(it => it.opts).find(o => o.tag === dim);
-                  return `
-                  <div style="display:flex;justify-content:space-between;align-items:baseline;">
-                    <span style="font-size:15.5px;font-weight:600;">${esc(opt ? opt.label : cap(dim))}</span>
-                    <span class="mono" style="font-size:12.5px;color:var(--sub);">your pick</span>
-                  </div>`;
-                }
-                const band = bands(score);
-                const gradient = band === "very strong" || band === "strong" ? "var(--grad-brand)" : band === "moderate" ? "var(--grad-warm)" : "var(--sub)";
-                const label = DIM_LABELS[key]?.[dim] || dim.replace(/_/g, " ");
-                return `
-                  <div>
-                    <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;">
-                      <span style="font-size:15.5px;font-weight:600;">${esc(cap(label))}</span>
-                      <span class="mono" style="font-size:12.5px;color:var(--sub);">${score}% · ${esc(band)}</span>
-                    </div>
-                    <div style="height:8px;background:var(--bg-alt);border-radius:999px;overflow:hidden;">
-                      <div style="height:100%;width:${score}%;background:${gradient};transition:width .6s ease;"></div>
-                    </div>
-                  </div>
-                `;
-              }).join("")}
-            </div>
-          </div>
-        ` : `<div class="card" style="padding:22px;color:var(--sub);">No dimension signal from this quiz — likely because most answers were in the middle.</div>`}
-      </div>
-
-      <!-- Takeaway -->
-      <div class="mb-lg">
-        <div class="panel panel-pad" style="border-left:3px solid var(--brand);background:var(--brand-soft);">
-          <span class="section-label accent">What this means</span>
-          <div class="lin-h lin-h2" style="margin-bottom:12px;color:var(--brand-ink);">${esc(takeaway.headline)}</div>
-          <p style="font-size:15px;line-height:1.65;color:var(--ink-soft);margin:0;">${esc(takeaway.body)}</p>
-        </div>
-      </div>
-
-      <!-- Your answers -->
-      <div class="mb-lg">
-        <h2 class="lin-h lin-h2" style="margin-bottom:16px;">What you actually said.</h2>
-        <div class="card card-flat">
-          ${quiz.items.map((it, i) => {
-            const ans = answers[i];
-            const label = quiz.binary
-              ? (it.opts.find(o => o.tag === ans)?.label || "—")
-              : (ans !== undefined ? quiz.scale[ans] : "—");
-            return `
-              <div style="display:grid;grid-template-columns:36px 1fr auto;gap:16px;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line);">
-                <span class="mono" style="font-size:11px;color:var(--faint);letter-spacing:0.5px;">${String(i + 1).padStart(2, "0")}</span>
-                <div style="font-size:14.5px;line-height:1.5;">${esc(it.q)}</div>
-                <span class="badge ${ans >= 3 ? "badge-brand" : ans === 2 ? "badge" : "badge"}" style="font-size:11px;">${esc(label)}</span>
-              </div>
-            `;
-          }).join("")}
-        </div>
-      </div>
-
-      <div class="row" style="padding-top:20px;border-top:1px solid var(--line);">
-        <button class="btn btn-primary" data-action="go" data-screen="dashboard">← Back to dashboard</button>
-        <button class="btn btn-ghost" data-action="retake-quiz" data-key="${key}">Retake this quiz</button>
-        ${state.report ? `<button class="btn btn-ghost" data-action="go" data-screen="report">See full compass report →</button>` : ""}
       </div>
     </div>
   `;
@@ -9143,87 +8800,6 @@ function quizTakeawayFor(key, sortedDims) {
   if (key === "values") return { headline: `${cap(label)} matters most to you.`, body: `${cap(label)} scored ${topScore}% as your top value. Careers that violate this value — even if you're technically good at them — will burn you out. Your report should filter career recommendations by this value first, before job title.` };
   if (key === "workstyle") return { headline: `Your work style is set.`, body: `You picked ${sortedDims.length} preference${sortedDims.length > 1 ? "s" : ""} for how you like to work. These filter your career shortlist at the environment level, not the title level.` };
   return { headline: `${cap(label)} is what stood out.`, body: `Your strongest signal on this quiz was ${label} at ${topScore}%.` };
-}
-
-// ============================================================
-// CAREER PICKER
-// ============================================================
-function renderCareers() {
-  ensureEntitlements();
-  const filtered = state.careerFilter === "All" ? CAREERS : CAREERS.filter(c => (c.subgroup || c.group) === state.careerFilter);
-  const requiredIds = new Set(getRequiredSimCareers().map(r => r.id));
-  return `
-    ${renderNav()}
-    <div class="container wide rise">
-      <button class="back-link" data-action="go" data-screen="dashboard">← BACK</button>
-      <div class="mb-lg">
-        <span class="section-label accent">Career simulations</span>
-        <h1 class="lin-h lin-h1" style="margin-bottom:8px;">What do you want to try?</h1>
-        <p class="lin-sub">Live one full working day. Every decision has consequences. Takes ~5 minutes.</p>
-      </div>
-
-      <div class="filter-row">
-        ${["All", ...CAREER_SUBGROUPS].map(g => `
-          <button class="filter-chip ${state.careerFilter === g ? "active" : ""}" data-action="filter-career" data-group="${esc(g)}">${esc(g)}</button>
-        `).join("")}
-      </div>
-
-      <div class="career-grid">
-        ${filtered.filter(c => SIM_READY.has(c.id)).map(c => {
-          const done = state.completedSims.find(s => s.career === c.label);
-          const recommended = requiredIds.has(c.id) && !done;
-          const locked = !done && !simPlayable(c.id);
-          return `
-            <button class="career-card ${done ? "done" : ""} ${recommended ? "recommended" : ""} ${locked ? "locked" : ""}" data-action="start-sim" data-career-id="${esc(c.id)}">
-              <div class="career-card-top">
-                ${recommended ? `<span class="badge badge-brand">Recommended</span>` : ""}
-                ${done ? `<span class="badge badge-brand">${done.verdict.score}</span>` : ""}
-                ${locked ? `<span class="badge badge-lock">&#128274; Unlock</span>` : ""}
-              </div>
-              <div class="career-card-cat">${esc((c.subgroup || c.group).toUpperCase())}</div>
-              <div class="career-card-title">${esc(c.label)}</div>
-              <div class="career-card-desc">${esc(c.plain)}</div>
-            </button>
-          `;
-        }).join("")}
-      </div>
-
-      ${(() => {
-        const locked = filtered.filter(c => !SIM_READY.has(c.id));
-        if (!locked.length) return "";
-        return `
-          <details class="coming-soon-drop">
-            <summary class="coming-soon-summary">
-              <span class="coming-soon-summary-left">
-                <span class="badge badge-soon">COMING SOON</span>
-                <span class="coming-soon-summary-label">More careers we're building</span>
-              </span>
-              <span class="coming-soon-summary-right">
-                <span class="coming-soon-count">${locked.length}</span>
-                <span class="coming-soon-chev" aria-hidden="true">▾</span>
-              </span>
-            </summary>
-            <div class="coming-soon-list">
-              ${locked.map(c => `
-                <div class="coming-soon-item">
-                  <div class="coming-soon-item-head">
-                    <span class="coming-soon-item-title">${esc(c.label)}</span>
-                    <span class="coming-soon-item-cat">${esc((c.subgroup || c.group).toUpperCase())}</span>
-                  </div>
-                  <div class="coming-soon-item-desc">${esc(c.plain)}</div>
-                </div>
-              `).join("")}
-            </div>
-          </details>
-        `;
-      })()}
-
-      <div class="custom-career" id="suggest-career">
-        <div style="font-weight:600;font-size:14.5px;margin-bottom:6px;">Don't see the career you want?</div>
-        <div class="text-sub" style="font-size:13px;line-height:1.5;">Suggest it and we'll build a real simulation for it next. Email us at <a data-action="mailto-suggest" style="color:var(--brand);cursor:pointer;">hello@theearlybuilder.com</a>.</div>
-      </div>
-    </div>
-  `;
 }
 
 // ============================================================
@@ -9407,11 +8983,11 @@ function timeToleranceCopy(tolerance) {
 }
 
 // ============================================================
-// VERDICT
+// SIM FEEDBACK
 // ============================================================
 function renderSimFeedback() {
   const lv = state.lastVerdict;
-  if (!lv) return renderDashboard();
+  if (!lv) { state.screen = "dashboard"; return renderDashboard(); }
   return `
     ${renderNav()}
     <div class="container" style="max-width:720px;">
@@ -9448,171 +9024,6 @@ function renderSimFeedback() {
   `;
 }
 
-function renderVerdict() {
-  const lv = state.lastVerdict;
-  if (!lv) return renderDashboard();
-  const { career, verdict } = lv;
-  const tier = verdict.score >= 78
-      ? { cls: "good", icon: "✦", label: "Strong fit", note: "one of your best yet" }
-    : verdict.score >= 62
-      ? { cls: "warn", icon: "◆", label: "Mixed fit", note: "real upside, real friction" }
-    : verdict.score >= 48
-      ? { cls: "warn", icon: "◆", label: "Worth a look", note: "with eyes open" }
-      : { cls: "bad", icon: "▲", label: "Not your fit", note: "and that's useful to know" };
-  const quick = [
-    { k: "What clicked",  v: (verdict.energized && verdict.energized[0]) || "—", accent: false },
-    { k: "Watch out for", v: (verdict.drained && verdict.drained[0]) || "—", accent: false },
-    { k: "Best fit for",  v: verdict.fitFor || "—", accent: true },
-  ];
-  const nextSuggestions = getNextCareerSuggestions(career, verdict, 2);
-  return `
-    ${renderNav()}
-    <div class="container wide rise">
-      <div class="mono" style="font-size:11.5px;color:var(--faint);letter-spacing:.16em;margin-bottom:26px;text-transform:uppercase;text-align:center;">
-        Your verdict · ${esc(career)}
-      </div>
-
-      <!-- Centered score hero -->
-      <div class="verdict-hero mb-lg">
-        ${scoreRing(verdict.score, 176)}
-        <div class="mono" style="font-size:10.5px;letter-spacing:.14em;color:var(--faint);text-transform:uppercase;margin-top:8px;">Fit score</div>
-        <div class="verdict-pill ${tier.cls}">${tier.icon} ${tier.label}${tier.note ? ` — ${tier.note}` : ""}</div>
-        <h1 class="verdict-headline" style="max-width:640px;margin:18px auto 0;">${esc(verdict.headline)}</h1>
-        ${verdict.dayRead ? `<p style="font-size:16px;line-height:1.6;color:var(--sub);max-width:560px;margin:14px auto 0;">${esc(verdict.dayRead)}</p>` : ""}
-      </div>
-
-      <!-- Try this career next -->
-      ${nextSuggestions.length ? `
-        <div class="mb-lg" style="max-width:720px;margin-left:auto;margin-right:auto;">
-          <div class="mono" style="font-size:11px;letter-spacing:.16em;color:var(--brand);text-transform:uppercase;margin-bottom:12px;text-align:center;font-weight:700;">Try one of these next →</div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(260px, 1fr));gap:12px;">
-            ${nextSuggestions.map(s => `
-              <button class="card" data-action="start-sim" data-career-id="${esc(s.career.id)}" style="text-align:left;padding:18px 20px;cursor:pointer;border:1px solid var(--line);background:var(--bg);transition:all .15s ease;font-family:inherit;color:inherit;display:flex;flex-direction:column;gap:6px;" onmouseover="this.style.borderColor='var(--brand)';this.style.transform='translateY(-1px)';" onmouseout="this.style.borderColor='var(--line)';this.style.transform='none';">
-                <div class="mono" style="font-size:10px;letter-spacing:.14em;color:var(--faint);text-transform:uppercase;">${esc(s.career.subgroup || s.career.group || "")}</div>
-                <div style="font-family:var(--font-sans);font-weight:700;font-size:17px;letter-spacing:-0.01em;line-height:1.3;">${esc(s.career.label)}</div>
-                <div style="font-size:13px;color:var(--sub);line-height:1.45;">${esc(nextSuggestionHook(s.angle))}</div>
-              </button>
-            `).join("")}
-          </div>
-        </div>
-      ` : ""}
-
-      <!-- 3-up quick read -->
-      <div class="verdict-quick mb-lg">
-        ${quick.map(q => `
-          <div class="vq-card">
-            <div class="mono vq-k">${q.k.toUpperCase()}</div>
-            <div class="vq-b${q.accent ? " accent" : ""}">${esc(q.v)}</div>
-          </div>
-        `).join("")}
-      </div>
-
-      <!-- Signals from the day -->
-      ${verdict.tally ? `
-        <div class="card mb-lg" style="padding:22px 32px;">
-          <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;">
-            <div style="padding:8px 14px;background:var(--green-soft);color:var(--green);border-radius:999px;font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:600;letter-spacing:0.4px;">${verdict.tally.good} IN THE POCKET</div>
-            <div style="padding:8px 14px;background:var(--bg-alt);color:var(--sub);border-radius:999px;font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:600;letter-spacing:0.4px;">${verdict.tally.neutral} DEFENSIBLE</div>
-            <div style="padding:8px 14px;background:var(--red-soft);color:var(--red);border-radius:999px;font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:600;letter-spacing:0.4px;">${verdict.tally.bad} FRICTION</div>
-            ${typeof verdict.tally.drift === "number" ? `
-              <div style="padding:8px 14px;background:${verdict.tally.drift > 20 ? "var(--amber-soft);color:var(--amber)" : verdict.tally.drift < -20 ? "var(--green-soft);color:var(--green)" : "var(--bg-alt);color:var(--sub)"};border-radius:999px;font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:600;letter-spacing:0.4px;">
-                ${verdict.tally.drift > 20 ? `${formatDur(verdict.tally.drift)} BEHIND` : verdict.tally.drift < -20 ? `${formatDur(verdict.tally.drift)} BANKED` : "ON SCHEDULE"}
-              </div>
-            ` : ""}
-          </div>
-        </div>
-      ` : ""}
-
-      ${verdict.timeRead ? `
-        <div class="card mb-lg" style="padding:30px;">
-          <div class="mono" style="font-size:10px;font-weight:700;letter-spacing:.16em;color:var(--brand);margin-bottom:10px;">HOW YOU SPENT THE DAY</div>
-          <div style="font-family:var(--font-sans);font-weight:700;letter-spacing:-0.02em;font-size:24px;letter-spacing:-0.3px;line-height:1.25;margin-bottom:12px;">
-            ${verdict.tally && verdict.tally.finishedAt ? `You clocked out at ${esc(verdict.tally.finishedAt)}.` : "Where the hours went."}
-          </div>
-          <p style="font-size:14.5px;line-height:1.7;color:var(--sub);margin:0;max-width:660px;">${esc(verdict.timeRead)}</p>
-        </div>
-      ` : ""}
-
-      <!-- Why this score -->
-      ${verdict.reasoning && verdict.reasoning.length ? `
-        <div class="card mb-lg" style="padding:30px;">
-          <div style="font-family:var(--font-sans);font-weight:700;letter-spacing:-0.02em;font-size:26px;letter-spacing:-0.3px;line-height:1.25;margin-bottom:8px;">
-            The full read on your day.
-          </div>
-          <p style="font-size:14.5px;color:var(--sub);line-height:1.6;margin:0 0 24px;max-width:640px;">Every score walks you through the specific choices you made, ties them to your quiz profile, and shows how the math actually landed.</p>
-          <div class="stack-md">
-            ${verdict.reasoning.map((entry) => {
-              const isString = typeof entry === "string";
-              const kind = isString ? "opening" : entry.kind;
-              const label = isString ? "" : entry.label;
-              const body = isString ? entry : entry.body;
-              const palette = {
-                opening: { bg: "var(--brand-soft)", ink: "var(--brand-ink)", accent: "var(--brand)" },
-                miss:    { bg: "var(--red-soft)",   ink: "var(--red)",       accent: "var(--red)" },
-                clutch:  { bg: "var(--green-soft)", ink: "var(--green)",     accent: "var(--green)" },
-                profile: { bg: "var(--amber-soft)", ink: "var(--amber)",     accent: "var(--amber)" },
-                math:    { bg: "var(--bg-alt)",     ink: "var(--sub)",       accent: "var(--sub)" },
-              }[kind] || { bg: "var(--bg-alt)", ink: "var(--sub)", accent: "var(--sub)" };
-              return `
-                <div style="padding:18px 20px;background:${palette.bg};border-radius:14px;border-left:3px solid ${palette.accent};">
-                  ${label ? `<div class="mono" style="font-size:10.5px;color:${palette.ink};letter-spacing:0.8px;margin-bottom:8px;text-transform:uppercase;font-weight:700;">${esc(label)}</div>` : ""}
-                  <div style="font-size:14.5px;line-height:1.65;color:var(--ink);">${esc(body)}</div>
-                </div>
-              `;
-            }).join("")}
-          </div>
-        </div>
-      ` : ""}
-
-      <!-- Reality check -->
-      <div class="card mb-lg" style="padding:28px;">
-        <div style="font-family:var(--font-sans);font-weight:700;letter-spacing:-0.02em;font-size:22px;letter-spacing:-0.3px;line-height:1.35;margin-bottom:14px;">
-          What this career actually looks like.
-        </div>
-        <div style="font-size:15px;line-height:1.7;color:var(--ink-soft);">${esc(verdict.reality)}</div>
-        <div style="font-size:14px;line-height:1.6;color:var(--sub);margin-top:18px;padding-top:16px;border-top:1px solid var(--line);">
-          <b style="color:var(--ink)">Best fit for:</b> ${esc(verdict.fitFor)}
-        </div>
-      </div>
-
-      <!-- Energized / Drained -->
-      <div class="super-grid mb-lg">
-        <div class="card super-card green">
-          <div class="mono" style="font-size:11px;color:var(--green);letter-spacing:1px;margin-bottom:14px;">WHAT WOULD ENERGIZE YOU</div>
-          ${verdict.energized.map(e => `<div class="super-item"><span class="text-green" style="margin-right:6px;">+</span>${esc(e)}</div>`).join("")}
-        </div>
-        <div class="card super-card amber">
-          <div class="mono" style="font-size:11px;color:var(--red);letter-spacing:1px;margin-bottom:14px;">WHAT WOULD DRAIN YOU</div>
-          ${verdict.drained.map(e => `<div class="super-item"><span style="color:var(--red);margin-right:6px;">–</span>${esc(e)}</div>`).join("")}
-        </div>
-      </div>
-
-      <!-- Do's and Don'ts -->
-      ${verdict.dos && verdict.dos.length ? `
-      <div class="mb-lg">
-        <h2 class="lin-h lin-h2" style="margin-bottom:16px;">Do's and don'ts, from people who did it.</h2>
-        <div class="super-grid">
-          <div class="card">
-            <div class="mono" style="font-size:11px;color:var(--green);letter-spacing:1px;margin-bottom:14px;">DO</div>
-            ${verdict.dos.map(d => `<div style="font-size:14.5px;line-height:1.55;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--line);"><span class="text-green" style="font-weight:700;margin-right:8px;">✓</span>${esc(d)}</div>`).join("")}
-          </div>
-          <div class="card">
-            <div class="mono" style="font-size:11px;color:var(--red);letter-spacing:1px;margin-bottom:14px;">DON'T</div>
-            ${verdict.donts.map(d => `<div style="font-size:14.5px;line-height:1.55;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--line);"><span class="text-red" style="font-weight:700;margin-right:8px;">×</span>${esc(d)}</div>`).join("")}
-          </div>
-        </div>
-      </div>
-      ` : ""}
-
-      <div class="row" style="padding-top:20px;border-top:1px solid var(--line);">
-        <button class="btn btn-primary" data-action="go" data-screen="careers">Simulate another →</button>
-        ${state.completedSims.length >= 2 ? `<button class="btn btn-ghost" data-action="go" data-screen="compare">Compare careers</button>` : ""}
-        <button class="btn btn-ghost" data-action="go" data-screen="dashboard">Back to dashboard</button>
-      </div>
-    </div>
-  `;
-}
-
 // ============================================================
 // REPORT
 // ============================================================
@@ -9637,582 +9048,6 @@ function buildCompass(dims) {
     { label: "Connection", score: floor(avg(i.social, s.empathy, s.speaking)) },
     { label: "Freedom",    score: floor(avg(v.freedom)) },
   ];
-}
-
-// Static SVG radar. viewBox is padded so axis labels never spill into
-// neighbouring content — the labels live inside the box, not outside it.
-function renderCompassRadar(compass) {
-  const W = 420, H = 320, cx = 210, cy = 150, R = 96, N = compass.length;
-  const ang = (i) => (-90 + i * 360 / N) * Math.PI / 180;
-  const pt = (i, r) => [cx + Math.cos(ang(i)) * r, cy + Math.sin(ang(i)) * r];
-  const fmt = (n) => n.toFixed(1);
-
-  let grid = "";
-  [0.25, 0.5, 0.75, 1].forEach((f) => {
-    const p = compass.map((_, i) => pt(i, R * f).map(fmt).join(",")).join(" ");
-    grid += `<polygon points="${p}" fill="none" stroke="var(--line)" stroke-width="1"/>`;
-  });
-
-  let axes = "", labels = "";
-  compass.forEach((d, i) => {
-    const [x, y] = pt(i, R);
-    axes += `<line x1="${cx}" y1="${cy}" x2="${fmt(x)}" y2="${fmt(y)}" stroke="var(--line)" stroke-width="1"/>`;
-    const [lx, ly] = pt(i, R + 20);
-    const anchor = Math.abs(lx - cx) < 8 ? "middle" : (lx > cx ? "start" : "end");
-    const baseline = ly < cy - 8 ? "auto" : (ly > cy + 8 ? "hanging" : "middle");
-    labels += `<text class="radar-label" x="${fmt(lx)}" y="${fmt(ly)}" text-anchor="${anchor}" dominant-baseline="${baseline}">${d.label.toUpperCase()}</text>`;
-  });
-
-  const dataPts = compass.map((d, i) => pt(i, R * Math.max(4, d.score) / 100).map(fmt).join(",")).join(" ");
-  const dots = compass.map((d, i) => {
-    const [x, y] = pt(i, R * Math.max(4, d.score) / 100);
-    return `<circle cx="${fmt(x)}" cy="${fmt(y)}" r="3.5" fill="var(--brand)"/>`;
-  }).join("");
-
-  return `<svg class="radar-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Your compass across five dimensions">
-    ${grid}${axes}
-    <polygon points="${dataPts}" fill="var(--brand-soft)" fill-opacity="0.6" stroke="var(--brand)" stroke-width="1.75" stroke-linejoin="round"/>
-    ${dots}${labels}
-  </svg>`;
-}
-
-function compassFitTag(fit) {
-  if (fit >= 75) return { cls: "strong", label: "STRONG" };
-  if (fit >= 60) return { cls: "mixed", label: "MIXED" };
-  return { cls: "stretch", label: "STRETCH" };
-}
-
-// Snapshot tiles — 3-second overview at the top of the report.
-// Derived from data already in `r`; no new scoring needed.
-function buildSnapshotTiles(r) {
-  const tiles = [];
-  const barFrom = (key) => r.quizBreakdown?.find(q => q.key === key)?.bars?.[0] || null;
-  const iTop = barFrom("interests");
-  if (iTop) tiles.push({ k: "Top interest", v: `${iTop.score}%`, name: iTop.label });
-  const sTop = barFrom("strengths");
-  if (sTop) tiles.push({ k: "Top strength", v: `${sTop.score}%`, name: sTop.label });
-  const vTop = barFrom("values");
-  if (vTop) tiles.push({ k: "Top value", v: `${vTop.score}%`, name: vTop.label });
-  const cTop = r.topCareers?.[0];
-  if (cTop) tiles.push({ k: "Best-fit career", v: `${cTop.fit}%`, name: cTop.career });
-  return tiles;
-}
-
-function renderReport() {
-  ensureEntitlements();
-  if (state.reportLoading) {
-    return `
-      ${renderNav()}
-      <div class="container">
-        <div style="padding:60px 0;text-align:center;">
-          <div class="lin-h lin-h1" style="margin-bottom:14px;">Building your compass…</div>
-          <div class="text-sub" style="font-size:14px;margin-bottom:24px;">Analyzing every answer you gave.</div>
-          ${spinner("reading between the lines…")}
-        </div>
-      </div>
-    `;
-  }
-  const r = state.report;
-  if (!r) {
-    const quizzesDone = QUIZZES.filter(q => Object.keys(state.quizAnswers[q.key] || {}).length === q.items.length).length;
-    const nextQuiz = QUIZZES.find(q => Object.keys(state.quizAnswers[q.key] || {}).length < q.items.length);
-    const required = getRequiredSimCareers();
-    const doneSimLabels = new Set(state.completedSims.map(s => s.career));
-    const remainingSims = required.filter(r => !doneSimLabels.has(r.label));
-
-    // Gate 1: quizzes not finished
-    if (quizzesDone < 5) {
-      const nQuiz = 5 - quizzesDone;
-      return `
-        ${renderNav()}
-        <div class="container">
-          <div class="rise" style="max-width:560px;margin:60px auto 0;text-align:center;">
-            <div class="section-label accent">Your Compass report</div>
-            <h1 class="lin-h lin-h1" style="margin:12px 0 14px;">Almost there — finish the 5 quizzes first.</h1>
-            <p class="lin-sub" style="margin-bottom:28px;">
-              You've completed <strong>${quizzesDone} of 5</strong> quizzes.
-              Finish all five and your Compass report unlocks right away — you can sharpen it afterward by living a day in your top matches.
-            </p>
-            <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
-              ${nextQuiz ? `<button class="btn btn-primary" data-action="go" data-screen="quiz:${nextQuiz.key}">Continue with ${esc(nextQuiz.title)} →</button>` : ""}
-              <button class="btn btn-ghost" data-action="go" data-screen="dashboard">Back to dashboard</button>
-            </div>
-            <div class="text-sub" style="font-size:12px;margin-top:20px;">${nQuiz} ${nQuiz === 1 ? "quiz" : "quizzes"} to go · then your report unlocks</div>
-          </div>
-        </div>
-      `;
-    }
-
-    // Quizzes done — the report unlocks now. Sims are an OPTIONAL sharpener, not
-    // a gate: surface the top-2 suggestions below the generate / pay button.
-    const simsDoneCount = state.completedSims.length;
-    const simLine = simsDoneCount >= 2
-      ? "5 quizzes done and your top matches lived. Time to see how it all fits together."
-      : simsDoneCount === 1
-        ? "5 quizzes in and one career lived. Generate your report now — or sharpen it with one more below."
-        : "Your 5 quizzes are in. Generate your report now — or sharpen it first by living a day in a top match below.";
-    return `
-      ${renderNav()}
-      <div class="container">
-        <div class="rise" style="max-width:560px;margin:60px auto 0;text-align:center;">
-          <div class="section-label accent">Your Compass report</div>
-          <h1 class="lin-h lin-h1" style="margin:12px 0 14px;">You're ready.</h1>
-          <p class="lin-sub" style="margin-bottom:24px;">${simLine}</p>
-          ${state.reportError ? `<div class="text-red mb-md">${esc(state.reportError)}</div>` : ""}
-          ${state.entitlements.report
-            ? `<button class="btn btn-primary" data-action="generate-report">Generate report</button>`
-            : `<button class="btn btn-primary" data-action="buy-report">Unlock report · ${esc(priceDisplay('report'))}</button>
-               <div class="text-sub" style="font-size:12px;margin-top:14px;">One-time payment · yours forever</div>`}
-          ${remainingSims.length ? `
-            <div style="margin-top:38px;padding-top:28px;border-top:1px solid var(--line);text-align:left;">
-              <div class="section-label" style="color:var(--sub);margin-bottom:8px;">Optional · makes your report sharper</div>
-              <p class="lin-sub" style="font-size:13.5px;margin-bottom:16px;">Your quizzes point strongest to ${remainingSims.length === 2 ? "these two" : "this one"}. Live a real day in ${remainingSims.length === 2 ? "either" : "it"} and the report folds in how you actually handled the pressure. Skip it and your report runs on the quizzes alone.</p>
-              <div style="display:flex;flex-direction:column;gap:10px;">
-                ${remainingSims.map(rc => `
-                  <div style="display:flex;align-items:center;gap:14px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--panel);">
-                    <span style="width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:13px;background:var(--accsoft);color:var(--acclite);">▶</span>
-                    <div style="flex:1;">
-                      <div style="font-weight:600;font-size:14.5px;">${esc(rc.label)}</div>
-                      <div class="text-sub" style="font-size:12px;">~5 minute simulation · Quiz fit ${rc.fit}%</div>
-                    </div>
-                    <button class="btn btn-ghost btn-sm" data-action="start-sim" data-career-id="${esc(rc.id)}">Try it →</button>
-                  </div>
-                `).join("")}
-              </div>
-            </div>` : ""}
-        </div>
-      </div>
-    `;
-  }
-
-  const showSim = !!r.simInsights;
-  const showQuiz = r.quizBreakdown && r.quizBreakdown.length;
-  const showPattern = (r.patterns && r.patterns.length) || (r.contrasts && r.contrasts.length);
-  const showAvoid = r.avoid && r.avoid.length;
-
-  // ── Cover metadata: name / date / inputs count ────────────────
-  const u = state.user || {};
-  const preparedFor = [u.name, u.grade ? `Grade ${u.grade}` : ""].filter(Boolean).join(" · ") || (u.email || "You");
-  const genDate = new Date();
-  const genLabel = genDate.toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
-  const volLabel = `Vol. 01 · ${genDate.toLocaleDateString(undefined, { month: "short", year: "numeric" })}`;
-  const quizzesDone = (r.quizBreakdown || []).length;
-  const simsDone = (state.completedSims || []).length;
-  const answersCount = Object.values(state.quizAnswers || {}).reduce((n, obj) => n + Object.keys(obj || {}).length, 0);
-  const inputsLine = [
-    `${quizzesDone} ${quizzesDone === 1 ? "quiz" : "quizzes"}`,
-    `${simsDone} ${simsDone === 1 ? "simulation" : "simulations"}`,
-    `${answersCount} ${answersCount === 1 ? "answer" : "answers"}`,
-  ].join(" · ");
-
-  // ── Snapshot 2×2 stats — top strength / interest / value / best-fit
-  const barFrom = (key) => (r.quizBreakdown || []).find(q => q.key === key)?.bars?.[0] || null;
-  const iTop = barFrom("interests");
-  const sTop = barFrom("strengths");
-  const vTop = barFrom("values");
-  const cTop = r.topCareers && r.topCareers[0];
-  const snapStat = (k, num, name, isPct = true) => `
-    <div class="rv2-stat">
-      <div class="rv2-kicker tight">${esc(k)}</div>
-      <div class="rv2-stat-row">
-        <span class="rv2-num-lg">${num}${isPct ? '<span class="u">%</span>' : ''}</span>
-        <span class="rv2-stat-name">${esc(name)}</span>
-      </div>
-    </div>`;
-
-  // ── TOC: build only for present sections ─────────────────────
-  const romans = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"];
-  const tocRows = [];
-  tocRows.push({ id: "rv2-snap", label: "Snapshot — strengths, watch-outs, headline numbers" });
-  if (r.compass && r.compass.length) tocRows.push({ id: "rv2-compass", label: "The compass — six axes, top matches" });
-  tocRows.push({ id: "rv2-playbook", label: "The playbook — six real jobs, honestly read" });
-  if (showAvoid) tocRows.push({ id: "rv2-avoid", label: "Careers to avoid — save the years" });
-  if (showSim) tocRows.push({ id: "rv2-sim", label: "Simulation signal — what you did, not what you said" });
-  if (showQuiz) tocRows.push({ id: "rv2-evidence", label: "Evidence — what the quizzes said" });
-  if (showPattern) tocRows.push({ id: "rv2-pattern", label: "Patterns and tensions" });
-  tocRows.push({ id: "rv2-plan", label: "The next six months" });
-
-  const bandCls = (score, band) => {
-    const b = (band || "").toLowerCase();
-    if (b === "low") return "low";
-    return "";
-  };
-
-  return `
-    ${renderNav()}
-    <div class="rv2">
-      <div class="rv2-no-print">
-        <button class="rv2-back" data-action="go" data-screen="dashboard">← Back to dashboard</button>
-      </div>
-
-      <div class="rv2-topbar rv2-no-print">
-        <div class="rv2-topbar-l">
-          <div class="rv2-mark">◆</div>
-          <div class="rv2-topbar-t">The Early Builder</div>
-          <div class="rv2-topbar-tag">Compass Report</div>
-        </div>
-        <div class="rv2-topbar-r">
-          <button class="rv2-topbar-btn" data-action="print">Print / PDF</button>
-          <button class="rv2-topbar-btn" data-action="regenerate-report">Regenerate</button>
-        </div>
-      </div>
-
-      <article class="rv2-article">
-
-        <!-- ══════════════ COVER ══════════════ -->
-        <header class="rv2-cover">
-          <div class="rv2-cover-top">
-            <span class="rv2-kicker">The Career Compass · Report</span>
-            <span class="rv2-kicker" style="color:var(--rv2-faint)">${esc(volLabel)}</span>
-          </div>
-          <h1 class="rv2-cover-h1">${esc(r.headline)}</h1>
-          <p class="rv2-cover-lede">${esc(r.profile)}</p>
-          <div class="rv2-cover-meta">
-            <div class="rv2-kicker tight">Prepared for</div><div>${esc(preparedFor)}</div>
-            <div class="rv2-kicker tight">Generated</div><div>${esc(genLabel)}</div>
-            <div class="rv2-kicker tight">Inputs</div><div>${esc(inputsLine)}</div>
-          </div>
-        </header>
-
-        <!-- ══════════════ TOC ══════════════ -->
-        <nav class="rv2-toc">
-          <div class="rv2-kicker rv2-toc-head">Contents</div>
-          <ol class="rv2-toc-list">
-            ${tocRows.map((row, idx) => `
-              <li class="rv2-toc-li">
-                <span class="rv2-toc-num">${romans[idx]}.</span>
-                <a href="#${row.id}">${esc(row.label)}</a>
-                <span class="rv2-toc-pg">${String(idx + 1).padStart(2, "0")}</span>
-              </li>
-            `).join("")}
-          </ol>
-        </nav>
-
-        <!-- ══════════════ I · SNAPSHOT ══════════════ -->
-        <section id="rv2-snap" class="rv2-section first">
-          <div class="rv2-kicker rv2-eyebrow">I · Snapshot</div>
-          <h2 class="rv2-h2">What to know first about you.</h2>
-          <p class="rv2-lead">The clearest signals from your quizzes — the strengths worth leaning into, and the friction worth planning around before choosing a field.</p>
-
-          <div class="rv2-stats">
-            ${sTop ? snapStat("Top strength", sTop.score, sTop.label) : ""}
-            ${iTop ? snapStat("Top interest", iTop.score, iTop.label) : ""}
-            ${vTop ? snapStat("Top value", vTop.score, vTop.label) : ""}
-            ${cTop ? snapStat("Best-fit career", cTop.fit, cTop.career) : ""}
-          </div>
-
-          <div class="rv2-cols-2">
-            <div>
-              <div class="rv2-list-head">Superpowers</div>
-              <ul class="rv2-list">
-                ${(r.superpowers || []).map(s => `<li>${esc(s)}</li>`).join("")}
-              </ul>
-            </div>
-            <div>
-              <div class="rv2-list-head">Watch-outs</div>
-              <ul class="rv2-list muted">
-                ${(r.watchouts || []).map(s => `<li>${esc(s)}</li>`).join("")}
-              </ul>
-            </div>
-          </div>
-        </section>
-
-        <!-- ══════════════ II · COMPASS ══════════════ -->
-        ${r.compass && r.compass.length ? `
-          <section id="rv2-compass" class="rv2-section">
-            <div class="rv2-kicker rv2-eyebrow">II · The compass</div>
-            <h2 class="rv2-h2">Your compass, and the careers that match its shape.</h2>
-            <p class="rv2-lead">Six axes, each averaged from multiple quiz signals. The shape is more reliable than any single score — what matters is the overall silhouette, not the exact percentage on any one spoke.</p>
-
-            <figure class="rv2-figure">
-              ${renderCompassRadar(r.compass)}
-              <figcaption class="rv2-figcaption">Fig. 1 · ${r.compass.length}-axis compass, aggregated from your quizzes</figcaption>
-            </figure>
-          </section>
-        ` : ""}
-
-        <!-- ══════════════ III · PLAYBOOK ══════════════ -->
-        <section id="rv2-playbook" class="rv2-section">
-          <div class="rv2-kicker rv2-eyebrow">III · The playbook</div>
-          <h2 class="rv2-h2">${r.topCareers.length === 1 ? "One real job" : `${r.topCareers.length} real jobs`}, honestly read.</h2>
-          <p class="rv2-lead">The fit score weighs your interests, strengths, values, and every career you've dismissed. Reality is the market truth, not the brochure.</p>
-
-          ${r.topCareers.map((c, i) => `
-            <div class="rv2-career${i === 0 ? " first" : ""}${i === r.topCareers.length - 1 ? " last" : ""}">
-              <div class="rv2-career-hdr">
-                <div class="rv2-career-hdr-l">
-                  <span class="rv2-career-num">${String(i + 1).padStart(2, "0")}</span>
-                  <h3 class="rv2-career-h3">${esc(c.career)}</h3>
-                </div>
-                <div class="rv2-career-fit">${c.fit}<span class="u">/100</span></div>
-              </div>
-              <div class="rv2-career-tag">${esc(c.subgroup || c.group || "")}</div>
-              <p class="rv2-career-why">${esc(c.why)}</p>
-              ${c.reality ? `<p class="rv2-career-line gap"><span class="lbl">Reality. </span>${esc(c.reality)}</p>` : ""}
-              ${c.dos && c.dos.length ? `<p class="rv2-career-line"><span class="lbl">Do. </span>${esc(c.dos.join(" "))}</p>` : ""}
-              ${c.donts && c.donts.length ? `<p class="rv2-career-line last"><span class="lbl">Don't. </span>${esc(c.donts.join(" "))}</p>` : ""}
-              <div class="rv2-career-dismiss rv2-no-print">
-                <button data-action="dismiss-career" data-career-id="${esc(c.id)}">— Hide + devalue similar</button>
-              </div>
-            </div>
-          `).join("")}
-
-          ${r.dismissedCareers && r.dismissedCareers.length ? `
-            <div class="rv2-dismissed rv2-no-print">
-              <div><strong>${r.dismissedCareers.length} hidden</strong> — ${r.dismissedCareers.map(d => esc(d.career)).join(", ")}</div>
-              <button data-action="restore-dismissed">Restore all</button>
-            </div>
-          ` : ""}
-        </section>
-
-        <!-- ══════════════ IV · AVOID ══════════════ -->
-        ${showAvoid ? `
-          <section id="rv2-avoid" class="rv2-section">
-            <div class="rv2-kicker rv2-eyebrow">IV · Save the years</div>
-            <h2 class="rv2-h2">Careers that would grind you down.</h2>
-            <p class="rv2-lead">The lowest-fit fields on the same scoring. Worth naming so you don't drift into them by default.</p>
-
-            ${r.avoid.map((a, i) => `
-              <div class="rv2-avoid-row${i === r.avoid.length - 1 ? " last" : ""}">
-                <div>
-                  <div class="rv2-avoid-name">${esc(a.career)}</div>
-                  <div class="rv2-kicker tight rv2-avoid-tag" style="color:var(--rv2-mute)">${esc(a.group || "")}</div>
-                </div>
-                <div class="rv2-avoid-why">${esc(a.why)}</div>
-              </div>
-            `).join("")}
-          </section>
-        ` : ""}
-
-        <!-- ══════════════ V · SIM SIGNAL ══════════════ -->
-        ${showSim ? `
-          <section id="rv2-sim" class="rv2-section">
-            <div class="rv2-kicker rv2-eyebrow">V · Behavioural signal</div>
-            <h2 class="rv2-h2">What your simulations added.</h2>
-            <p class="rv2-lead">Not what you said — what you did when the scenarios got hard.</p>
-
-            <div class="rv2-sim">
-              <div>
-                <div class="rv2-kicker tight">Simulated</div>
-                <div class="rv2-num-md">${r.simInsights.count}</div>
-              </div>
-              <div>
-                <div class="rv2-kicker tight">Average fit</div>
-                <div class="rv2-num-md">${r.simInsights.average}<span class="u">%</span></div>
-              </div>
-              <div>
-                <div class="rv2-kicker tight">Best sim</div>
-                <div class="rv2-sim-name">${esc(r.simInsights.best)}</div>
-              </div>
-            </div>
-            <p class="rv2-sim-read">${esc(r.simInsights.read)}</p>
-
-            ${r.simInsights.comparisons && r.simInsights.comparisons.length ? `
-              <div style="margin-top:28px;display:flex;flex-direction:column;gap:14px;">
-                ${r.simInsights.comparisons.map(c => {
-                  const badge = c.verdict === "quiz-loved-day-didnt" ? { t: "Downgraded", bg: "var(--ambersoft)", fg: "var(--amber)" }
-                    : c.verdict === "quiz-underdog-day-clicked" ? { t: "Promoted", bg: "var(--greensoft)", fg: "var(--green)" }
-                    : c.verdict === "aligned-strong" ? { t: "Confirmed", bg: "var(--greensoft)", fg: "var(--green)" }
-                    : c.verdict === "aligned-weak" ? { t: "Ruled out", bg: "var(--accsoft)", fg: "var(--sub)" }
-                    : { t: "Middle", bg: "var(--accsoft)", fg: "var(--sub)" };
-                  return `
-                    <div style="padding:16px 18px;border:1px solid var(--line);border-radius:10px;background:var(--panel);">
-                      <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
-                        <span style="font-weight:600;font-size:14px;">${esc(c.career)}</span>
-                        <span style="padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:600;letter-spacing:.3px;background:${badge.bg};color:${badge.fg};">${badge.t}</span>
-                        ${c.quizFit != null ? `<span class="text-sub" style="font-size:11.5px;margin-left:auto;">Quiz ${c.quizFit}% · Day ${c.simScore}%</span>` : ""}
-                      </div>
-                      <p style="font-size:13.5px;line-height:1.55;color:var(--ink-soft);margin:0;">${esc(c.note)}</p>
-                    </div>
-                  `;
-                }).join("")}
-              </div>
-            ` : ""}
-
-            ${r.simInsights.derivedValues ? `
-              <div style="margin-top:22px;padding:16px 18px;border-left:3px solid var(--acclite);background:var(--accsoft);border-radius:6px;">
-                <div class="rv2-kicker tight" style="margin-bottom:6px;">What your choices revealed</div>
-                <p style="font-size:14px;line-height:1.6;margin:0;">${esc(r.simInsights.derivedValues)}</p>
-              </div>
-            ` : ""}
-          </section>
-        ` : ""}
-
-        <!-- ══════════════ VI · EVIDENCE ══════════════ -->
-        ${showQuiz ? `
-          <section id="rv2-evidence" class="rv2-section">
-            <div class="rv2-kicker rv2-eyebrow">VI · The evidence</div>
-            <h2 class="rv2-h2">What the quizzes actually said.</h2>
-            <p class="rv2-lead">Dimension by dimension, from your own answers — the raw signal behind every recommendation above.</p>
-
-            ${r.quizBreakdown.map((s, i) => `
-              <div class="rv2-quiz${i === r.quizBreakdown.length - 1 ? " last" : ""}">
-                <h3 class="rv2-quiz-h3"><span class="n">Quiz ${String(i + 1).padStart(2, "0")}</span>${esc(s.title)}</h3>
-                <p class="rv2-quiz-lead">${esc(s.lead)}</p>
-                ${s.bars && s.bars.length ? `
-                  <div class="rv2-bars">
-                    ${s.bars.map(b => `
-                      <div class="rv2-bar">
-                        <span>${esc(b.label)}</span>
-                        <div class="rv2-bar-track"><div class="rv2-bar-fill" style="width:${Math.max(2, b.score)}%"></div></div>
-                        <span class="rv2-bar-num">${b.score} · <span class="rv2-bar-band ${bandCls(b.score, b.band)}">${esc(b.band)}</span></span>
-                      </div>
-                    `).join("")}
-                  </div>
-                ` : ""}
-                ${s.picks && s.picks.length ? `
-                  <div class="rv2-quiz-picks">
-                    ${s.picks.map(p => `<span class="rv2-pick">${esc(p)}</span>`).join("")}
-                  </div>
-                ` : ""}
-                <p class="rv2-take"><span class="lbl">Takeaway. </span>${esc(s.takeaway)}</p>
-              </div>
-            `).join("")}
-          </section>
-        ` : ""}
-
-        <!-- ══════════════ VII · PATTERNS ══════════════ -->
-        ${showPattern ? `
-          <section id="rv2-pattern" class="rv2-section">
-            <div class="rv2-kicker rv2-eyebrow">VII · The pattern</div>
-            <h2 class="rv2-h2">How your answers keep pointing.</h2>
-            <p class="rv2-lead">Threads that showed up across multiple quizzes — the shape of you at a distance.</p>
-
-            ${(r.patterns || []).map((p, i, arr) => `
-              <div class="rv2-pattern${!r.contrasts || !r.contrasts.length ? (i === arr.length - 1 ? " last" : "") : ""}">
-                <h4 class="rv2-pattern-t">${esc(p.title)}</h4>
-                <p class="rv2-pattern-d">${esc(p.detail)}</p>
-              </div>
-            `).join("")}
-
-            ${r.contrasts && r.contrasts.length ? `
-              <div class="rv2-kicker rv2-tension-head" style="margin-top:28px">Tensions</div>
-              ${r.contrasts.map(c => `<p class="rv2-tension">${esc(c)}</p>`).join("")}
-            ` : ""}
-          </section>
-        ` : ""}
-
-        <!-- ══════════════ VIII · PLAN ══════════════ -->
-        <section id="rv2-plan" class="rv2-section">
-          <div class="rv2-kicker rv2-eyebrow">VIII · Next six months</div>
-          <h2 class="rv2-h2">Test your fit for real.</h2>
-          <p class="rv2-lead">Concrete moves — small enough to start this month, real enough to tell you something.</p>
-
-          <ol class="rv2-plan">
-            ${(r.sixMonthPlan || []).map((p, i) => `
-              <li>
-                <span class="rv2-plan-num">${String(i + 1).padStart(2, "0")}</span>
-                <div>${esc(p)}</div>
-              </li>
-            `).join("")}
-          </ol>
-
-          <div class="rv2-actions rv2-no-print">
-            <button class="rv2-btn solid" data-action="go" data-screen="careers">Try more careers →</button>
-            <button class="rv2-btn" data-action="regenerate-report">Regenerate</button>
-            <button class="rv2-btn" data-action="print">Print / save PDF</button>
-          </div>
-
-          <div class="rv2-colophon">
-            <span>The Early Builder · Career Compass</span>
-            <span>${esc(preparedFor)} · ${esc(genDate.toLocaleDateString(undefined, { month: "short", year: "numeric" }))} · ${answersCount} ${answersCount === 1 ? "answer" : "answers"}</span>
-          </div>
-        </section>
-
-      </article>
-    </div>
-  `;
-}
-
-// ============================================================
-// COMPARE
-// ============================================================
-function renderCompare() {
-  const c = state.compareResult;
-  if (!c) {
-    return `
-      ${renderNav()}
-      <div class="container">
-        <div style="padding:60px 0;text-align:center;">
-          <div class="lin-h lin-h1" style="margin-bottom:20px;">Comparing your careers…</div>
-          ${spinner("weighing the choices…")}
-        </div>
-      </div>
-    `;
-  }
-  const cols = c.ranking.length;
-  // One grid: a narrow row-label column + one column per career.
-  const gridCols = `132px repeat(${cols}, minmax(190px, 1fr))`;
-  const scoreCls = (s) => scoreClass(s); // high / mid / low — same ruler as everywhere else
-
-  const headCells = c.ranking.map((r, i) => `
-    <div class="cmp-cell head ${i === 0 ? "cmp-col-winner" : ""}">
-      <div class="cmp-rank ${i === 0 ? "first" : ""}">#${i + 1}${i === 0 ? " · TOP PICK" : ""}</div>
-      <div class="cmp-name">${esc(r.career)}</div>
-    </div>`).join("");
-
-  const scoreCells = c.ranking.map((r, i) => `
-    <div class="cmp-cell ${i === 0 ? "cmp-col-winner" : ""}">
-      <div class="cmp-scorecell ${scoreCls(r.score)}">${r.score}</div>
-    </div>`).join("");
-
-  const readCells = c.ranking.map((r, i) => `
-    <div class="cmp-cell ${i === 0 ? "cmp-col-winner" : ""}">
-      <div class="cmp-oneliner">${esc(r.oneLiner)}</div>
-    </div>`).join("");
-
-  const verdictCells = c.ranking.map((r, i) => `
-    <div class="cmp-cell ${i === 0 ? "cmp-col-winner" : ""}">
-      ${i === 0 ? `<span class="cmp-badge win">Winner</span>` : `<span class="cmp-badge">Runner-up</span>`}
-    </div>`).join("");
-
-  return `
-    ${renderNav()}
-    <div class="container rise">
-      <button class="back-link" data-action="go" data-screen="dashboard">← BACK TO DASHBOARD</button>
-
-      <div style="margin-bottom:22px;">
-        <span class="section-label accent">Head to head · ${state.completedSims.length} careers</span>
-        <h1 class="lin-h lin-h1">${esc(c.winner)}</h1>
-      </div>
-
-      <div class="cmp">
-        <div class="cmp-scroll">
-          <div class="cmp-grid" style="grid-template-columns:${gridCols};">
-            <div class="cmp-row">
-              <div class="cmp-rowlabel">Career</div>
-              ${headCells}
-            </div>
-            <div class="cmp-row">
-              <div class="cmp-rowlabel">Fit score</div>
-              ${scoreCells}
-            </div>
-            <div class="cmp-row">
-              <div class="cmp-rowlabel">The read</div>
-              ${readCells}
-            </div>
-            <div class="cmp-row">
-              <div class="cmp-rowlabel">Verdict</div>
-              ${verdictCells}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="panel panel-pad mb-md">
-        <span class="section-label accent">Why</span>
-        <div style="font-size:15px;line-height:1.65;margin-bottom:22px;color:var(--ink-soft);">${esc(c.reasoning)}</div>
-        <span class="section-label" style="color:var(--amber);">Next 6 months</span>
-        <div style="font-size:15px;line-height:1.65;color:var(--ink-soft);">${esc(c.nextStep)}</div>
-      </div>
-
-      <div class="row">
-        <button class="btn btn-primary" data-action="go" data-screen="careers">Test another career</button>
-        <button class="btn btn-ghost" data-action="go" data-screen="report">See full report</button>
-        <button class="btn btn-ghost" data-action="go" data-screen="dashboard">Dashboard</button>
-      </div>
-    </div>
-  `;
 }
 
 // ============================================================
@@ -10413,208 +9248,6 @@ function renderAppFooter() {
   `;
 }
 
-// ============================================================
-// ONBOARDING
-// ============================================================
-// Post-signup welcome fork + coach-mark tour. The welcome screen is a screen
-// like any other (`state.screen === "welcome"`); the coach marks are a
-// separate overlay layered on top of whatever the underlying screen renders.
-// Everything is keyed off `state.onboardingPath` / `state.onboardingStep` so a
-// refresh mid-tour resumes cleanly.
-
-function renderWelcome() {
-  const u = state.user;
-  const firstName = esc(u?.name?.split(" ")[0] || "there");
-  return `
-    <div class="onboard-welcome rise">
-      <div class="onboard-welcome-inner">
-        <div class="onboard-welcome-eyebrow">Welcome, ${firstName}</div>
-        <h1 class="onboard-welcome-h1">Here's how it works.</h1>
-        <p class="onboard-welcome-sub">The Early Builder drops you into a real career for a day. You make the calls a real pro makes — then get an honest verdict on whether it actually fits you.</p>
-
-        <div class="onboard-steps">
-          <div class="onboard-step">
-            <div class="onboard-step-num">01</div>
-            <div class="onboard-step-title">Pick a career</div>
-            <div class="onboard-step-body">Choose anything that sounds interesting. No commitment — you can try as many as you like.</div>
-          </div>
-          <div class="onboard-step">
-            <div class="onboard-step-num">02</div>
-            <div class="onboard-step-title">Live a day in it</div>
-            <div class="onboard-step-body">Real decisions and tradeoffs, under real time pressure. What you'd actually face on the job.</div>
-          </div>
-          <div class="onboard-step">
-            <div class="onboard-step-num">03</div>
-            <div class="onboard-step-title">Get your verdict</div>
-            <div class="onboard-step-body">An honest read on the fit. Do a few and the patterns start to show up.</div>
-          </div>
-        </div>
-
-        <button class="btn btn-primary btn-xl onboard-start-btn" data-action="onboard-pick" data-path="sims">Start your first sim →</button>
-      </div>
-    </div>
-  `;
-}
-
-// Steps per path. `wait` blocks the tour until a milestone (quiz-done-N,
-// sim-done-N) lands; those steps advance implicitly. Steps without `wait` are
-// walk-through only and require the user to press "Next". `final: true` shows
-// "Got it" instead and completes the tour.
-const ONBOARDING_STEPS = {
-  quizzes: [
-    { target: '.dash2-check-list .dash2-check-row:nth-of-type(1)', title: 'Start here.', body: '5 quick questions — no wrong answers.', wait: 'quiz-done-1' },
-    { target: '.dash2-check-list .dash2-check-row:nth-of-type(2)', title: '1 down, 4 to go.', body: 'Same drill — rate honestly.', wait: 'quiz-done-2' },
-    { target: '.dash2-check-list .dash2-check-row:nth-of-type(3)', title: 'Halfway there.', body: "You're moving.", wait: 'quiz-done-3' },
-    { target: '.dash2-check-list .dash2-check-row:nth-of-type(4)', title: 'Two left.', body: '', wait: 'quiz-done-4' },
-    { target: '.dash2-check-list .dash2-check-row:nth-of-type(5)', title: 'Last one.', body: '', wait: 'quiz-done-5' },
-    { target: '.dash2-add', title: 'Now the fun part.', body: 'Pick one of your recommended matches and live a day in it.', wait: 'sim-done-1' },
-    { target: '.dash2-report', title: "You're ready.", body: 'Generate your Compass report — this is what everything was building to.', final: true },
-  ],
-  sims: [
-    { target: '.dash2-add', title: 'Pick anything that sounds interesting.', body: 'Skip the analysis. Just try one.', wait: 'sim-done-1' },
-    { target: '.dash2-add', title: 'Try another.', body: 'Different vibe — the contrast is where the signal lives.', wait: 'sim-done-2' },
-    { target: '.dash2-add', title: 'One more.', body: 'Three sims gives you a real spread to compare.', wait: 'sim-done-3' },
-    // Only once 3 sims are done do we point to the quizzes + report. Before
-    // that the tour stays pure sim — "just do more sims."
-    { target: '.dash2-check-list', title: 'Want the full picture?', body: "Do these 5 quick quizzes — they unlock your Compass report.", wait: 'quiz-done-5' },
-    { target: '.dash2-report', title: 'Generate your report.', body: 'Everything you just did becomes a real recommendation.', final: true },
-  ],
-  tour: [
-    { target: '.dash2-check-list', title: 'Assessments.', body: '5 quick quizzes that pin down what you actually want.' },
-    { target: '.dash2-fits', title: 'Simulations.', body: 'Live a day in a career. Get an honest verdict.' },
-    { target: '.side-nav > :nth-child(4)', title: 'Compare.', body: 'Once you\'ve done 2+ sims, stack them side by side.' },
-    { target: '.side-nav > :nth-child(3)', title: 'Report.', body: 'The full Compass — unlocks once your 5 quizzes are done.', final: true },
-  ],
-};
-
-function quizzesCompletedCount() {
-  return QUIZZES.filter(q => Object.keys(state.quizAnswers[q.key] || {}).length === q.items.length).length;
-}
-
-function onboardConditionMet(wait) {
-  if (!wait) return false;
-  const [kind, sub, nStr] = wait.split('-'); // e.g. 'quiz-done-3'
-  const n = Number(nStr);
-  if (kind === 'quiz' && sub === 'done') return quizzesCompletedCount() >= n;
-  if (kind === 'sim' && sub === 'done') return state.completedSims.length >= n;
-  return false;
-}
-
-// Called after any milestone that could satisfy a `wait`. Fast-forwards through
-// steps whose conditions are already met (e.g. if the user knocked out two
-// quizzes before we re-rendered).
-function advanceOnboarding() {
-  if (state.onboarded || !state.onboardingPath) return;
-  const steps = ONBOARDING_STEPS[state.onboardingPath];
-  if (!steps) return;
-  let advanced = false;
-  while (state.onboardingStep < steps.length) {
-    const cur = steps[state.onboardingStep];
-    if (!cur.wait || !onboardConditionMet(cur.wait)) break;
-    state.onboardingStep++;
-    advanced = true;
-  }
-  if (state.onboardingStep >= steps.length) {
-    completeOnboarding();
-    return;
-  }
-  if (advanced) persist();
-}
-
-// Keep the spotlight glued to its target when the layout shifts. Registered
-// once at module load; a no-op unless the tour is active.
-let _coachRepositionQueued = false;
-function _queueCoachReposition() {
-  if (_coachRepositionQueued) return;
-  _coachRepositionQueued = true;
-  requestAnimationFrame(() => {
-    _coachRepositionQueued = false;
-    if (!state.onboarded && state.onboardingPath && state.screen === "dashboard") mountCoachMark();
-  });
-}
-window.addEventListener("resize", _queueCoachReposition);
-window.addEventListener("scroll", _queueCoachReposition, { passive: true });
-
-function completeOnboarding() {
-  state.onboarded = true;
-  state.onboardingStep = 0;
-  trackEvent("onboarding_complete");
-  persist();
-  teardownCoachMark();
-}
-
-function skipOnboarding() {
-  state.onboarded = true;
-  trackEvent("onboarding_skipped");
-  persist();
-  teardownCoachMark();
-}
-
-function teardownCoachMark() {
-  document.querySelectorAll(".onboard-coach").forEach(el => el.remove());
-  document.body.classList.remove("onboarding-active");
-}
-
-// Mounts the spotlight + tooltip for the current step. Called after every
-// render() so navigation, resizes, and progress updates all reposition it.
-function mountCoachMark() {
-  teardownCoachMark();
-  if (state.onboarded || !state.onboardingPath) return;
-  // Only surface coach marks on the dashboard — every target lives there or
-  // in the sidebar (which renders alongside).
-  if (state.screen !== "dashboard") return;
-  const steps = ONBOARDING_STEPS[state.onboardingPath];
-  if (!steps) return;
-  const step = steps[state.onboardingStep];
-  if (!step) return;
-
-  // Try to find the target; if it's missing (e.g. sidebar hidden on narrow
-  // screens), fall back to centering the tooltip.
-  const target = document.querySelector(step.target);
-  const rect = target ? target.getBoundingClientRect() : null;
-
-  const wrap = document.createElement("div");
-  wrap.className = "onboard-coach";
-  const isFinal = !!step.final;
-  const isWalkthrough = !step.wait && !step.final;
-  wrap.innerHTML = `
-    ${rect
-      ? `<div class="onboard-spot" style="top:${rect.top - 6}px;left:${rect.left - 6}px;width:${rect.width + 12}px;height:${rect.height + 12}px"></div>`
-      : `<div class="onboard-dim"></div>`}
-    <div class="onboard-tip" data-anchor="${rect ? 'target' : 'center'}">
-      <div class="onboard-tip-title">${esc(step.title)}</div>
-      ${step.body ? `<div class="onboard-tip-body">${esc(step.body)}</div>` : ""}
-      <div class="onboard-tip-foot">
-        <span class="onboard-tip-step">${state.onboardingStep + 1} / ${steps.length}</span>
-        <div class="onboard-tip-right">
-          ${isFinal ? `<button class="onboard-tip-next" data-action="onboard-finish">Got it</button>`
-            : isWalkthrough ? `<button class="onboard-tip-next" data-action="onboard-next">Next →</button>`
-            : `<span class="onboard-tip-hint">Complete the highlighted step to continue</span>`}
-        </div>
-      </div>
-    </div>
-  `;
-  document.body.appendChild(wrap);
-  document.body.classList.add("onboarding-active");
-
-  // Position the tooltip beside the target (below when there's room, above
-  // otherwise). Read after mount so we have the tooltip's real size.
-  const tip = wrap.querySelector(".onboard-tip");
-  if (rect) {
-    const tw = tip.offsetWidth;
-    const th = tip.offsetHeight;
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    const gap = 14;
-    let top = rect.bottom + gap;
-    if (top + th > vh - 12) top = Math.max(12, rect.top - th - gap);
-    let left = rect.left + rect.width / 2 - tw / 2;
-    left = Math.max(12, Math.min(vw - tw - 12, left));
-    tip.style.top = `${top}px`;
-    tip.style.left = `${left}px`;
-  }
-}
-
 let _lastHTML = null; // last full HTML written to #app, to skip no-op redraws
 function render(preserveScroll = false) {
   applyTheme();
@@ -10623,7 +9256,7 @@ function render(preserveScroll = false) {
   let html;
   let includeFooter = true;
   // Guard: authed-only screens must not render without a valid session.
-  const AUTHED_ONLY = ["dashboard", "quiz", "quiz-result", "careers", "sim", "sim-feedback", "verdict", "report", "compare", "welcome"];
+  const AUTHED_ONLY = ["dashboard", "quiz", "quiz-result", "careers", "sim", "sim-feedback", "verdict", "report", "compare", "checkout", "welcome"];
   if (!state.user && AUTHED_ONLY.includes(state.screen)) { state.screen = "login"; }
   if (state.screen === "landing") { html = renderLanding(); includeFooter = false; }
   else if (state.screen === "login") { html = renderLogin(); includeFooter = false; }
@@ -10642,11 +9275,15 @@ function render(preserveScroll = false) {
   else if (state.screen === "terms") html = renderTerms();
   else if (state.screen === "disclaimer") html = renderDisclaimer();
   else { state.screen = "landing"; html = renderLanding(); includeFooter = false; }
-  if (includeFooter) html += renderAppFooter();
 
-  // Chrome: left sidebar on authed hub screens, slim top bar elsewhere.
+  // Chrome: the paper panel on the dashboard and its tabs, the left sidebar on
+  // the sim, a slim top bar elsewhere. Read after rendering, because a screen
+  // with nothing to show can hand over to another one.
+  const onDesk = !!state.user && DESK_SCREENS.has(state.screen);
   const useSidebar = !!state.user && SIDEBAR_SCREENS.has(state.screen);
-  document.body.dataset.chrome = useSidebar ? "sidebar" : "topbar";
+  if (onDesk) html = renderDesk(html);
+  else if (includeFooter) html += renderAppFooter();
+  document.body.dataset.chrome = onDesk || state.screen === "welcome" ? "desk" : useSidebar ? "sidebar" : "topbar";
   document.body.dataset.screen = state.screen;
   if (useSidebar) html = renderSidebar() + `<div class="app-main">${html}</div>`;
   if (state.palette) html += renderCommandPalette();
@@ -10658,9 +9295,9 @@ function render(preserveScroll = false) {
   unmountLanding();
   app.innerHTML = html;
   if (state.screen === "landing") mountLanding();
+  mountDesk();
   window.scrollTo({ top: preserveScroll ? scrollY : 0, behavior: "instant" });
   if (state.palette) mountPalette();
-  mountCoachMark();
   persist();
 }
 
@@ -10717,12 +9354,6 @@ async function go(screen) {
   if (screen === "report" && !state.report && !state.reportLoading) {
     render();
     await generateReport();
-    return;
-  }
-  if (screen === "compare" && !state.compareResult) {
-    state.compareResult = null;
-    render();
-    await runCompare();
     return;
   }
   render();
@@ -11329,7 +9960,6 @@ function renderCheckout() {
        ${co.coupon && co.coupon.valid === false ? `<div class="co-coupon-bad">That code isn't valid.</div>` : ''}`;
 
   return `
-    ${renderNav()}
     <div class="container checkout-page">
       <button class="co-back" data-action="checkout-back"><span aria-hidden="true">←</span> Back</button>
       <h1 class="lin-h lin-h1 co-h">Checkout</h1>
@@ -11565,9 +10195,8 @@ async function finishSim() {
     if (n >= 1) fetch('/api/views?event=sim_1_done', { method: 'POST', keepalive: true }).catch(() => {});
     if (n >= 2) fetch('/api/views?event=sim_2_done', { method: 'POST', keepalive: true }).catch(() => {});
   } catch (e) {}
-  // Report references simInsights and Compare references all sims — new sim = stale
+  // The report reads simInsights, so a new sim makes it stale
   state.report = null;
-  state.compareResult = null;
   state.screen = "sim-feedback";
   advanceOnboarding();
   render();
@@ -11664,43 +10293,6 @@ async function generateReport() {
   if (state.report) flushCloudSync();
 }
 
-async function runCompare() {
-  await new Promise((r) => setTimeout(r, 800));
-  const sims = state.completedSims.slice().sort((a, b) => b.verdict.score - a.verdict.score);
-  if (sims.length === 0) { state.compareResult = null; render(); return; }
-  const winner = sims[0];
-  const runnerUp = sims[1];
-  const ranking = sims.map((s) => ({
-    career: s.career,
-    score: s.verdict.score,
-    oneLiner: s.verdict.headline,
-  }));
-  const gap = runnerUp ? winner.verdict.score - runnerUp.verdict.score : 20;
-  let reasoning;
-  if (gap >= 15) {
-    reasoning = `${winner.career} was a clear standout — you scored ${winner.verdict.score}, well ahead of the pack. What worked: ${winner.verdict.energized.join(" and ")}. What didn't drag you down: you handled the pressure better than in the other sims.`;
-  } else if (gap >= 5) {
-    reasoning = `${winner.career} came out on top with a score of ${winner.verdict.score}, but it's close. You showed up strongly for ${winner.verdict.energized[0]}, and your choices matched what this career actually rewards. ${runnerUp ? runnerUp.career : ""} was a real contender.`;
-  } else {
-    reasoning = `${winner.career} technically edged out the others, but the gap is thin. You did well across careers — meaning your fit is broad, not narrow. Trust the qualitative signal: which day did you actually enjoy?`;
-  }
-  const dims = scoreDimensions();
-  const topValue = topKeys(dims.values, 1)[0] || "growth";
-  const nextStepMap = {
-    money: `Track how much people in ${winner.career} actually earn — 5 years in, 10 years in. Not the top 1%. The median.`,
-    impact: `Volunteer or shadow someone in ${winner.career} for a week. See if the daily impact matches what you're imagining.`,
-    freedom: `Try one month of self-directed work adjacent to ${winner.career}. No external deadlines. See if you rise to it.`,
-    prestige: `Interview two people in ${winner.career}. Ask what the prestigious version of the job actually looks like day-to-day.`,
-    stability: `Look up the typical career ladder in ${winner.career} — years to reach each level, exit paths. Make sure the middle looks livable.`,
-    growth: `Pick one skill core to ${winner.career} and commit to 90 days of it. See if you stay curious past the honeymoon.`,
-    balance: `Shadow someone senior in ${winner.career}. Watch what time they actually leave. Notice their weekends.`,
-    creativity_val: `Make a portfolio piece in the style of ${winner.career} in the next 3 months. Share it. Track real feedback.`,
-  };
-  const nextStep = nextStepMap[topValue] || `Talk to 3 people working in ${winner.career} today. Ask them what they wish they'd known at 15.`;
-  state.compareResult = { winner: winner.career, ranking, reasoning, nextStep };
-  render();
-}
-
 // ============================================================
 // EVENT DELEGATION
 // ============================================================
@@ -11771,27 +10363,23 @@ document.addEventListener("click", (e) => {
     if (state.screen === "careers") flash();
     else go("careers").then(flash);
   }
+  else if (action === "onboard-next" || action === "onboard-back") {
+    state.onboardingStep = action === "onboard-next" ? 1 : 0;
+    render();
+  }
   else if (action === "onboard-pick") {
-    const path = btn.dataset.path;
-    if (path !== "quizzes" && path !== "sims" && path !== "tour") return;
-    state.onboardingPath = path;
+    // A world id (see DB_WORLDS) or "mix": decides which careers Home deals first.
+    state.onboardingPath = btn.dataset.path;
     state.onboardingStep = 0;
-    state.onboarded = false;
-    trackEvent(`onboarding_path_${path}`);
+    trackEvent("onboarding_path_sims");
     go("dashboard");
   }
-  else if (action === "onboard-skip") { skipOnboarding(); render(true); }
-  else if (action === "onboard-next") {
-    const steps = ONBOARDING_STEPS[state.onboardingPath] || [];
-    if (state.onboardingStep < steps.length - 1) {
-      state.onboardingStep++;
-      persist();
-      mountCoachMark();
-    } else {
-      completeOnboarding();
-    }
+  else if (action === "onboard-skip") {
+    state.onboarded = true;
+    state.onboardingStep = 0;
+    trackEvent("onboarding_skipped");
+    go("dashboard");
   }
-  else if (action === "onboard-finish") { completeOnboarding(); }
   else if (action === "auth-mode") { state.authMode = btn.dataset.mode; state.authNotice = null; render(); }
   else if (action === "google-auth") {
     const errEl = document.getElementById("auth-error");
@@ -11944,7 +10532,11 @@ document.addEventListener("click", (e) => {
     if (dir === "next" && state.currentQuizIdx < quiz.items.length - 1) state.currentQuizIdx++;
     render();
   }
-  else if (action === "filter-career") { state.careerFilter = btn.dataset.group; render(); }
+  else if (action === "open-career") { dbOpenPeek(btn.dataset.careerId); }
+  else if (action === "open-verdict") {
+    const day = state.completedSims.find(x => x.career === btn.dataset.career);
+    if (day) { state.lastVerdict = { career: day.career, verdict: day.verdict }; go("verdict"); }
+  }
   else if (action === "start-sim") {
     const career = CAREERS.find(c => c.id === btn.dataset.careerId);
     if (career) startSim(career);
@@ -11965,6 +10557,7 @@ document.addEventListener("click", (e) => {
   else if (action === "sim-back") { simBack(); }
   else if (action === "sim-retry") { startSim(state.currentCareer); }
   else if (action === "buy-report") { openReportBuy(); }
+  else if (action === "buy-sims") { openSimBuy(null); }
   else if (action === "checkout-report-only") {
     // Switch the current (sim) checkout to buying the Compass report on its own.
     state.checkout = { kind: 'report', couponInput: '', coupon: null, busy: false, error: null };
@@ -12122,7 +10715,7 @@ document.addEventListener("keydown", (e) => {
         // that skipped the verification link.)
         try { await window.EB.signOut(); } catch {}
         state.user = null;
-        if (SIDEBAR_SCREENS.has(state.screen)) state.screen = "landing";
+        if (isHubScreen(state.screen)) state.screen = "landing";
       } else if (fbUser) {
         // If the cached entitlements belonged to a DIFFERENT account, drop them
         // so we don't briefly show someone else's unlocks before the fetch.
@@ -12210,7 +10803,7 @@ document.addEventListener("keydown", (e) => {
         // (e.g. legacy localStorage account). Drop it so the app returns to the
         // landing/login screen instead of showing a broken dashboard.
         state.user = null;
-        if (SIDEBAR_SCREENS.has(state.screen)) state.screen = "landing";
+        if (isHubScreen(state.screen)) state.screen = "landing";
       }
     } catch (err) {
       console.warn("[boot] firebase hydrate failed", err);
