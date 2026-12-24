@@ -10,9 +10,10 @@
   <link rel="icon" type="image/png" href="logo.png" />
   <link href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@125,700..800&family=Mona+Sans:wght@400..700&family=Gochi+Hand&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Molle:ital@1&text=Early%20Builder&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=111" />
+  <link rel="stylesheet" href="styles.css?v=112" />
   <link rel="stylesheet" href="landing.css?v=5" />
   <link rel="stylesheet" href="dashboard.css?v=1" />
+  <link rel="stylesheet" href="auth.css?v=1" />
 </head>
 <body>
   <div id="app"></div>
@@ -21,7 +22,8 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app.js";
     import {
       getAuth, onAuthStateChanged, signOut,
-      sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink,
+      createUserWithEmailAndPassword, signInWithEmailAndPassword,
+      sendEmailVerification, sendPasswordResetEmail,
       updateProfile, GoogleAuthProvider, signInWithPopup,
       signInWithRedirect, getRedirectResult
     } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-auth.js";
@@ -53,14 +55,6 @@
     // redirect can't race the Firestore write inside ensureUserDoc().
     let googleRedirectReadyResolve;
     const googleRedirectReadyPromise = new Promise((r) => (googleRedirectReadyResolve = r));
-
-    // Same idea for passwordless email-link sign-in: if the current URL is the
-    // link we emailed, we complete the sign-in on load, write the user doc, and
-    // stash the result here for boot() to pick up (new user → welcome screen).
-    let pendingEmailLink = null;  // { isNew, profile } or null
-    let emailLinkError = null;    // user-facing string if the link was bad/expired
-    let emailLinkReadyResolve;
-    const emailLinkReadyPromise = new Promise((r) => (emailLinkReadyResolve = r));
 
     onAuthStateChanged(auth, (u) => {
       currentUser = u;
@@ -110,108 +104,85 @@
       }
     })();
 
-    // Where Firebase sends the user back after they tap the email link. Must be
-    // an Authorized domain in Firebase console. handleCodeInApp finishes the
-    // sign-in right here in the page rather than on a Firebase-hosted page.
-    const actionCodeSettings = () => ({
-      url: window.location.origin + window.location.pathname,
-      handleCodeInApp: true,
-    });
-
-    // If this page load IS the emailed sign-in link, complete the sign-in now,
-    // before boot() runs, so boot sees a signed-in user and can route a brand
-    // new account to the welcome screen (same as the Google redirect path).
-    (async () => {
-      try {
-        if (isSignInWithEmailLink(auth, window.location.href)) {
-          let email = "";
-          try { email = window.localStorage.getItem("eb_emailForSignIn") || ""; } catch {}
-          // Link opened on a different device/browser than the one that asked
-          // for it — localStorage won't have the email, so confirm it.
-          if (!email) {
-            email = (window.prompt("Confirm the email you used to request this sign-in link:") || "").trim();
-          }
-          if (email) {
-            const cred = await signInWithEmailLink(auth, email, window.location.href);
-            let grade = "10", name = "";
-            try {
-              grade = window.localStorage.getItem("eb_pending_grade") || "10";
-              name  = window.localStorage.getItem("eb_pending_name") || "";
-              window.localStorage.removeItem("eb_emailForSignIn");
-              window.localStorage.removeItem("eb_pending_grade");
-              window.localStorage.removeItem("eb_pending_name");
-            } catch {}
-            if (name && !cred.user.displayName) {
-              try { await updateProfile(cred.user, { displayName: name }); } catch {}
-            }
-            pendingEmailLink = await ensureUserDoc(cred.user, grade, { provider: "email", name });
-          }
-        }
-      } catch (err) {
-        console.warn("[EB] email link sign-in failed", err);
-        emailLinkError = friendlyError(err);
-      } finally {
-        // Strip the long sign-in params from the URL so a refresh doesn't try to
-        // reuse a now-consumed link (which would throw an expired-link error).
-        try {
-          if (isSignInWithEmailLink(auth, window.location.href)) {
-            window.history.replaceState({}, document.title, window.location.origin + window.location.pathname);
-          }
-        } catch {}
-        emailLinkReadyResolve();
-      }
-    })();
+    // Where the button on Firebase's "verified" and "password changed" pages leads.
+    // auReturn() in auth.js reads ?auth= on arrival. The domain must be on the
+    // Authorized domains list in the Firebase console.
+    const backTo = (from) => ({ url: `${window.location.origin}${window.location.pathname}?auth=${from}` });
 
     function friendlyError(err) {
       const c = err?.code || "";
-      if (c === "auth/email-already-in-use") return "An account with that email already exists. Sign in instead.";
+      if (c === "auth/email-already-in-use") return "There's already an account with that email. Sign in instead.";
       if (c === "auth/invalid-email") return "That doesn't look like a valid email.";
-      if (c === "auth/weak-password") return "Password must be at least 6 characters.";
-      if (c === "auth/user-not-found") return "No account with that email. Sign up first.";
-      if (c === "auth/wrong-password") return "Incorrect password.";
-      if (c === "auth/invalid-credential") return "Email or password is wrong.";
+      if (c === "auth/weak-password") return "That password is too easy to guess. Try a longer one.";
+      if (c === "auth/user-not-found" || c === "auth/wrong-password" || c === "auth/invalid-credential") return "That email and password don't match. Never set a password? Use the Google button, or tap Forgot password to make one.";
       if (c === "auth/too-many-requests") return "Too many attempts. Try again in a minute.";
       if (c === "auth/network-request-failed") return "Network error. Check your connection.";
       if (c === "auth/unauthorized-domain") return "This site isn't authorized for sign-in yet. Try again in a minute.";
       if (c === "auth/operation-not-allowed") return "This sign-in method isn't enabled yet.";
-      if (c === "auth/invalid-action-code" || c === "auth/expired-action-code") return "This sign-in link has expired or was already used. Enter your email to get a fresh one.";
       if (c === "auth/account-exists-with-different-credential") return "You already have an account with this email under a different sign-in method.";
       return err?.message || "Something went wrong. Try again.";
+    }
+
+    async function sendVerification(user) {
+      try { await sendEmailVerification(user, backTo("verified")); return { sent: true }; }
+      catch (err) { return { sent: false, error: friendlyError(err) }; }
     }
 
     window.EB = {
       ready: readyPromise,
       googleRedirectReady: googleRedirectReadyPromise,
-      emailLinkReady: emailLinkReadyPromise,
       currentUser: () => currentUser,
       onUserChange(cb) { onUserChangeCb = cb; },
 
-      // Passwordless sign-in: email the user a one-tap link. There's no account
-      // "creation" step any more — tapping the link signs them in, and the user
-      // doc is created on first sign-in (ensureUserDoc) using the name/grade we
-      // stash here. Works the same for brand-new and returning users.
-      async sendEmailLink({ email, name, grade }) {
+      // Password accounts. A new one is signed in to Firebase straight away, but
+      // the app keeps it on "Check your inbox" until the email is verified.
+      // Staying signed in is what lets checkVerified() open the door the moment
+      // they tap the link, instead of asking for the password a second time.
+      async signUp({ email, password, name, grade }) {
+        let user;
         try {
-          try {
-            window.localStorage.setItem("eb_emailForSignIn", email);
-            if (name) window.localStorage.setItem("eb_pending_name", name);
-            else window.localStorage.removeItem("eb_pending_name");
-            window.localStorage.setItem("eb_pending_grade", grade || "10");
-          } catch {}
-          await sendSignInLinkToEmail(auth, email, actionCodeSettings());
-          return { ok: true, email };
+          user = (await createUserWithEmailAndPassword(auth, email, password)).user;
+        } catch (err) {
+          return { ok: false, error: friendlyError(err) };
+        }
+        if (name) { try { await updateProfile(user, { displayName: name }); } catch {} }
+        // Saved now so the grade survives if they finish on another device. If it
+        // fails, the first verified sign-in writes it instead.
+        try { await ensureUserDoc(user, grade, { provider: "password", name }); }
+        catch (err) { console.warn("[EB] could not save the new profile yet", err); }
+        return { ok: true, needsVerify: true, ...(await sendVerification(user)) };
+      },
+
+      async signInWithPassword({ email, password }) {
+        try {
+          const { user } = await signInWithEmailAndPassword(auth, email, password);
+          if (!user.emailVerified) return { ok: true, needsVerify: true, ...(await sendVerification(user)) };
+          return { ok: true, ...(await ensureUserDoc(user, "10", { provider: "password" })) };
         } catch (err) {
           return { ok: false, error: friendlyError(err) };
         }
       },
 
-      // boot() calls this once after emailLinkReady resolves to learn whether a
-      // link sign-in just happened (and whether it failed).
-      consumePendingEmailLink() {
-        const v = { info: pendingEmailLink, error: emailLinkError };
-        pendingEmailLink = null;
-        emailLinkError = null;
-        return v;
+      async resendVerification() {
+        if (!auth.currentUser) return { sent: false, error: "You've been signed out. Go back and sign in to get a new link." };
+        return sendVerification(auth.currentUser);
+      },
+
+      // Has the person waiting on "Check your inbox" tapped the link yet?
+      async checkVerified() {
+        const u = auth.currentUser;
+        if (!u) return { signedIn: false, verified: false };
+        await u.reload();
+        if (!u.emailVerified) return { signedIn: true, verified: false };
+        await u.getIdToken(true); // the old token still says "unverified"
+        return { signedIn: true, verified: true, ...(await ensureUserDoc(u, "10", { provider: "password" })) };
+      },
+
+      // Firebase reports success for unknown emails too, so nobody can use this
+      // to find out who has an account.
+      async resetPassword(email) {
+        try { await sendPasswordResetEmail(auth, email, backTo("reset")); return { sent: true }; }
+        catch (err) { return { sent: false, error: friendlyError(err) }; }
       },
 
       consumePendingGoogleRedirect() {
@@ -284,9 +255,10 @@
     };
   </script>
 
-  <script src="landing.js?v=5"></script>
+  <script src="landing.js?v=7"></script>
   <script src="dashboard.js?v=1"></script>
-  <script src="app.js?v=150"></script>
+  <script src="auth.js?v=1"></script>
+  <script src="app.js?v=151"></script>
 
   <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
   <script src="payments.js?v=4"></script>

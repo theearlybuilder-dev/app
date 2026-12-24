@@ -523,28 +523,6 @@ h1 em, h2 em, h3 em,
   cursor: pointer;
 }
 
-.input-pw-wrap { position: relative; }
-.input-pw-wrap .input { padding-right: 46px; }
-input[type="password"]::-ms-reveal,
-input[type="password"]::-ms-clear { display: none !important; }
-input[type="password"]::-webkit-credentials-auto-fill-button,
-input[type="password"]::-webkit-textfield-decoration-container { display: none !important; }
-.pw-toggle {
-  position: absolute;
-  right: 6px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  border-radius: 10px;
-  color: var(--faint);
-  transition: color .2s ease, background .2s ease;
-}
-.pw-toggle:hover { color: var(--ink); background: var(--bg-alt); }
-.pw-toggle-active { color: var(--brand); }
-
 /* ────────────────────────────────────────────────
    8. NAV
    ──────────────────────────────────────────────── */
@@ -1368,8 +1346,6 @@ body[data-chrome="sidebar"] #app { flex-direction: row; align-items: stretch; }
 }
 .mock-quiz-opt.selected .k { border-color: var(--brand); color: var(--brand); }
 
-.grad-txt { color: var(--ink); }
-
 /* ─── HORIZON LANDING (mirrors the CareerCompass Horizon mock) ─── */
 .hz { position: relative; background: var(--bg); overflow: hidden; }
 .hz-grid {
@@ -1448,35 +1424,6 @@ body[data-chrome="sidebar"] #app { flex-direction: row; align-items: stretch; }
   .hz-verdict-body { padding: 24px 20px !important; }
   .hz-lib-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)) !important; padding: 20px !important; }
   .hz-t3 > * { padding: 26px 22px !important; }
-}
-
-/* ─── HORIZON LOGIN (split: brand narrative + our real form) ─── */
-.hz-login { display: grid; grid-template-columns: 1fr 1.05fr; min-height: 100dvh; background: var(--bg); }
-.hz-login-brand { position: relative; padding: 44px; border-right: 1px solid var(--line); background: linear-gradient(180deg, var(--panel) 0%, #09090C 100%); overflow: hidden; }
-:root[data-theme="light"] .hz-login-brand { background: linear-gradient(180deg, var(--panel-alt) 0%, var(--bg) 100%); }
-.hz-login-glow { position: absolute; left: -120px; bottom: -140px; width: 460px; height: 460px; pointer-events: none; background: radial-gradient(circle, rgba(255,255,255,.20), transparent 62%); }
-:root[data-theme="light"] .hz-login-glow { background: radial-gradient(circle, rgba(94,106,210,.16), transparent 62%); }
-.hz-login-logo { position: relative; margin-bottom: 64px; }
-.hz-login-narr { position: relative; max-width: 360px; margin-top: 40px; }
-.hz-login-h { font-weight: 600; font-size: clamp(28px,3.6vw,34px); line-height: 1.1; letter-spacing: -.03em; margin: 0 0 16px; color: var(--ink); }
-.hz-login-p { font-size: 15px; line-height: 1.6; color: var(--sub); margin: 0 0 40px; }
-.hz-login-steps { display: flex; flex-direction: column; gap: 16px; }
-.hz-login-step { display: flex; gap: 12px; align-items: flex-start; font-size: 13.5px; color: var(--ink2); line-height: 1.5; }
-.hz-login-step-n { flex: none; width: 22px; height: 22px; border-radius: 7px; background: var(--accsoft); border: 1px solid var(--accline); display: grid; place-items: center; font-size: 11px; color: var(--acclite); font-family: var(--mono); }
-.hz-login-form { position: relative; padding: 56px clamp(24px,5vw,64px); display: flex; flex-direction: column; justify-content: center; background: var(--bg); }
-.hz-login-inner { max-width: 380px; width: 100%; margin: 0 auto; text-align: center; }
-.hz-login-kicker { font-family: var(--mono); font-size: 10.5px; letter-spacing: .16em; color: var(--faint); text-transform: uppercase; margin-bottom: 12px; }
-.hz-login-title { font-weight: 600; font-size: 26px; letter-spacing: -.02em; margin: 0 0 24px; color: var(--ink); }
-/* centered form contents inside the login box */
-.hz-login-inner .label { display: block; text-align: center; }
-.hz-login-inner .input, .hz-login-inner .select { text-align: center; }
-.hz-login-inner .select { text-align-last: center; }
-.hz-login-inner .input-pw-wrap { justify-content: center; }
-.hz-login-inner .input-pw-wrap .input { padding-right: 40px; padding-left: 40px; }
-@media (max-width: 780px) {
-  .hz-login { grid-template-columns: 1fr; min-height: 0; }
-  .hz-login-brand { display: none; }
-  .hz-login-form { padding: 40px 22px; min-height: 100dvh; }
 }
 
 /* ─── CAREERS MARQUEE (legacy helper, still used elsewhere) ─── */
@@ -2321,67 +2268,6 @@ body[data-chrome="sidebar"] #app { flex-direction: row; align-items: stretch; }
 .app-footer-links a:hover { color: var(--brand); }
 @media (max-width: 640px) {
   .app-footer { flex-direction: column; align-items: flex-start; gap: 10px; }
-}
-
-/* ══════════════════════════════════════════════════════════════
-   AUTH
-   ══════════════════════════════════════════════════════════════ */
-.auth-wrap { max-width: 430px; margin-inline: auto; }
-.auth-header { text-align: center; margin-bottom: 26px; }
-.auth-header .kicker { justify-content: center; }
-.auth-header .kicker::before { display: none; }
-
-.auth-tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  background: var(--bg-alt);
-  border-radius: 13px;
-  padding: 4px;
-  margin-bottom: 24px;
-}
-.auth-tab {
-  padding: 9px;
-  border-radius: 10px;
-  font-weight: 600;
-  font-size: 14px;
-  color: var(--sub);
-  transition: all .25s ease;
-}
-.auth-tab:hover { color: var(--ink); }
-.auth-tab.active {
-  background: var(--panel);
-  color: var(--ink);
-  box-shadow: var(--shadow-sm);
-}
-
-.auth-error {
-  margin-top: 14px;
-  padding: 11px 14px;
-  border-radius: var(--r-sm);
-  background: var(--red-soft);
-  color: var(--red);
-  font-size: 13.5px;
-  line-height: 1.5;
-  border-left: 3px solid var(--red);
-  animation: rise-soft .3s ease both;
-}
-.auth-notice {
-  margin-top: 14px;
-  padding: 11px 14px;
-  border-radius: var(--r-sm);
-  background: var(--green-soft);
-  color: var(--green);
-  font-size: 13.5px;
-  line-height: 1.5;
-  border-left: 3px solid var(--green);
-  animation: rise-soft .3s ease both;
-}
-.auth-note {
-  margin-top: 18px;
-  text-align: center;
-  font-size: 12.5px;
-  color: var(--faint);
 }
 
 /* ══════════════════════════════════════════════════════════════

@@ -2,7 +2,6 @@
    CAREERCOMPASS — vanilla JS single-page app
    ============================================================ */
 
-const EYE_ICON = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>`;
 
 // ============================================================
 // DATA
@@ -8075,7 +8074,8 @@ const state = {
   currentQuiz: null,
   currentQuizIdx: 0,
   authMode: "signup",
-  authNotice: null,
+  authNotice: null,           // good news on arrival, e.g. "Email verified."
+  authSent: null,             // { kind: "verify" | "reset", email, again, error } once a link is on its way
   careerFilter: "All",
   currentCareer: null,
   sim: { log: [], current: null, history: [], loading: false, error: null },
@@ -8403,7 +8403,7 @@ function renderNav() {
             </div>
             <button class="btn btn-ghost btn-sm" data-action="logout">Sign out</button>
           ` : (state.screen !== "login" ? `
-            <button class="nav-link" data-action="go" data-screen="login">Sign in</button>
+            <button class="nav-link" data-action="go" data-screen="login" data-mode="signin">Sign in</button>
             <button class="btn btn-primary btn-sm" data-action="go" data-screen="login">Get started</button>
           ` : "")}
           <button class="theme-toggle" data-action="toggle-theme" aria-label="Toggle theme">
@@ -8544,73 +8544,7 @@ function closePalette() { if (state.palette) { state.palette = false; render(tru
 
 // renderLanding() / mountLanding() / unmountLanding() live in landing.js.
 // The dashboard, its tabs and onboarding live in dashboard.js.
-
-// ============================================================
-// LOGIN
-// ============================================================
-function renderLogin() {
-  const isSignup = state.authMode === "signup";
-  return `
-    <div class="hz-login rise">
-      <!-- left: brand / narrative -->
-      <div class="hz-login-brand">
-        <div class="hz-login-glow" aria-hidden="true"></div>
-        <button class="hz-brand hz-login-logo" data-action="home"><img class="logo-mark" src="logo.png" alt="" style="width:30px;height:30px" /><span class="hz-brand-name">The Early Builder</span></button>
-        <div class="hz-login-narr">
-          <h2 class="hz-login-h">Your future, <span class="grad-txt">before</span> you commit to it.</h2>
-          <p class="hz-login-p">Real assessments and career simulations to help you choose with confidence — before you spend years training for the wrong thing.</p>
-          <div class="hz-login-steps">
-            <div class="hz-login-step"><span class="hz-login-step-n">1</span><span>Take 5 science-backed assessments</span></div>
-            <div class="hz-login-step"><span class="hz-login-step-n">2</span><span>Live a full day inside careers you're curious about</span></div>
-            <div class="hz-login-step"><span class="hz-login-step-n">3</span><span>Get one honest report on what fits you</span></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- right: form (our real inputs, unchanged) -->
-      <div class="hz-login-form">
-        <div class="hz-login-inner">
-          <div class="hz-login-kicker">${isSignup ? "Create your account" : "Welcome back"}</div>
-          <h3 class="hz-login-title">${isSignup ? "Let's build your compass" : "Sign in to your compass"}</h3>
-          <div class="auth-tabs">
-            <button class="auth-tab ${isSignup ? "active" : ""}" data-action="auth-mode" data-mode="signup">Sign up</button>
-            <button class="auth-tab ${!isSignup ? "active" : ""}" data-action="auth-mode" data-mode="signin">Sign in</button>
-          </div>
-          <button type="button" class="btn btn-block google-btn" data-action="google-auth" style="display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#1f1f1f;border:1px solid #dadce0;font-weight:600;padding:11px 14px;border-radius:10px;">
-            <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M45.12 24.5c0-1.56-.14-3.06-.4-4.5H24v8.51h11.84c-.51 2.75-2.06 5.08-4.39 6.64v5.52h7.11c4.16-3.83 6.56-9.47 6.56-16.17z"/><path fill="#34A853" d="M24 46c5.94 0 10.92-1.97 14.56-5.33l-7.11-5.52c-1.97 1.32-4.49 2.1-7.45 2.1-5.73 0-10.58-3.87-12.31-9.07H4.34v5.7C7.96 41.07 15.4 46 24 46z"/><path fill="#FBBC05" d="M11.69 28.18c-.44-1.32-.69-2.73-.69-4.18s.25-2.86.69-4.18v-5.7H4.34C2.85 17.09 2 20.45 2 24s.85 6.91 2.34 9.88l7.35-5.7z"/><path fill="#EA4335" d="M24 10.75c3.23 0 6.13 1.11 8.41 3.29l6.31-6.31C34.91 4.18 29.93 2 24 2 15.4 2 7.96 6.93 4.34 14.12l7.35 5.7C13.42 14.62 18.27 10.75 24 10.75z"/></svg>
-            <span>Continue with Google</span>
-          </button>
-          <div class="auth-divider" style="display:flex;align-items:center;gap:10px;margin:16px 0;color:var(--faint);font-size:12px;letter-spacing:.08em;text-transform:uppercase;">
-            <span style="flex:1;height:1px;background:var(--line, rgba(255,255,255,.12));"></span>
-            <span>or</span>
-            <span style="flex:1;height:1px;background:var(--line, rgba(255,255,255,.12));"></span>
-          </div>
-          <form id="auth-form" onsubmit="return false">
-            ${isSignup ? `
-              <label class="label">Your name</label>
-              <input class="input" id="auth-name" name="name" placeholder="Alex Rivera" autocomplete="name" />
-              <div style="height:14px"></div>
-              <label class="label">Grade</label>
-              <select class="select" id="auth-grade" name="grade">
-                ${["6","7","8","9","10","11","12","College"].map(g => `<option value="${g}"${g==="10"?" selected":""}>Grade ${g}</option>`).join("")}
-              </select>
-              <div style="height:14px"></div>
-            ` : ""}
-            <label class="label">Email</label>
-            <input class="input" id="auth-email" name="email" type="email" placeholder="you@school.com" autocomplete="email" required />
-            <div id="auth-notice" class="auth-notice" ${state.authNotice ? "" : `style="display:none"`}>${state.authNotice ? esc(state.authNotice) : ""}</div>
-            <div id="auth-error" class="auth-error" style="display:none"></div>
-            <div style="height:20px"></div>
-            <button class="btn btn-primary btn-block" data-action="auth-submit">
-              Email me a sign-in link
-            </button>
-          </form>
-          <div class="auth-note">No password needed — we email you a link that signs you straight in. Your data is stored securely and only visible to you.</div>
-        </div>
-      </div>
-    </div>
-  `;
-}
+// Sign up, sign in and "check your inbox" live in auth.js.
 
 // ============================================================
 // TOP-MATCH SIM SUGGESTIONS
@@ -9296,6 +9230,7 @@ function render(preserveScroll = false) {
   app.innerHTML = html;
   if (state.screen === "landing") mountLanding();
   mountDesk();
+  mountLogin();
   window.scrollTo({ top: preserveScroll ? scrollY : 0, behavior: "instant" });
   if (state.palette) mountPalette();
   persist();
@@ -10293,6 +10228,72 @@ async function generateReport() {
   if (state.report) flushCloudSync();
 }
 
+// A sign-in just went through (Google or password): load their data and let
+// them in. Returns what to tell them if it couldn't, or "" once they're in.
+async function finishSignIn({ profile, isNew, grade = "10", provider }) {
+  // Fallback profile in case cloud read misfires and `profile` is somehow
+  // empty — anything is better than leaving state.user null, which drops us
+  // back to the login guard in render().
+  const fbUser = window.EB.currentUser && window.EB.currentUser();
+  const fallbackProfile = profile || (fbUser ? {
+    name: fbUser.displayName || (fbUser.email || "").split("@")[0],
+    email: fbUser.email || "",
+    grade,
+    joined: new Date().toISOString(),
+    provider,
+  } : null);
+  const cloud = await window.EB.loadData();
+  if (cloud) {
+    state.user = cloud.profile || fallbackProfile;
+    // Merge cloud with any local-namespaced data for this email. Cloud
+    // may be empty on a fresh device or if the last write blipped, in
+    // which case anything still in this browser's localStorage under
+    // cc_u:{email}:* must survive.
+    const email = state.user?.email || fbUser?.email || null;
+    const localQ = store.get(dataKey("quizAnswers", email), {});
+    const localS = store.get(dataKey("sims", email), []);
+    const localD = store.get(dataKey("dismissed", email), []);
+    state.quizAnswers = mergeQuizAnswers(cloud.quizAnswers, localQ);
+    state.completedSims = mergeCompletedSims(cloud.completedSims, localS);
+    state.report = (cloud.report && cloud.report.schemaVersion === REPORT_SCHEMA_VERSION)
+      ? cloud.report
+      : loadReport(email);
+    const cloudD = Array.isArray(cloud.dismissedCareers) ? cloud.dismissedCareers : [];
+    state.dismissedCareers = cloudD.length ? cloudD : localD;
+    state.onboarded = inferOnboardedFromCloud(cloud);
+    state.onboardingPath = cloud.onboardingPath || null;
+    state.onboardingStep = typeof cloud.onboardingStep === "number" ? cloud.onboardingStep : 0;
+    // Load succeeded — safe to sync to the cloud from here on.
+    markCloudHydrated();
+    const localHadExtra =
+      state.completedSims.length > ((cloud.completedSims || []).length) ||
+      Object.keys(state.quizAnswers).length > Object.keys(cloud.quizAnswers || {}).length;
+    if (localHadExtra) flushCloudSync();
+  } else {
+    // Cloud read failed right after sign-in — keep cloud sync paused
+    // (not hydrated) so we never overwrite real data with empty state.
+    state.user = fallbackProfile;
+  }
+  if (!state.user) {
+    console.error("[sign-in] no profile after sign-in", { provider, hasFbUser: !!fbUser });
+    return "You're signed in, but we couldn't load your profile. Try refreshing.";
+  }
+  state.authSent = null;
+  state.authNotice = null;
+  // A password account's profile is saved at sign-up, before they've been let
+  // in, so its first visit shows up as "not onboarded" rather than as new.
+  if (isNew || (provider === "password" && !state.onboarded)) {
+    state.onboarded = false;
+    state.onboardingPath = null;
+    state.onboardingStep = 0;
+    trackEvent("onboarding_start");
+    go("welcome");
+  } else {
+    go("dashboard");
+  }
+  return "";
+}
+
 // ============================================================
 // EVENT DELEGATION
 // ============================================================
@@ -10312,7 +10313,11 @@ document.addEventListener("click", (e) => {
   if (btn.dataset.fromPalette) state.palette = false;
 
   if (action === "home") { go(state.user ? "dashboard" : "landing"); }
-  else if (action === "go") { go(btn.dataset.screen); }
+  else if (action === "go") {
+    // "Sign in" and "Get started" open the matching side of the same screen.
+    if (btn.dataset.screen === "login") { state.authMode = btn.dataset.mode || "signup"; state.authNotice = null; state.authSent = null; }
+    go(btn.dataset.screen);
+  }
   else if (action === "logout") {
     // Save this user's data under their namespace before clearing state
     persist();
@@ -10380,7 +10385,7 @@ document.addEventListener("click", (e) => {
     trackEvent("onboarding_skipped");
     go("dashboard");
   }
-  else if (action === "auth-mode") { state.authMode = btn.dataset.mode; state.authNotice = null; render(); }
+  else if (action === "auth-mode") { state.authMode = btn.dataset.mode; state.authNotice = null; state.authSent = null; render(); }
   else if (action === "google-auth") {
     const errEl = document.getElementById("auth-error");
     const showErr = (msg) => { if (errEl) { errEl.textContent = msg; errEl.style.display = "block"; } };
@@ -10400,63 +10405,8 @@ document.addEventListener("click", (e) => {
           gBtn.innerHTML = `<span>Redirecting to Google…</span>`;
           return; // page is about to navigate away
         }
-        // Fallback profile in case cloud read misfires and res.profile is
-        // somehow empty — anything is better than leaving state.user null,
-        // which drops us back to the login guard in render().
-        const fbUser = window.EB.currentUser && window.EB.currentUser();
-        const fallbackProfile = res.profile || (fbUser ? {
-          name: fbUser.displayName || (fbUser.email || "").split("@")[0],
-          email: fbUser.email || "",
-          grade,
-          joined: new Date().toISOString(),
-          provider: "google",
-        } : null);
-        const cloud = await window.EB.loadData();
-        if (cloud) {
-          state.user = cloud.profile || fallbackProfile;
-          // Merge cloud with any local-namespaced data for this email. Cloud
-          // may be empty on a fresh device or if the last write blipped, in
-          // which case anything still in this browser's localStorage under
-          // cc_u:{email}:* must survive.
-          const email = state.user?.email || fbUser?.email || null;
-          const localQ = store.get(dataKey("quizAnswers", email), {});
-          const localS = store.get(dataKey("sims", email), []);
-          const localD = store.get(dataKey("dismissed", email), []);
-          state.quizAnswers = mergeQuizAnswers(cloud.quizAnswers, localQ);
-          state.completedSims = mergeCompletedSims(cloud.completedSims, localS);
-          state.report = (cloud.report && cloud.report.schemaVersion === REPORT_SCHEMA_VERSION)
-            ? cloud.report
-            : loadReport(email);
-          const cloudD = Array.isArray(cloud.dismissedCareers) ? cloud.dismissedCareers : [];
-          state.dismissedCareers = cloudD.length ? cloudD : localD;
-          state.onboarded = inferOnboardedFromCloud(cloud);
-          state.onboardingPath = cloud.onboardingPath || null;
-          state.onboardingStep = typeof cloud.onboardingStep === "number" ? cloud.onboardingStep : 0;
-          // Load succeeded — safe to sync to the cloud from here on.
-          markCloudHydrated();
-          const localHadExtra =
-            state.completedSims.length > ((cloud.completedSims || []).length) ||
-            Object.keys(state.quizAnswers).length > Object.keys(cloud.quizAnswers || {}).length;
-          if (localHadExtra) flushCloudSync();
-        } else {
-          // Cloud read failed right after sign-in — keep cloud sync paused
-          // (not hydrated) so we never overwrite real data with empty state.
-          state.user = fallbackProfile;
-        }
-        if (!state.user) {
-          showErr("Signed in with Google, but couldn't load your profile. Try refreshing.");
-          console.error("[google-auth] no profile after sign-in", { res, hasFbUser: !!fbUser });
-          return;
-        }
-        if (res.isNew) {
-          state.onboarded = false;
-          state.onboardingPath = null;
-          state.onboardingStep = 0;
-          trackEvent("onboarding_start");
-          go("welcome");
-        } else {
-          go("dashboard");
-        }
+        const problem = await finishSignIn({ profile: res.profile, isNew: res.isNew, grade, provider: "google" });
+        if (problem) showErr(problem);
       } catch (err) {
         // Anything thrown in here (Firestore permissions, network, whatever)
         // used to vanish into an unhandled rejection and leave the user on the
@@ -10469,50 +10419,10 @@ document.addEventListener("click", (e) => {
       }
     })();
   }
-  else if (action === "auth-submit") {
-    const errEl = document.getElementById("auth-error");
-    const showErr = (msg) => { errEl.textContent = msg; errEl.style.display = "block"; };
-    errEl.style.display = "none";
-    const noticeEl = document.getElementById("auth-notice");
-    if (noticeEl) { noticeEl.style.display = "none"; }
-    state.authNotice = null;
-
-    const email = document.getElementById("auth-email")?.value?.trim();
-    if (!email) { showErr("Please enter your email."); return; }
-
-    if (!window.EB) { showErr("Sign-in isn't ready yet. Refresh the page and try again."); return; }
-
-    // Passwordless: on the "sign up" tab we also grab name + grade so the user
-    // doc gets them on first sign-in. On "sign in" those fields aren't shown and
-    // ensureUserDoc falls back to sensible defaults (only matters for a brand
-    // new account that used the sign-in tab).
-    const name = document.getElementById("auth-name")?.value?.trim() || "";
-    const grade = document.getElementById("auth-grade")?.value || "10";
-
-    const submitBtn = document.querySelector('[data-action="auth-submit"]');
-    const origLabel = submitBtn ? submitBtn.textContent : "";
-    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Sending link…"; }
-
-    (async () => {
-      try {
-        const res = await window.EB.sendEmailLink({ email, name, grade });
-        if (!res.ok) { showErr(res.error); return; }
-        // Link's on its way. Tapping it reloads the app and boot() completes the
-        // sign-in, so there's nothing more to do here but tell them to check.
-        state.authNotice = `Check ${email} — tap the link in that email and you'll be signed straight in. It can take a minute, and it might land in your spam folder.`;
-        render();
-      } finally {
-        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = origLabel; }
-      }
-    })();
-  }
-  else if (action === "toggle-pw") {
-    const wrap = btn.closest(".input-pw-wrap");
-    const input = wrap?.querySelector("input");
-    if (!input) return;
-    input.type = input.type === "password" ? "text" : "password";
-    btn.classList.toggle("pw-toggle-active", input.type === "text");
-  }
+  else if (action === "auth-submit") { auSubmit(btn); }
+  else if (action === "auth-resend") { auResend(btn); }
+  else if (action === "auth-restart") { auRestart(); }
+  else if (action === "toggle-pw") { auTogglePassword(btn); }
   else if (action === "quiz-answer") { quizAnswer(btn.dataset.value); }
   else if (action === "retake-quiz") {
     const key = btn.dataset.key;
@@ -10673,6 +10583,7 @@ document.addEventListener("keydown", (e) => {
 // BOOT
 // ============================================================
 (async function boot() {
+  auReturn(); // back from a "verified" or "password changed" page?
   // If Firebase is present, wait for it to tell us whether the user is
   // already signed in. If they are, pull their data from Firestore before
   // the first render so the dashboard shows real data, not a flash of
@@ -10687,27 +10598,10 @@ document.addEventListener("keydown", (e) => {
       if (window.EB.googleRedirectReady) {
         try { await window.EB.googleRedirectReady; } catch {}
       }
-      // Same wait for a passwordless email-link sign-in to finish before we
-      // read currentUser / consume its result.
-      if (window.EB.emailLinkReady) {
-        try { await window.EB.emailLinkReady; } catch {}
-      }
       const fbUser = window.EB.currentUser();
       const googleRedirect = window.EB.consumePendingGoogleRedirect
         ? window.EB.consumePendingGoogleRedirect()
         : null;
-      const emailLinkRes = window.EB.consumePendingEmailLink
-        ? window.EB.consumePendingEmailLink()
-        : { info: null, error: null };
-      const emailLink = emailLinkRes.info; // { isNew, profile } or null
-      // Link was bad/expired and nobody got signed in — drop them on the login
-      // screen with the reason so they can request a fresh one.
-      if (emailLinkRes.error && !fbUser) {
-        state.user = null;
-        state.screen = "login";
-        state.authMode = "signin";
-        state.authNotice = emailLinkRes.error;
-      }
       if (fbUser && !fbUser.emailVerified) {
         // Signed in but never confirmed their email — don't let them in. Sign
         // out and fall back to the landing/login screen. (Google sign-ins come
@@ -10783,12 +10677,10 @@ document.addEventListener("keydown", (e) => {
           if (_localD.length) state.dismissedCareers = _localD;
           console.warn("[boot] cloud load returned empty — showing local data, cloud sync paused until a load succeeds");
         }
-        // A sign-in that just completed on this load — Google redirect or email
-        // link — routes the same way: new accounts to welcome, returning ones
-        // to the dashboard.
-        const freshSignin = googleRedirect || emailLink;
-        if (freshSignin) {
-          if (freshSignin.isNew) {
+        // A Google redirect that just completed on this load: new accounts go to
+        // welcome, returning ones to the dashboard.
+        if (googleRedirect) {
+          if (googleRedirect.isNew) {
             state.onboarded = false;
             state.onboardingPath = null;
             state.onboardingStep = 0;

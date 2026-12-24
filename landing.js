@@ -84,7 +84,7 @@ function renderLanding() {
   const n = ready.length, soon = CAREERS.length - n;
   const nav = [["How it works", "how"], ["Careers", "careers"], ["Compass", "compass"]];
   const links = nav.map(([l, t]) => `<button data-action="scroll" data-target="${t}">${l}</button>`).join("")
-    + (state.user ? "" : `<button data-action="go" data-screen="login">Sign in</button>`);
+    + (state.user ? "" : `<button data-action="go" data-screen="login" data-mode="signin">Sign in</button>`);
   const go = `<button class="eb-go" data-action="go" data-screen="${screen}">${state.user ? "Dashboard" : "Get started"}<i>${LP_CHEV}</i></button>`;
   const fits = [["director", 88, "Strong fit"], ["chef", 71, "Mixed fit"], ["ib", 41, "Not your fit"]];
   const traits = [["Logic", 58], ["Writing", 82], ["Speaking", 66], ["Creativity", 96], ["Focus", 44], ["Leadership", 84], ["Empathy", 91], ["Hands-on", 70]];
@@ -164,7 +164,7 @@ function renderLanding() {
           <li><span class="eb-num">1</span><div><h3>Pick a career</h3><p>Anything that sounds interesting. No commitment, and you can try as many as you like.</p></div>
             <div class="eb-step-art eb-stack">${["founder", "doctor", "director", "robot", "law"].map(id => `<img src="${LP_IMG}medal-${id}.webp" width="280" height="280" alt="" loading="lazy">`).join("")}</div></li>
           <li><span class="eb-num">2</span><div><h3>Live a day in it</h3><p>Real decisions against a running clock. It takes about five minutes.</p></div>
-            <div class="eb-step-art eb-stack eb-clay">${[["step-sun", 362, 360, 122], ["step-clock", 306, 390, 138], ["step-moon", 327, 340, 116]].map(lpClay).join("")}</div></li>
+            <div class="eb-step-art eb-stack eb-clay">${[["step-sun", 362, 360, 122], ["step-clock", 306, 390, 138]].map(lpClay).join("")}</div></li>
           <li><span class="eb-num">3</span><div><h3>Get one honest verdict</h3><p>A fit score, the reasons behind it, and what the job is actually like.</p></div>
             <div class="eb-step-art eb-stack eb-clay">${[["medal-director", 280, 280, 112], ["step-gauge", 405, 260, 96], ["step-88", 511, 310, 108]].map(lpClay).join("")}</div></li>
         </ol>
@@ -253,6 +253,16 @@ function renderLanding() {
   </div>`;
 }
 
+// Splits a [data-type] headline into letters that arrive one by one once it gets
+// the "in" class. The real text stays for assistive tech.
+function lpType(h) {
+  const text = h.textContent;
+  let k = 0;
+  const word = (w) => `<span class="eb-w">${[...w].map(ch => `<span class="eb-l" style="--i:${k++}">${esc(ch)}</span>`).join("")}</span>`;
+  const lines = h.dataset.type.split("|").map(l => `<span class="eb-line">${l.split(" ").map(word).join(" ")}</span>`).join(" ");
+  h.innerHTML = `<span class="eb-sr">${esc(text)}</span><span aria-hidden="true">${lines}</span>`;
+}
+
 // Called by the router right after the markup lands in #app (before paint).
 function mountLanding() {
   unmountLanding();
@@ -264,14 +274,7 @@ function mountLanding() {
   const $ = (s) => root.querySelector(s), $$ = (s) => [...root.querySelectorAll(s)];
   let raf = 0, alive = true;
 
-  // Headlines arrive letter by letter. The real text stays for assistive tech.
-  $$("[data-type]").forEach(h => {
-    const text = h.textContent;
-    let k = 0;
-    const word = (w) => `<span class="eb-w">${[...w].map(ch => `<span class="eb-l" style="--i:${k++}">${esc(ch)}</span>`).join("")}</span>`;
-    const lines = h.dataset.type.split("|").map(l => `<span class="eb-line">${l.split(" ").map(word).join(" ")}</span>`).join(" ");
-    h.innerHTML = `<span class="eb-sr">${esc(text)}</span><span aria-hidden="true">${lines}</span>`;
-  });
+  $$("[data-type]").forEach(lpType);
   const seen = new IntersectionObserver(es => es.forEach(e => {
     if (e.isIntersecting) { e.target.classList.add("in"); seen.unobserve(e.target); }
   }), { threshold: 0.35 });
