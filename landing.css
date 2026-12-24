@@ -174,13 +174,15 @@ body[data-screen="landing"] { background: #ededed; }
 /* ---------- hero opens up on scroll ----------
    The stage is pinned while the paper grows over the teal, edge to edge.
    --grow (0 to 1) and the --gap-* sizes come from mountLanding(). The paper is
-   a full-stage layer cut down with clip-path, so the text never reflows. */
+   a full-stage layer cut down with clip-path, so the text never reflows.
+   --clear keeps the next section below the stickers; the paper runs on under
+   its rounded corners (--tail), hidden until the paper is fully open. */
 @media (prefers-reduced-motion: no-preference) {
-  .eb { --lap: 80px; }
-  .eb-open::after { content: ""; display: block; height: calc(55vh + var(--lap)); height: calc(55lvh + var(--lap)); }
+  .eb { --lap: 80px; --clear: 56px; --tail: calc(var(--clear) + var(--lap)); }
+  .eb-open::after { content: ""; display: block; height: calc(50vh + 72px); height: calc(50lvh + 72px); }
   .eb-stage {
     --rest: calc(1 - var(--grow, 0));
-    --cut: inset(calc(var(--gap-t, 0px) * var(--rest)) calc(var(--gap-r, 0px) * var(--rest)) calc(var(--gap-b, 0px) * var(--rest)) calc(var(--gap-l, 0px) * var(--rest)) round calc(var(--round) * var(--rest)));
+    --cut: inset(calc(var(--gap-t, 0px) * var(--rest)) calc(var(--gap-r, 0px) * var(--rest)) calc(var(--gap-b, 0px) * var(--rest) + min(var(--tail), 99999px * var(--rest))) calc(var(--gap-l, 0px) * var(--rest)) round calc(var(--round) * var(--rest)));
     --round: 32px;
     --drop-x: 6px;
     --drop-y: 7px;
@@ -193,7 +195,7 @@ body[data-screen="landing"] { background: #ededed; }
     position: absolute;
     inset: calc(var(--gap-t, 0px) * -1) auto auto calc(var(--gap-l, 0px) * -1);
     width: calc(100% + var(--gap-l, 0px) + var(--gap-r, 0px));
-    height: calc(100% + var(--gap-t, 0px) + var(--gap-b, 0px));
+    height: calc(100% + var(--gap-t, 0px) + var(--gap-b, 0px) + var(--tail));
     border-radius: 0;
     clip-path: var(--cut);
   }
@@ -201,12 +203,12 @@ body[data-screen="landing"] { background: #ededed; }
   /* the bar rides out with the paper's corners */
   .eb-bar > * { transform: translate(calc(var(--gap-r, 0px) * var(--grow, 0)), calc(var(--gap-t, 0px) * var(--grow, 0) * -1)); }
   .eb-bar > .eb-word { transform: translate(calc(var(--gap-l, 0px) * var(--grow, 0) * -1), calc(var(--gap-t, 0px) * var(--grow, 0) * -1)); }
-  /* the teal comes back as a sheet over the opened paper */
-  .eb .eb-live { margin-top: calc(var(--lap) * -1); padding-top: 128px; }
+  /* the teal comes back as a sheet after the stickers */
+  .eb .eb-live { margin-top: var(--clear); padding-top: 128px; }
   .eb-live > .eb-scallops { border-radius: var(--lap) var(--lap) 0 0; }
 }
 @media (prefers-reduced-motion: no-preference) and (max-width: 860px) {
-  .eb { --lap: 48px; }
+  .eb { --lap: 48px; --clear: 36px; }
   .eb .eb-stage { --round: 28px; --drop-x: 4px; --drop-y: 5px; min-height: 100vh; min-height: 100lvh; }
   .eb .eb-frame { flex: none; }
   .eb .eb-live { padding-top: 104px; }

@@ -354,7 +354,7 @@ function mountLanding() {
   // CSS does the drawing; it needs the gap on each side and how far along we are.
   const grow = () => {
     const w = stage.offsetWidth, h = stage.offsetHeight, x = frame.offsetLeft, y = frame.offsetTop;
-    const room = (open.offsetHeight - h) * 0.8; // the rest is a short hold at full size
+    const room = (open.offsetHeight - h) * 0.88; // the rest is a short hold at full size
     const past = (parseFloat(getComputedStyle(stage).top) || 0) - open.getBoundingClientRect().top;
     const vars = { "--stage-h": `${h}px`, "--gap-t": `${y}px`, "--gap-l": `${x}px`, "--gap-r": `${w - x - frame.offsetWidth}px`, "--gap-b": `${h - y - frame.offsetHeight}px`, "--grow": room > 0 ? clamp(past / room).toFixed(4) : 0 };
     for (const k in vars) stage.style.setProperty(k, vars[k]);
