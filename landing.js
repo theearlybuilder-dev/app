@@ -46,13 +46,13 @@ function lpCta(label, screen, cls = "") {
   return `<button class="eb-cta ${cls}" data-action="go" data-screen="${screen}">${label}</button>`;
 }
 
-// The playable scene is the storm landing from the real Pilot simulation.
+// The playable scene is the last clear sky from the real Astrophysicist simulation.
 function lpSceneCard() {
-  const scenes = SIM_SCRIPTS.pilot.scenes;
-  const s = scenes.s6, next = scenes.s7;
+  const scenes = SIM_SCRIPTS.astro.scenes;
+  const s = scenes.s9_solo, next = scenes.s10;
   if (_lpPick === null) {
     return `
-      <div class="eb-scene-top"><b>Pilot</b><span>${s.time}</span></div>
+      <div class="eb-scene-top"><b>Astrophysicist</b><span>${s.time}</span></div>
       <p class="eb-scene-text">${esc(s.scene)}</p>
       <div class="eb-scene-opts">
         ${s.choices.map((c, i) => `<button class="eb-opt" data-lp-pick="${i}">${esc(c.text)}</button>`).join("")}
@@ -65,11 +65,11 @@ function lpSceneCard() {
   const q = 0.6 * (pick.tone - worst) / (best - worst) + 0.4 * pick.tone / 100;
   const [tag, cls] = q >= 0.72 ? ["In the pocket", "good"] : q < 0.4 ? ["Friction", "bad"] : ["Defensible", "mid"];
   return `
-    <div class="eb-scene-top"><b>Pilot</b><span>${next.time}</span></div>
+    <div class="eb-scene-top"><b>Astrophysicist</b><span>${next.time}</span></div>
     <div class="eb-scene-pick"><p>${esc(pick.text)}</p><span class="eb-tag ${cls}">${tag}</span><span class="eb-scene-min">${pick.mins} minutes on the clock</span></div>
     <p class="eb-scene-text">${esc(next.scene)}</p>
     <div class="eb-scene-end">
-      ${lpCta("Fly the whole day", state.user ? "careers" : "login", "eb-cta-sm")}
+      ${lpCta("Live the whole day", state.user ? "careers" : "login", "eb-cta-sm")}
       <button class="eb-textbtn" data-lp-pick="reset">Change your call</button>
     </div>`;
 }
@@ -127,7 +127,7 @@ function renderLanding() {
           ${lpNote("eb-note-play", "you have the<br>controls. your call", "M12 6 C 8 60, 60 92, 150 74", "M128 56 L152 74 L132 96", "0 0 164 104")}
         </div>
         <div class="eb-seat">
-          <img src="${LP_IMG}cockpit.webp" width="1200" height="1680" alt="View from a cockpit on approach: the runway sits tilted and off to one side, a windsock is blown flat, and a storm cloud with lightning hangs next to the airport">
+          <img src="${LP_IMG}telescope.webp" width="1200" height="1680" alt="A telescope on a hill at night, pointed up at a big striped planet with colorful rings, while clouds roll in underneath">
           <div class="eb-scene" data-scene aria-live="polite">${lpSceneCard()}</div>
         </div>
       </div>

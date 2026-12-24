@@ -507,7 +507,7 @@ body[data-screen="landing"] { background: #ededed; }
   .eb-live-copy > p { margin: 20px 0 28px; font-size: 17px; }
   .eb-note-play { position: static; width: fit-content; margin: 40px 0 0 6vw; }
   .eb-note-play svg { width: 92px; transform: rotate(58deg); margin: 22px 0 34px 56px; }
-  .eb-seat > img { height: auto; aspect-ratio: 1 / 1.08; object-position: 50% 10%; border-radius: 28px; }
+  .eb-seat > img { height: auto; aspect-ratio: 1 / 1.08; object-position: 50% 50%; border-radius: 28px; }
   .eb-scene { position: relative; left: auto; bottom: auto; width: calc(100% - 20px); margin: -130px auto 0; padding: 18px 18px 20px; border-radius: 24px; }
   .eb-scene-text { font-size: 16px; }
 
