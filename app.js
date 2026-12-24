@@ -8606,324 +8606,7 @@ function careerIcon(id, size = 20) {
 }
 const CAREER_TILE_ACCENT = { "Business & Money": "", "Tech & Science": "cool", "People & Impact": "warm", "Creative": "warm" };
 
-function renderLanding() {
-  const ctaScreen = state.user ? "dashboard" : "login";
-  const primaryLabel = state.user ? "Open your dashboard →" : "Start free — 2 min →";
-  const n = CAREERS.length;
-
-  return `
-    <div class="page hz rise">
-      <div class="hz-glow" aria-hidden="true"></div>
-      <div class="hz-grid" aria-hidden="true"></div>
-
-      <!-- NAV -->
-      <div class="hz-nav">
-        <button class="hz-brand" data-action="home"><img class="logo-mark" src="logo.png" alt="" style="width:30px;height:30px" /><span class="hz-brand-name">The Early Builder</span></button>
-        <div class="hz-nav-links">
-          <button class="hz-nav-link" data-action="scroll" data-target="how">How it works</button>
-          <button class="hz-nav-link" data-action="scroll" data-target="careers">Careers</button>
-          <button class="hz-nav-link" data-action="scroll" data-target="compass">Compass</button>
-          <button class="hz-btn-ghost hz-nav-ghost-hide" data-action="go" data-screen="login">Sign in</button>
-          <button class="hz-btn-white" data-action="go" data-screen="${ctaScreen}">${state.user ? "Dashboard" : "Get started"}</button>
-        </div>
-      </div>
-
-      <!-- HERO -->
-      <div class="hz-sec" style="position:relative;padding:80px 40px 0;max-width:900px;margin:0 auto;text-align:center">
-        <div class="hz-badge"><b>NEW</b> Live a full day inside ${n} careers <span style="color:var(--sub)">→</span></div>
-        <h1 class="hz-h1">Figure out what to <span class="grad-txt">actually</span> do with your life.</h1>
-        <p class="hz-lede">Take real assessments, live real careers, and get one honest report on what fits.</p>
-        <div style="display:flex;gap:12px;margin-bottom:24px;justify-content:center;flex-wrap:wrap">
-          <button class="hz-cta-white" data-action="go" data-screen="${ctaScreen}">${primaryLabel}</button>
-          <button class="hz-cta-ghost" data-action="scroll" data-target="how">See how it works</button>
-        </div>
-      </div>
-
-      <!-- HERO MEDIA -->
-      <div style="position:relative;padding:0 40px 84px;max-width:1160px;margin:0 auto">
-        <div class="hz-hero-media" style="aspect-ratio:16/9;border:1px solid var(--line2);border-radius:20px;background:var(--panel);overflow:hidden">
-          <svg viewBox="0 0 1600 900" xmlns="http://www.w3.org/2000/svg" font-family="'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" style="display:block;width:100%;height:100%">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#16161C"/>
-      <stop offset="1" stop-color="#0C0C10"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="0.85" cy="0.1" r="0.6">
-      <stop offset="0" stop-color="#2A2A38" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="#2A2A38" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="barfill" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#F7F8F8"/>
-      <stop offset="1" stop-color="#C4C5CC"/>
-    </linearGradient>
-  </defs>
-  <rect width="1600" height="900" fill="url(#bg)"/>
-  <rect width="1600" height="900" fill="url(#glow)"/>
-  <!-- SIDEBAR -->
-  <rect x="0" y="0" width="300" height="900" fill="#0E0E12"/>
-  <line x1="300" y1="0" x2="300" y2="900" stroke="#FFFFFF" stroke-opacity="0.07"/>
-  <rect x="28" y="40" width="30" height="30" rx="8" fill="#FFFFFF"/>
-  <circle cx="43" cy="55" r="7" fill="none" stroke="#08080B" stroke-width="2"/>
-  <path d="M43 50 L46 55 L43 60 L40 55 Z" fill="#08080B"/>
-  <text x="72" y="61" font-size="17" font-weight="600" fill="#F7F8F8">The Early Builder</text>
-  <rect x="20" y="130" width="260" height="46" rx="11" fill="#FFFFFF" fill-opacity="0.06"/>
-  <rect x="40" y="147" width="14" height="14" rx="4" fill="#F7F8F8"/>
-  <text x="70" y="159" font-size="15" font-weight="500" fill="#F7F8F8">Dashboard</text>
-  <rect x="40" y="205" width="14" height="14" rx="4" fill="#5C616B"/>
-  <text x="70" y="217" font-size="15" fill="#8A8F98">Assessments</text>
-  <rect x="40" y="263" width="14" height="14" rx="4" fill="#5C616B"/>
-  <text x="70" y="275" font-size="15" fill="#8A8F98">Careers</text>
-  <rect x="40" y="321" width="14" height="14" rx="4" fill="#5C616B"/>
-  <text x="70" y="333" font-size="15" fill="#8A8F98">Compass report</text>
-  <rect x="40" y="379" width="14" height="14" rx="4" fill="#5C616B"/>
-  <text x="70" y="391" font-size="15" fill="#8A8F98">Settings</text>
-  <rect x="20" y="800" width="260" height="60" rx="12" fill="#FFFFFF" fill-opacity="0.04" stroke="#FFFFFF" stroke-opacity="0.07"/>
-  <circle cx="52" cy="830" r="15" fill="#1D1D25"/>
-  <text x="52" y="835" font-size="13" font-weight="600" fill="#8A8F98" text-anchor="middle">A</text>
-  <text x="80" y="826" font-size="14" font-weight="500" fill="#F7F8F8">Alex Rivera</text>
-  <text x="80" y="845" font-size="12" fill="#5C616B">Free plan</text>
-  <!-- MAIN -->
-  <text x="356" y="104" font-size="13" letter-spacing="3" fill="#5C616B" font-family="'JetBrains Mono', ui-monospace, monospace">YOUR COMPASS · UPDATED JUST NOW</text>
-  <text x="356" y="158" font-size="38" font-weight="600" fill="#F7F8F8">Good morning, Alex.</text>
-  <!-- stat cards -->
-  <rect x="356" y="210" width="380" height="150" rx="14" fill="#131318" stroke="#FFFFFF" stroke-opacity="0.08"/>
-  <text x="380" y="250" font-size="11" letter-spacing="1.5" fill="#5C616B" font-family="'JetBrains Mono', ui-monospace, monospace">OVERALL</text>
-  <text x="380" y="304" font-size="40" font-weight="600" fill="#4CC38A">72%</text>
-  <rect x="380" y="326" width="332" height="7" rx="3.5" fill="#1D1D25"/>
-  <rect x="380" y="326" width="239" height="7" rx="3.5" fill="#4CC38A"/>
-  <rect x="760" y="210" width="380" height="150" rx="14" fill="#131318" stroke="#FFFFFF" stroke-opacity="0.08"/>
-  <text x="784" y="250" font-size="11" letter-spacing="1.5" fill="#5C616B" font-family="'JetBrains Mono', ui-monospace, monospace">CAREERS LIVED</text>
-  <text x="784" y="304" font-size="40" font-weight="600" fill="#F7F8F8">3</text>
-  <text x="784" y="336" font-size="13" fill="#8A8F98">of 12 available</text>
-  <rect x="1164" y="210" width="380" height="150" rx="14" fill="#131318" stroke="#FFFFFF" stroke-opacity="0.08"/>
-  <text x="1188" y="250" font-size="11" letter-spacing="1.5" fill="#5C616B" font-family="'JetBrains Mono', ui-monospace, monospace">TOP FIT</text>
-  <text x="1188" y="304" font-size="40" font-weight="600" fill="#F7F8F8">88</text>
-  <text x="1188" y="336" font-size="13" fill="#8A8F98">Product Manager</text>
-  <!-- career fit panel -->
-  <rect x="356" y="390" width="1188" height="290" rx="14" fill="#101014" stroke="#FFFFFF" stroke-opacity="0.08"/>
-  <text x="384" y="436" font-size="18" font-weight="600" fill="#F7F8F8">Career fit</text>
-  <text x="1516" y="435" font-size="11" letter-spacing="1.5" fill="#5C616B" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, monospace">TOP 4 OF 12</text>
-  <text x="384" y="493" font-size="15" fill="#D4D5D8">Product Manager</text>
-  <rect x="700" y="483" width="700" height="10" rx="5" fill="#1D1D25"/>
-  <rect x="700" y="483" width="616" height="10" rx="5" fill="url(#barfill)"/>
-  <text x="1516" y="493" font-size="14" font-weight="600" fill="#F7F8F8" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, monospace">88</text>
-  <text x="384" y="541" font-size="15" fill="#D4D5D8">Startup Founder</text>
-  <rect x="700" y="531" width="700" height="10" rx="5" fill="#1D1D25"/>
-  <rect x="700" y="531" width="567" height="10" rx="5" fill="url(#barfill)"/>
-  <text x="1516" y="541" font-size="14" font-weight="600" fill="#F7F8F8" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, monospace">81</text>
-  <text x="384" y="589" font-size="15" fill="#D4D5D8">UX Designer</text>
-  <rect x="700" y="579" width="700" height="10" rx="5" fill="#1D1D25"/>
-  <rect x="700" y="579" width="518" height="10" rx="5" fill="url(#barfill)"/>
-  <text x="1516" y="589" font-size="14" font-weight="600" fill="#F7F8F8" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, monospace">74</text>
-  <text x="384" y="637" font-size="15" fill="#D4D5D8">Data Analyst</text>
-  <rect x="700" y="627" width="700" height="10" rx="5" fill="#1D1D25"/>
-  <rect x="700" y="627" width="483" height="10" rx="5" fill="url(#barfill)"/>
-  <text x="1516" y="637" font-size="14" font-weight="600" fill="#F7F8F8" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, monospace">69</text>
-  <!-- compass CTA -->
-  <rect x="356" y="712" width="1188" height="96" rx="14" fill="#FFFFFF"/>
-  <circle cx="412" cy="760" r="18" fill="none" stroke="#08080B" stroke-width="2"/>
-  <path d="M412 748 L417 760 L412 772 L407 760 Z" fill="#F2555A"/>
-  <circle cx="412" cy="760" r="2.4" fill="#08080B"/>
-  <text x="452" y="754" font-size="17" font-weight="600" fill="#08080B">Generate your Compass report</text>
-  <text x="452" y="778" font-size="13" fill="#08080B" fill-opacity="0.55">Everything's ready — takes about 20 seconds</text>
-  <rect x="1400" y="738" width="116" height="44" rx="22" fill="#08080B"/>
-  <text x="1458" y="765" font-size="14" font-weight="600" fill="#FFFFFF" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, monospace">Open →</text>
-</svg>
-        </div>
-      </div>
-
-      <!-- CAREERS MARQUEE -->
-      <div style="position:relative;padding:52px 0 60px;max-width:1240px;margin:0 auto;overflow:hidden">
-        <div style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;color:var(--faint);text-transform:uppercase;margin-bottom:22px;padding:0 40px">${n} careers you can live · one honest day each</div>
-        <div class="hz-marq-mask">
-          <div class="hz-marq">
-            ${[...CAREERS, ...CAREERS].map(c => `<span class="hz-chip">${esc(c.label)}</span>`).join("")}
-          </div>
-        </div>
-      </div>
-
-      <!-- WHY IT WORKS -->
-      <div id="tests" class="hz-sec" style="position:relative;padding:100px 40px;max-width:1240px;margin:0 auto">
-        <div style="text-align:center;max-width:640px;margin:0 auto 64px">
-          <div class="hz-eyebrow" style="margin-bottom:18px">Why it works</div>
-          <h3 style="font-weight:600;font-size:clamp(28px,4vw,38px);line-height:1.2;letter-spacing:-.03em;margin:0 0 18px;color:var(--ink)">Career advice that's tested, not guessed.</h3>
-          <p style="font-size:16px;line-height:1.7;color:var(--sub);margin:0">Most career quizzes stop at a label. We put you inside the job first.</p>
-        </div>
-        <div class="hz-adv3" style="display:grid;grid-template-columns:repeat(3,1fr);gap:0">
-          <div style="padding:0 40px 0 0;border-right:1px solid var(--line)">
-            <svg viewBox="0 0 100 80" style="width:100px;height:80px;display:block;margin-bottom:36px;color:var(--ink2)" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><rect x="28" y="8" width="44" height="64" rx="4"></rect><path d="M40 8v-4h20v4"></path><path d="M37 34l7 7 15-15"></path><path d="M37 52h26M37 60h18"></path></svg>
-            <div style="font-size:17px;font-weight:600;margin-bottom:10px;color:var(--ink)">Backed by real assessments</div>
-            <div style="font-size:14px;color:var(--sub);line-height:1.65;max-width:280px">Five research-informed tests measure interests, aptitude, and values — not a 5-minute personality meme.</div>
-          </div>
-          <div style="padding:0 40px;border-right:1px solid var(--line)">
-            <svg viewBox="0 0 100 80" style="width:100px;height:80px;display:block;margin-bottom:36px;color:var(--ink2)" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><rect x="14" y="18" width="72" height="48" rx="5"></rect><path d="M14 30h72"></path><circle cx="23" cy="24" r="1.6" fill="currentColor" stroke="none"></circle><circle cx="31" cy="24" r="1.6" fill="currentColor" stroke="none"></circle><path d="M42 40l16 10-16 10z" fill="currentColor" stroke="none"></path></svg>
-            <div style="font-size:17px;font-weight:600;margin-bottom:10px;color:var(--ink)">Live the job before you choose it</div>
-            <div style="font-size:14px;color:var(--sub);line-height:1.65;max-width:280px">Simulated days put you in real decisions — budget calls, deadlines, tradeoffs — so the fit score means something.</div>
-          </div>
-          <div style="padding:0 0 0 40px">
-            <svg viewBox="0 0 100 80" style="width:100px;height:80px;display:block;margin-bottom:36px;color:var(--ink2)" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><rect x="16" y="28" width="20" height="38" rx="3" opacity=".35"></rect><rect x="40" y="20" width="20" height="46" rx="3" opacity=".6"></rect><rect x="64" y="10" width="20" height="56" rx="3"></rect><path d="M69 24h10M69 32h10M69 40h6"></path></svg>
-            <div style="font-size:17px;font-weight:600;margin-bottom:10px;color:var(--ink)">One report, not fifty tabs</div>
-            <div style="font-size:14px;color:var(--sub);line-height:1.65;max-width:280px">Everything synthesised into a single compass you can revisit, share with a counselor, or hand to your parents.</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- ISOMETRIC FEATURE -->
-      <div style="position:relative;background-image:radial-gradient(var(--line2) 1px,transparent 1px);background-size:26px 26px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)">
-        <div class="hz-iso" style="display:grid;grid-template-columns:1fr 1fr;max-width:1240px;margin:0 auto;min-height:520px">
-          <div class="hz-iso-pane" style="padding:64px 40px;border-right:1px solid var(--line);display:flex;flex-direction:column;justify-content:space-between">
-            <div>
-              <h4 style="font-weight:600;font-size:clamp(32px,4.4vw,46px);line-height:1.08;letter-spacing:-.03em;margin:0 0 28px;color:var(--ink)">Every choice quietly builds your fit score.</h4>
-              <p style="font-family:var(--mono);font-size:14px;line-height:1.75;color:var(--sub);margin:0;max-width:400px">No trivia, no "pick your favorite color." The engine scores decisiveness, empathy, and risk tolerance from what you actually do under pressure.</p>
-            </div>
-          </div>
-          <div class="hz-iso-vis" style="position:relative;padding:48px 40px;display:flex;align-items:center;justify-content:center;overflow:hidden">
-            <div style="position:relative;width:340px;height:280px">
-              <div style="position:absolute;left:20px;top:130px;width:260px;height:120px;transform:perspective(700px) rotateX(52deg) rotateZ(-38deg) skew(6deg);border:1px solid var(--line2);border-radius:14px;background:var(--panel2)"></div>
-              <div style="position:absolute;left:60px;top:70px;width:260px;height:120px;transform:perspective(700px) rotateX(52deg) rotateZ(-38deg) skew(6deg);border:1px solid var(--accline);border-radius:14px;background:linear-gradient(135deg,rgba(255,255,255,.35),rgba(94,106,210,.15))"></div>
-              <div style="position:absolute;left:100px;top:10px;width:260px;height:120px;transform:perspective(700px) rotateX(52deg) rotateZ(-38deg) skew(6deg);border:1px solid var(--line2);border-radius:14px;background:var(--panel2)"></div>
-              <span style="position:absolute;left:-14px;top:163px;font-family:var(--mono);font-size:10px;color:var(--faint);letter-spacing:.06em">RESPONSES</span>
-              <span style="position:absolute;left:280px;top:56px;font-family:var(--mono);font-size:10px;color:var(--acclite);letter-spacing:.06em">FIT SCORE</span>
-              <span style="position:absolute;left:79px;top:39px;font-family:var(--mono);font-size:10px;color:var(--faint);letter-spacing:.06em">TRAITS</span>
-              <div style="position:absolute;left:16px;top:179px;width:1px;height:20px;background:var(--line2)"></div>
-              <div style="position:absolute;left:300px;top:70px;width:1px;height:20px;background:var(--accline)"></div>
-              <div style="position:absolute;left:98px;top:59px;width:1px;height:20px;background:var(--line2)"></div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- CAREER LIBRARY -->
-      <div id="careers" class="hz-sec" style="position:relative;padding:100px 40px 110px;max-width:1240px;margin:0 auto">
-        <div class="hz-split2" style="display:grid;grid-template-columns:1fr 1fr;gap:60px;align-items:start;margin-bottom:44px">
-          <h4 style="font-weight:600;font-size:clamp(34px,4.6vw,48px);line-height:1.08;letter-spacing:-.035em;margin:0;color:var(--ink)">A growing library of ${n} careers</h4>
-          <div><p style="font-size:17px;line-height:1.65;color:var(--sub);margin:0">From surgeon to startup founder to film director — a growing library of full days, built to feel like the real thing.</p></div>
-        </div>
-        <div style="position:relative;border:1px solid var(--line2);border-radius:18px;background:var(--panel);overflow:hidden;box-shadow:0 30px 80px -50px rgba(0,0,0,.9)">
-          <div style="display:flex;align-items:center;gap:10px;padding:14px 20px;border-bottom:1px solid var(--line)"><span style="width:22px;height:22px;border-radius:6px;background:var(--accsoft);display:grid;place-items:center;color:var(--acclite);font-size:11px;font-family:var(--mono)">${n}</span><span style="font-size:13px;color:var(--ink2)">Career library</span></div>
-          <div class="hz-lib-wrap" data-collapsed="true">
-            <div class="hz-lib-grid" style="padding:28px 34px;display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px">
-              ${CAREERS.map((c, i) => `
-                <button class="hz-lib-card" data-action="go" data-screen="${ctaScreen}" style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 8px;border:1px solid ${i === 0 ? "var(--accline)" : "var(--line)"};background:${i === 0 ? "var(--accsoft)" : "transparent"};border-radius:12px;cursor:pointer;color:inherit">
-                  <span style="display:grid;place-items:center;color:${i === 0 ? "var(--acclite)" : "var(--sub)"}">${careerIcon(c.id, 20)}</span>
-                  <span style="font-size:11px;color:${i === 0 ? "var(--acclite)" : "var(--sub)"};text-align:center;line-height:1.3">${esc(c.label)}</span>
-                </button>
-              `).join("")}
-            </div>
-          </div>
-          <div class="hz-lib-more">
-            <button class="hz-lib-more-btn" onclick="(function(b){var w=b.closest('.hz-lib-more').previousElementSibling;var open=w.getAttribute('data-collapsed')!=='true';w.setAttribute('data-collapsed', open?'true':'false');b.querySelector('.hz-lib-more-label').textContent = open ? 'See all ${n} careers' : 'Show less';b.querySelector('.hz-lib-more-chev').style.transform = open ? '' : 'rotate(180deg)';})(this)">
-              <span class="hz-lib-more-label">See all ${n} careers</span>
-              <span class="hz-lib-more-chev" aria-hidden="true">▾</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- HOW IT WORKS -->
-      <div id="how" class="hz-sec" style="position:relative;padding:100px 40px;max-width:1240px;margin:0 auto">
-        <div class="hz-eyebrow" style="margin-bottom:18px;text-align:center">How it works</div>
-        <h3 style="font-weight:600;font-size:clamp(28px,3.6vw,34px);line-height:1.2;letter-spacing:-.03em;margin:0 0 60px;text-align:center;color:var(--ink)">From "I don't know" to a plan, in three steps.</h3>
-        <div class="hz-steps" style="position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:40px">
-          <div class="hz-steps-line" style="position:absolute;top:19px;left:16.5%;right:16.5%;height:1px;background:repeating-linear-gradient(90deg,var(--line2) 0 6px,transparent 6px 12px)"></div>
-          ${[
-            ["1", "Answer what you actually feel", "Five short assessments on interests, skills, struggles, values, and work style — about 15 minutes total."],
-            ["2", "Live the day, not the label", `Step into a real shift — deadlines, budgets, hard calls — inside any of ${n} careers, as many times as you want.`],
-            ["3", "Get one honest verdict", "A fit score, a real reason behind it, and a compass report you can bring to a counselor or your parents."],
-          ].map(([num, t, d]) => `
-            <div style="position:relative">
-              <div style="width:38px;height:38px;border-radius:50%;background:var(--bg);border:1px solid var(--accline);display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:14px;color:var(--acclite);margin-bottom:22px">${num}</div>
-              <div style="font-size:17px;font-weight:600;margin-bottom:8px;color:var(--ink)">${t}</div>
-              <div style="font-size:14px;color:var(--sub);line-height:1.6">${d}</div>
-            </div>
-          `).join("")}
-        </div>
-      </div>
-
-      <!-- VERDICT PREVIEW -->
-      <div class="hz-sec" style="position:relative;padding:100px 40px 110px;max-width:1240px;margin:0 auto">
-        <div class="hz-split2" style="display:grid;grid-template-columns:1fr 1fr;gap:60px;align-items:start;margin-bottom:44px">
-          <h4 style="font-weight:600;font-size:clamp(34px,4.6vw,48px);line-height:1.08;letter-spacing:-.035em;margin:0;color:var(--ink)">The verdict you can't get from a quiz</h4>
-          <div><p style="font-size:17px;line-height:1.65;color:var(--sub);margin:0">Most students walk in expecting to confirm what they already believe. Living the day surfaces the one thing a quiz never could — how it actually feels.</p></div>
-        </div>
-        <div style="position:relative;border:1px solid var(--line2);border-radius:18px;background:var(--panel);overflow:hidden;box-shadow:0 30px 80px -50px rgba(0,0,0,.9)">
-          <div style="display:flex;align-items:center;gap:10px;padding:14px 20px;border-bottom:1px solid var(--line)"><span style="width:22px;height:22px;border-radius:6px;background:var(--accsoft);display:grid;place-items:center;color:var(--acclite);font-size:11px">✓</span><span style="font-size:13px;color:var(--ink2)">Verdict · Surgeon</span></div>
-          <div class="hz-verdict-body" style="padding:40px;display:grid;grid-template-columns:auto 1fr;gap:40px;align-items:center">
-            <div style="position:relative;width:130px;height:130px;flex:none">
-              <div style="position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--red) 0% 34%,var(--panel3) 34% 100%);-webkit-mask:radial-gradient(farthest-side,transparent 70%,#000 71%);mask:radial-gradient(farthest-side,transparent 70%,#000 71%)"></div>
-              <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:600;letter-spacing:-.02em;color:var(--red)">34</div>
-            </div>
-            <div>
-              <div style="font-size:16px;font-weight:600;margin-bottom:8px;color:var(--ink)">Not the fit you expected? That's the point.</div>
-              <div style="font-size:14px;color:var(--sub);line-height:1.6;max-width:480px">This student came in planning to study medicine. A 6-hour simulated procedure changed their mind before four years of tuition would have.</div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- TESTIMONIALS -->
-      <div class="hz-sec" style="position:relative;padding:35px 40px 100px;max-width:1240px;margin:0 auto">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:32px">
-          <div style="font-family:var(--mono);font-size:11px;letter-spacing:.16em;color:var(--faint);text-transform:uppercase">What students say</div>
-        </div>
-        <div class="hz-t3" style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px">
-          ${[
-            ["rgba(255,255,255,.14)", "var(--acclite)", "I thought I wanted to be a surgeon until the simulator made me sit through a 6-hour procedure. Turns out I hated it — and I never would've known otherwise.", "M", "#fff", "Maya T. · Grade 11"],
-            ["rgba(76,195,138,.12)", "var(--green)", "Every college fair felt the same until I did the founder simulation. It's the first thing that made a career feel real instead of a brochure.", "J", "linear-gradient(135deg,#4CC38A,#3D8BFF)", "Jordan K. · Grade 9"],
-            ["rgba(224,169,60,.12)", "var(--amber)", "My counselor used the report to help pick my electives. First time career advice actually connected to something I'd done, not just a test score.", "P", "linear-gradient(135deg,#E5A94E,#F76FB3)", "Priya S. · Grade 12"],
-          ].map(([glow, quoteCol, quote, initial, avBg, who]) => `
-            <div style="position:relative;padding:36px;border:1px solid var(--line);border-radius:18px;background:var(--panel);overflow:hidden">
-              <div style="position:absolute;left:0;top:0;width:200px;height:200px;background:radial-gradient(circle,${glow},transparent 68%);pointer-events:none"></div>
-              <span style="position:relative;display:block;font-size:36px;line-height:1;color:${quoteCol};opacity:.5;font-weight:600;margin-bottom:14px">&ldquo;</span>
-              <div style="position:relative;font-size:16px;line-height:1.6;font-weight:500;letter-spacing:-.005em;color:var(--ink);margin-bottom:22px">${quote}</div>
-              <div style="position:relative;display:flex;align-items:center;gap:10px"><span style="width:28px;height:28px;border-radius:50%;background:${avBg};display:grid;place-items:center;font-size:11px;font-weight:600;color:${initial === "M" ? "#08080B" : "#fff"};flex:none">${initial}</span><div style="font-size:12.5px;color:var(--sub)">${who}</div></div>
-            </div>
-          `).join("")}
-        </div>
-      </div>
-
-      <!-- COMPASS PREVIEW -->
-      <div id="compass" style="position:relative;height:90px;background-image:repeating-linear-gradient(90deg,var(--line2) 0 1px,transparent 1px 10px);-webkit-mask-image:linear-gradient(180deg,#000,transparent);mask-image:linear-gradient(180deg,#000,transparent)"></div>
-      <div class="hz-sec" style="position:relative;padding:20px 40px 100px;max-width:1160px;margin:0 auto">
-        <div style="text-align:center;max-width:600px;margin:0 auto 44px">
-          <div class="hz-eyebrow" style="margin-bottom:16px">Your compass</div>
-          <h3 style="font-weight:600;font-size:clamp(28px,3.6vw,34px);line-height:1.2;letter-spacing:-.03em;margin:0;color:var(--ink)">Everything you've done, in one place.</h3>
-        </div>
-        <div class="hz-compass-preview" style="position:relative;border:1px solid var(--line2);border-radius:16px;background:var(--panel);overflow:hidden;box-shadow:0 40px 100px -50px rgba(0,0,0,.95);display:grid;grid-template-columns:260px 1fr">
-          <div style="padding:26px 22px;border-right:1px solid var(--line)">
-            <div style="display:flex;align-items:center;gap:10px;margin-bottom:18px"><span style="width:38px;height:38px;border-radius:50%;background:var(--brand);display:grid;place-items:center;font-size:14px;font-weight:600;color:var(--on-brand)">A</span><div><div style="font-size:13.5px;font-weight:600;color:var(--ink)">Alex Rivera</div><div style="font-size:11px;color:var(--faint)">Grade 10</div></div></div>
-            <div style="font-family:var(--mono);font-size:10px;letter-spacing:.12em;color:var(--faint);text-transform:uppercase;margin-bottom:12px">Progress</div>
-            <div style="display:flex;flex-direction:column;gap:12px">
-              ${[["Assessments", "4 / 5", 80, "var(--green)"], ["Careers explored", `6 / ${n}`, 33, "var(--sky)"], ["Compass complete", "62%", 62, "var(--grad)"]].map(([lbl, val, pct, col]) => `
-                <div><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px"><span style="color:var(--ink2)">${lbl}</span><span style="font-family:var(--mono);color:var(--sub)">${val}</span></div><div style="height:4px;border-radius:999px;background:var(--panel3);overflow:hidden"><span style="display:block;height:100%;width:${pct}%;background:${col}"></span></div></div>
-              `).join("")}
-            </div>
-          </div>
-          <div style="padding:26px 28px">
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px"><div style="font-size:13.5px;font-weight:600;color:var(--ink)">Recent career fits</div><span style="font-size:12px;color:var(--acclite)">View all</span></div>
-            <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:22px">
-              ${[["director", "Film Director", "Strong fit", 88, "var(--green)", "var(--greensoft)"], ["chef", "Chef", "Worth exploring", 71, "var(--amber)", "var(--ambersoft)"], ["ib", "Investment Banker", "Weak fit", 41, "var(--sub)", "var(--accsoft)"]].map(([id, nm, tag, sc, col, bg]) => `
-                <div style="display:flex;align-items:center;gap:12px"><span style="width:30px;height:30px;border-radius:8px;background:${bg};display:grid;place-items:center;color:${col}">${careerIcon(id, 16)}</span><div style="flex:1"><div style="font-size:13px;font-weight:500;color:var(--ink)">${nm}</div><div style="font-size:10.5px;color:var(--faint)">${tag}</div></div><span style="font-family:var(--mono);font-size:13px;font-weight:600;color:${col}">${sc}</span></div>
-              `).join("")}
-            </div>
-            <div style="font-family:var(--mono);font-size:10px;letter-spacing:.12em;color:var(--faint);text-transform:uppercase;margin-bottom:10px">Recent activity</div>
-            <div style="display:flex;flex-direction:column;gap:8px">
-              <div style="display:flex;justify-content:space-between;font-size:12.5px"><span style="color:var(--ink2)">Completed <span style="color:var(--acclite)">Film Director</span> simulation</span><span style="color:var(--faint)">6 hours ago</span></div>
-              <div style="display:flex;justify-content:space-between;font-size:12.5px"><span style="color:var(--ink2)">Finished <span style="color:var(--acclite)">Skills &amp; aptitude</span> assessment</span><span style="color:var(--faint)">2 days ago</span></div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- FOOTER CTA -->
-      <div class="hz-sec" style="position:relative;padding:110px 40px;text-align:center;overflow:hidden">
-        <div style="position:absolute;left:50%;top:-80px;transform:translateX(-50%);width:600px;height:300px;background:radial-gradient(50% 60% at 50% 40%,rgba(255,255,255,.18),transparent 70%);pointer-events:none"></div>
-        <h3 style="position:relative;font-weight:600;font-size:clamp(30px,4.4vw,40px);line-height:1.15;letter-spacing:-.03em;margin:0 0 28px;color:var(--ink)">Stop guessing. Start living the day.</h3>
-        <button class="hz-cta-white" data-action="go" data-screen="${ctaScreen}" style="position:relative">${primaryLabel}</button>
-      </div>
-    </div>
-  `;
-}
+// renderLanding() / mountLanding() / unmountLanding() live in landing.js.
 
 // ============================================================
 // LOGIN
@@ -10942,7 +10625,7 @@ function render(preserveScroll = false) {
   // Guard: authed-only screens must not render without a valid session.
   const AUTHED_ONLY = ["dashboard", "quiz", "quiz-result", "careers", "sim", "sim-feedback", "verdict", "report", "compare", "welcome"];
   if (!state.user && AUTHED_ONLY.includes(state.screen)) { state.screen = "login"; }
-  if (state.screen === "landing") { html = renderLanding(); }
+  if (state.screen === "landing") { html = renderLanding(); includeFooter = false; }
   else if (state.screen === "login") { html = renderLogin(); includeFooter = false; }
   else if (state.screen === "welcome") { html = renderWelcome(); includeFooter = false; }
   else if (state.screen === "dashboard") html = renderDashboard();
@@ -10958,12 +10641,13 @@ function render(preserveScroll = false) {
   else if (state.screen === "privacy") html = renderPrivacy();
   else if (state.screen === "terms") html = renderTerms();
   else if (state.screen === "disclaimer") html = renderDisclaimer();
-  else { html = renderLanding(); }
+  else { state.screen = "landing"; html = renderLanding(); includeFooter = false; }
   if (includeFooter) html += renderAppFooter();
 
   // Chrome: left sidebar on authed hub screens, slim top bar elsewhere.
   const useSidebar = !!state.user && SIDEBAR_SCREENS.has(state.screen);
   document.body.dataset.chrome = useSidebar ? "sidebar" : "topbar";
+  document.body.dataset.screen = state.screen;
   if (useSidebar) html = renderSidebar() + `<div class="app-main">${html}</div>`;
   if (state.palette) html += renderCommandPalette();
 
@@ -10971,7 +10655,9 @@ function render(preserveScroll = false) {
   // "page pops 2-3 times on reload" flicker from repeated boot renders.
   if (html === _lastHTML) { persist(); return; }
   _lastHTML = html;
+  unmountLanding();
   app.innerHTML = html;
+  if (state.screen === "landing") mountLanding();
   window.scrollTo({ top: preserveScroll ? scrollY : 0, behavior: "instant" });
   if (state.palette) mountPalette();
   mountCoachMark();
