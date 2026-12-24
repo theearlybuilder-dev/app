@@ -39,7 +39,7 @@ const LEGAL = {
         ["Your account", "Your name, email address, grade, the date you joined and how you sign in. If you use a password, Google Firebase stores it in scrambled form and we can't read it. If you use Google, Google shares your name, email address and profile photo."],
         ["Your answers", "Your assessment answers, the choices you make in simulations, and the scores, verdicts and report that come out of them."],
         ["Your purchases", "What you bought, the price, any coupon code, and Razorpay's order and payment numbers. Our Razorpay account also shows us how you paid and the contact details you gave at checkout, such as your phone number, your UPI ID or the last digits of your card."],
-        ["Feedback and emails", "Anything you type into the optional form after a simulation, and any email you send us."],
+        ["Emails", "Any email you send us."],
         ["Visits", "How many people reach steps like finishing a first simulation. So we don't count you twice, we turn your IP address and browser type into a scrambled code and save that code instead of the address."],
         ["Your country", "Worked out from your IP address when you open the site, so prices show in the right currency."],
       )],
@@ -62,13 +62,12 @@ const LEGAL = {
           ["Vercel", "Hosts the site and tells us which country you're visiting from."],
           ["Upstash", "Keeps the list of what you've unlocked, and the scrambled visit codes."],
           ["Razorpay", "Takes payments. We pass it your name, email, account ID and what you're buying."],
-          ["Jotform", "Runs the feedback form. The form loads after a simulation even if you skip it, so Jotform can see your IP address."],
           ["Google Fonts", "Supplies our typefaces, so Google can see your IP address."],
         )}
         <p>Some of them store data outside India. We don't give your data to advertisers, recruiters, colleges or coaching companies. We'll share it with the authorities only if the law makes us.</p>`],
       ["Cookies and browser storage", `
         <p>We use your browser's storage to keep you signed in and to save your progress. Signing out doesn't erase that copy, so on a shared computer clear the site's data as well.</p>
-        <p>We don't use advertising cookies. Razorpay, Google and Jotform may set their own cookies when their parts of the page load.</p>`],
+        <p>We don't use advertising cookies. Razorpay and Google may set their own cookies when their parts of the page load.</p>`],
       ["If you're under 18", `
         <p>In India you're legally a child until you turn 18. A parent or guardian needs to read this page and agree to it before you make an account.</p>
         <p>Parents and guardians can ask to see, correct or delete their child's data, or take back their permission, by emailing ${lgMail}. We may ask them to show us they're the parent or guardian. If a child made an account without permission, tell us and we'll delete it.</p>

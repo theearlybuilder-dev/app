@@ -262,6 +262,7 @@ button.db-pol-big:hover { --r: 2deg; }
 .db-peek-plain { margin-top: 12px; font-size: 18px; }
 .db-peek-brief { margin: 24px 0 30px; padding: 18px 20px 20px; border-radius: 6px 24px 24px 24px; background: var(--mist); font-size: 16px; line-height: 1.5; }
 .db-peek-brief b { display: block; margin-bottom: 4px; font-weight: 700; }
+.db-peek-clock { margin: -12px 0 28px; color: var(--soft); font-size: 16px; text-wrap: pretty; }
 .db-peek-price { color: var(--soft); font-size: 15px; }
 .db-peek-in form { position: absolute; z-index: 3; top: 16px; right: 16px; }
 .db-x { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; }
@@ -289,10 +290,9 @@ button.db-pol-big:hover { --r: 2deg; }
 
 .db-empty { display: grid; justify-items: center; align-content: center; flex: 1; text-align: center; }
 .db-empty .eb-cta { margin-top: 32px; }
-.db-ghosts { display: flex; justify-content: center; margin-bottom: 44px; }
-.db-ghosts span { width: 122px; aspect-ratio: 1 / 1.16; margin-inline: -9px; border: 2px dashed #8fa3a6; border-radius: 24px; background: var(--paper); transform: rotate(-9deg) translateY(8px); }
-.db-ghosts span:nth-child(2) { z-index: 1; transform: none; }
-.db-ghosts span:nth-child(3) { transform: rotate(9deg) translateY(8px); }
+.db-empty .eb-lede { text-wrap: balance; }
+.db-empty .db-fan { width: 100%; margin-top: 34px; padding-bottom: 18px; }
+.db-empty .db-fan li { flex-basis: clamp(160px, 22vh, 224px); }
 
 .db-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 .db-panel { padding: 28px 30px 32px; border-radius: 32px; background: var(--mist); }
@@ -585,6 +585,12 @@ body[data-chrome="desk"] .cmdk-item-hint, body[data-chrome="desk"] .cmdk-kbd { f
   .db-fan::-webkit-scrollbar { display: none; }
   .db-fan li { flex: 0 0 min(60vw, 250px); margin: 0; scroll-snap-align: start; transform: rotate(calc(var(--k) * 1.3deg)); }
   .db-fan li:has(:hover, :focus-visible) { transform: none; }
+  /* only three here, so they fit side by side instead of swiping */
+  .db-empty .db-fan { justify-content: center; gap: 0; width: calc(100% + 16px); max-width: 420px; overflow: visible; padding: 12px 0; }
+  .db-empty .db-fan li { flex: 1 1 0; transform: translateY(calc(var(--a) * 6px)) rotate(calc(var(--k) * 3deg)); }
+  .db-empty .db-pol { padding: 5px 5px 0; border-radius: 20px; }
+  .db-empty .db-pol :is(.db-pic, img) { border-radius: 14px; }
+  .db-empty .eb-pol-cap { height: 56px; font-size: clamp(13px, 3.6vw, 15px); line-height: 1.2; }
   .db-deal-actions { padding: 6px 0 20px; }
   .db .db-hero-deal + .db-route-sheet { padding-top: 40px; }
 

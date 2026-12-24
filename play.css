@@ -1,0 +1,123 @@
+/* ============================================================
+   PLAY SCREENS: assessments and simulated days.
+   Sits on the dashboard's frame (dashboard.css). Everything here is scoped
+   under .pl. Kept bare on purpose: dark text on plain paper, one thing at a
+   time, and lime only for the thing you picked or the one button that matters.
+   ============================================================ */
+
+/* ---------- way out, progress, where you are ---------- */
+.pl-bar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px) minmax(0, 1fr); align-items: center; gap: 28px; min-height: 58px; margin: 20px 36px 0; font-size: 16px; }
+.pl-leave { justify-self: start; min-height: 44px; font-weight: 600; white-space: nowrap; }
+.pl-leave:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1.5px; }
+.pl-track { grid-column: 2; height: 10px; border-radius: 5px; background: #dde5e4; overflow: hidden; }
+.pl-track i { display: block; height: 100%; border-radius: 5px; background: var(--ink); transition: width .5s var(--out); }
+.pl-where { justify-self: end; display: flex; gap: 14px; color: var(--soft); white-space: nowrap; }
+.pl-name { color: var(--ink); font-weight: 600; }
+
+.pl-main { flex: 1; display: grid; justify-items: center; padding: 40px 32px 88px; }
+.pl [data-pl-focus] { outline: none; }
+.pl-foot { display: flex; align-items: flex-start; gap: 32px; }
+.pl .eb-textbtn { min-height: 44px; font-size: 16px; }
+
+/* only what changed moves, and only once */
+.pl-enter :is(.pl-q span, .pl-col) { animation: pl-in .32s var(--out) backwards; }
+@keyframes pl-in { from { opacity: 0; transform: translateY(8px); } }
+
+/* ---------- an assessment ----------
+   The question sits on a fixed three-line block, so the answers under it never
+   move from one question to the next. */
+.pl-quiz { align-content: center; }
+.pl-q { display: grid; align-content: end; width: min(23em, 100%); min-height: 3.75em; font-size: clamp(28px, 3vw, 44px); font-weight: 650; line-height: 1.25; letter-spacing: -.015em; text-align: center; text-wrap: balance; }
+.pl-quiz .pl-choices { width: min(560px, 100%); margin-top: 48px; }
+.pl-quiz .pl-foot { justify-content: space-between; width: min(800px, 100%); min-height: 48px; margin-top: 40px; }
+.pl-quiz .pl-foot [data-dir="next"] { margin-left: auto; }
+
+.pl-scale { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); width: min(800px, 100%); margin-top: 56px; }
+.pl-scale .pl-pick { display: grid; grid-template-rows: 90px auto; justify-items: center; align-items: center; gap: 14px; padding: 8px 6px 12px; font-size: 17.5px; font-weight: 600; line-height: 1.25; }
+.pl .pl-scale .pl-pick:focus-visible { border-radius: 24px; outline-offset: -2px; }
+.pl-scale i { display: block; width: var(--d); height: var(--d); border: 2.5px solid var(--ink); border-radius: 50%; background: #fff; box-shadow: 0 4px 0 var(--ink); transition: background-color .15s, box-shadow .12s, transform .12s; }
+.pl-scale .pl-pick { --d: 84px; }
+.pl-scale .pl-pick:is(:nth-child(2), :nth-child(4)) { --d: 68px; }
+.pl-scale .pl-pick:nth-child(3) { --d: 54px; }
+.pl-scale [aria-pressed="true"] i { background: var(--ink); box-shadow: inset 0 0 0 calc(var(--d) * .2) var(--lime); transform: translateY(4px); }
+
+/* ---------- choices ---------- */
+.pl-choices { display: grid; gap: 12px; }
+.pl-choice { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 68px; padding: 18px 26px; border: 2px solid var(--ink); border-radius: 22px; background: #fff; font-size: 18px; font-weight: 550; line-height: 1.4; text-align: left; transition: background-color .15s, opacity .2s; }
+.pl-choice em { flex: none; color: var(--soft); font-size: 16px; font-style: normal; font-weight: 500; }
+.pl .pl-choice:focus-visible { border-radius: 22px; }
+.pl-choice[aria-pressed="true"] { background: var(--lime); }
+.pl-choice[aria-pressed="true"] em { color: var(--ink); }
+.pl-choices.held .pl-choice[aria-pressed="false"], .pl-scale.held [aria-pressed="false"] { opacity: .4; }
+@media (hover: hover) {
+  .pl-scale .pl-pick[aria-pressed="false"]:hover i, .pl-choice:hover { background: var(--lime); }
+  .pl-choice:hover em { color: var(--ink); }
+  .held .pl-choice[aria-pressed="false"]:hover { background: #fff; }
+}
+
+/* ---------- a simulated day ----------
+   The time is the headline, always in the same spot. */
+.pl-scene { align-content: start; padding-top: clamp(36px, 9vh, 104px); }
+.pl-col { width: min(740px, 100%); }
+.pl-time { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
+.pl-time h1 { font-family: var(--display); font-stretch: 125%; font-weight: 760; font-size: clamp(32px, 3.6vw, 54px); letter-spacing: -.02em; line-height: 1.1; }
+.pl-drift { padding: 5px 14px; border-radius: 14px; background: var(--amber); font-size: 16px; font-weight: 600; }
+.pl-drift.ahead { background: var(--lime); }
+.pl-text { margin: 22px 0 40px; font-size: 24px; line-height: 1.5; text-wrap: pretty; }
+.pl-col .pl-foot { margin-top: 24px; }
+.pl-col .eb-cta { margin-top: 4px; }
+
+/* Opening it moves nothing: the story unfolds under the row, back out to the left edge. */
+.pl-col .pl-foot { align-items: baseline; }
+.pl-col .pl-foot > .eb-textbtn { flex: 0 0 auto; width: 40px; }
+.pl .pl-sofar { flex: 1; min-width: 0; margin: 0; }
+.eb-textbtn + .pl-sofar > :not(summary) { margin-left: -72px; }
+.pl-sofar summary { min-height: 44px; font-size: 16px; }
+.pl-sofar p { max-width: none; margin-top: 4px; color: var(--ink); font-size: 17px; }
+.pl-sofar li { margin-top: 24px; padding-top: 22px; border-top: 1.5px solid rgba(2, 38, 43, .16); }
+.pl-sofar li b { font-weight: 700; font-size: 17px; }
+.pl-sofar .pl-did { margin-top: 8px; font-weight: 600; }
+
+.pl-ask { width: min(480px, 100vw - 40px); margin: auto; padding: 36px 38px 34px; border: 2px solid var(--ink); border-radius: 36px; background: var(--paper); color: var(--ink); box-shadow: 6px 7px 0 #011a1e; }
+.pl-ask::backdrop { background: rgba(1, 26, 30, .72); }
+.pl .pl-ask .eb-h2 { font-size: clamp(25px, 2.4vw, 32px); }
+.pl-ask p { margin: 12px 0 28px; font-size: 18px; line-height: 1.5; }
+
+/* ---------- short laptop windows ---------- */
+@media (min-width: 861px) and (max-height: 760px) {
+  .pl-main { padding-block: 20px 40px; }
+  .pl-scale { margin-top: 36px; }
+  .pl-quiz .pl-choices { margin-top: 32px; }
+  .pl-quiz .pl-foot { margin-top: 20px; }
+  .pl-scene { padding-top: 36px; }
+  .pl-text { margin: 14px 0 26px; font-size: 20px; }
+  .pl-choice { min-height: 58px; padding-block: 12px; }
+}
+
+/* ---------- phones: answers become a list under the thumb ---------- */
+@media (max-width: 860px) {
+  .pl-bar { display: flex; gap: 16px; min-height: 44px; margin: 10px 20px 0; font-size: 15px; }
+  .pl-track { flex: 1; height: 8px; }
+  .pl-name, .pl-where:not(:has(span + span)) { display: none; }
+  .pl-main { padding: 20px 20px max(24px, env(safe-area-inset-bottom)); }
+
+  .pl-quiz { grid-template-rows: 1fr auto auto; align-content: stretch; }
+  .pl-q { align-content: center; min-height: 0; padding: 12px 0 24px; font-size: clamp(25px, 7vw, 32px); }
+  .pl-quiz .pl-choices { margin-top: 0; }
+  .pl-quiz .pl-foot { margin-top: 10px; }
+
+  .pl-scale { grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 0; }
+  .pl .pl-scale .pl-pick { --d: 26px; display: flex; gap: 16px; min-height: 58px; padding: 10px 20px; border: 2px solid var(--ink); border-radius: 20px; background: #fff; font-size: 17.5px; text-align: left; transition: background-color .15s, opacity .2s; }
+  .pl .pl-scale .pl-pick:focus-visible { border-radius: 20px; }
+  .pl .pl-scale .pl-pick[aria-pressed="true"] { background: var(--lime); }
+  .pl-scale i { flex: none; box-shadow: none; }
+  .pl-scale .pl-pick:hover i { background: #fff; }
+  .pl-scale [aria-pressed="true"]:is(*, :hover) i { background: var(--ink); box-shadow: inset 0 0 0 5px #fff; transform: none; }
+
+  .pl-scene { padding-top: 28px; }
+  .pl-text { margin: 14px 0 26px; font-size: 19.5px; }
+  .pl-choice { flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px 20px; border-radius: 20px; font-size: 17.5px; }
+  .pl .pl-choice:focus-visible { border-radius: 20px; }
+
+  .pl-ask { padding: 28px 24px 24px; border-radius: 30px; }
+}

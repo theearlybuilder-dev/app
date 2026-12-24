@@ -79,9 +79,9 @@
           currency: order.currency,
           name: 'The Early Builder',
           description: order.label,
-          image: '/logo.png',
+          image: '/icon.png',
           prefill: { name: profile.name, email: profile.email },
-          theme: { color: '#6250d6' },
+          theme: { color: '#043a45' },
           modal: {
             ondismiss: function () { onDismiss(); },
           },

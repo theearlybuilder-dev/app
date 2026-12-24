@@ -6963,12 +6963,13 @@ function buildLocalVerdict(career, tones, log = [], timing = null) {
 //   strict  → grace ±15m,  max −10 late, max +5 early  (cap hits ~2h 30m late)
 //   normal  → grace ±20m,  max −6  late, max +3 early  (cap hits ~2h 30m late)
 //   elastic → grace ±45m,  max −3  late, max +2 early  (cap hits ~4h late)
+const TIME_RULES = {
+  strict: { grace: 15, latePer: 15, lateMax: 10, earlyPer: 25, earlyMax: 5 },
+  normal: { grace: 20, latePer: 22, lateMax: 6, earlyPer: 30, earlyMax: 3 },
+  elastic: { grace: 45, latePer: 60, lateMax: 3, earlyPer: 60, earlyMax: 2 },
+};
 function timeAdjustment(drift, tolerance) {
-  const cfg = tolerance === "strict"
-    ? { grace: 15, latePer: 15, lateMax: 10, earlyPer: 25, earlyMax: 5 }
-    : tolerance === "elastic"
-      ? { grace: 45, latePer: 60, lateMax: 3, earlyPer: 60, earlyMax: 2 }
-      : { grace: 20, latePer: 22, lateMax: 6, earlyPer: 30, earlyMax: 3 };
+  const cfg = TIME_RULES[tolerance] || TIME_RULES.normal;
   if (drift > cfg.grace) return -Math.min(cfg.lateMax, Math.round((drift - cfg.grace) / cfg.latePer));
   if (drift < -cfg.grace) return Math.min(cfg.earlyMax, Math.round((-drift - cfg.grace) / cfg.earlyPer));
   return 0;
@@ -8053,7 +8054,6 @@ function loadReport(email) {
 const state = {
   screen: store.get("cc_screen", "landing"),
   user: _initUser,
-  dark: store.get("cc_dark_v2", true),
   quizAnswers: store.get(dataKey("quizAnswers", _initEmail), {}),
   completedSims: store.get(dataKey("sims", _initEmail), []),
   report: loadReport(_initEmail),
@@ -8079,8 +8079,7 @@ const state = {
   authSent: null,             // { kind: "verify" | "reset", email, again, error } once a link is on its way
   careerFilter: "All",
   currentCareer: null,
-  sim: { log: [], current: null, history: [], loading: false, error: null },
-  simNote: false,
+  sim: null,
   palette: false,
   lastVerdict: null,
   reportLoading: false,
@@ -8128,7 +8127,6 @@ if (_initEmail) {
 function persist() {
   store.set("cc_screen", state.screen);
   store.set("cc_user", state.user);
-  store.set("cc_dark_v2", state.dark);
   const email = state.user?.email || null;
   store.set(dataKey("quizAnswers", email), state.quizAnswers);
   store.set(dataKey("sims", email), state.completedSims);
@@ -8342,10 +8340,6 @@ function showNote(msg) {
   }, 3200);
 }
 
-function applyTheme() {
-  document.documentElement.setAttribute("data-theme", state.dark ? "dark" : "light");
-}
-
 // ============================================================
 // LLM
 // ============================================================
@@ -8395,10 +8389,6 @@ async function askGemini(prompt, system, timeoutMs = 20000) {
 // ============================================================
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-function spinner(label) {
-  return `<div class="spinner"><span class="spinner-dot"></span>${esc(label)}</div>`;
-}
-
 function profileText() {
   const parts = [];
   for (const q of QUIZZES) {
@@ -8435,89 +8425,6 @@ function fullProfileText() {
   return parts.join("\n\n") + (sims ? `\n\n## Career Sims\n${sims}` : "");
 }
 
-// ============================================================
-// TOP NAV
-// ============================================================
-// The sim keeps the left sidebar instead of the top bar. The dashboard and its
-// tabs (DESK_SCREENS) bring their own shell from dashboard.js.
-const SIDEBAR_SCREENS = new Set(["sim", "sim-feedback"]);
-
-function renderNav() {
-  const u = state.user;
-  // On sidebar screens the left rail carries all chrome — no top bar.
-  if (u && SIDEBAR_SCREENS.has(state.screen)) return "";
-
-  const initial = u ? esc((u.name || u.email)[0].toUpperCase()) : "";
-  const shortName = u ? esc(u.name?.split(" ")[0] || u.email.split("@")[0]) : "";
-  return `
-    <div class="nav">
-      <div class="nav-inner">
-        <button class="logo" data-action="home">
-          <img class="logo-mark" src="logo.png" alt="" />
-          <span class="logo-text">The Early Builder</span>
-        </button>
-        <div class="nav-actions">
-          ${u ? `
-            <button class="cmdk-trigger" data-action="open-palette" aria-label="Open command menu">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-              <span class="cmdk-trigger-label">Search</span>
-              <kbd class="cmdk-kbd">⌘K</kbd>
-            </button>
-            <div class="user-chip" title="${esc(u.email)}">
-              <span class="user-avatar">${initial}</span>
-              <span>${shortName}</span>
-            </div>
-            <button class="btn btn-ghost btn-sm" data-action="logout">Sign out</button>
-          ` : (state.screen !== "login" ? `
-            <button class="nav-link" data-action="go" data-screen="login" data-mode="signin">Sign in</button>
-            <button class="btn btn-primary btn-sm" data-action="go" data-screen="login">Get started</button>
-          ` : "")}
-          <button class="theme-toggle" data-action="toggle-theme" aria-label="Toggle theme">
-            <span class="theme-toggle-thumb">${state.dark ? "☾" : "☀"}</span>
-          </button>
-        </div>
-      </div>
-    </div>
-  `;
-}
-
-// ── Left sidebar (authed hub screens) ────────────────────────────
-function renderSidebar() {
-  const u = state.user;
-  const initial = u ? esc((u.name || u.email)[0].toUpperCase()) : "";
-  const shortName = u ? esc(u.name?.split(" ")[0] || u.email.split("@")[0]) : "";
-  const nav = DB_TABS.map(t => `<button class="side-item" data-action="go" data-screen="${t.screen}">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${t.icon}</svg>${t.label}
-    </button>`).join("");
-
-  return `
-    <aside class="sidebar">
-      <button class="side-logo" data-action="home">
-        <img class="logo-mark" src="logo.png" alt="" />
-        <span class="logo-text">The Early Builder</span>
-      </button>
-      <button class="side-cmdk" data-action="open-palette">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-        <span>Search or jump…</span>
-        <kbd class="cmdk-kbd">⌘K</kbd>
-      </button>
-      <nav class="side-nav">${nav}</nav>
-      <div class="side-foot">
-        <div class="user-chip side-user" title="${esc(u?.email || "")}">
-          <span class="user-avatar">${initial}</span>
-          <span>${shortName}</span>
-        </div>
-        <div class="side-foot-row">
-          <button class="theme-toggle" data-action="toggle-theme" aria-label="Toggle theme">
-            <span class="theme-toggle-thumb">${state.dark ? "☾" : "☀"}</span>
-          </button>
-          <button class="side-signout" data-action="logout">Sign out</button>
-        </div>
-      </div>
-    </aside>
-  `;
-}
-
 // ── Command palette (⌘K) ─────────────────────────────────────────
 function paletteCommands() {
   const cmds = [];
@@ -8530,9 +8437,8 @@ function paletteCommands() {
     cmds.push({ label: q.title, hint: done ? "Assessment, done" : "Assessment", action: "go", screen: (done ? "quiz-result:" : "quiz:") + q.key, kw: "assessment test " + q.key });
   });
   CAREERS.filter(c => SIM_READY.has(c.id)).forEach(c => {
-    cmds.push({ label: "Live a day: " + c.label, hint: c.subgroup || c.group, action: "start-sim", careerId: c.id, kw: "live day " + (c.subgroup || c.group).toLowerCase() });
+    cmds.push({ label: "Live a day: " + c.label, hint: c.subgroup || c.group, action: "open-career", careerId: c.id, kw: "live day " + (c.subgroup || c.group).toLowerCase() });
   });
-  if (!DESK_SCREENS.has(state.screen)) cmds.push({ label: (state.dark ? "Switch to light theme" : "Switch to dark theme"), hint: "Action", action: "toggle-theme", kw: "appearance mode" });
   cmds.push({ label: "Sign out", hint: "Action", action: "logout", kw: "log out" });
   return cmds;
 }
@@ -8611,6 +8517,7 @@ function closePalette() { if (state.palette) { state.palette = false; render(tru
 // renderLanding() / mountLanding() / unmountLanding() live in landing.js.
 // The dashboard, its tabs and onboarding live in dashboard.js.
 // Sign up, sign in and "check your inbox" live in auth.js.
+// Assessments and simulated days live in play.js.
 
 // ============================================================
 // TOP-MATCH SIM SUGGESTIONS
@@ -8710,52 +8617,8 @@ function getNextCareerSuggestions(currentLabel, verdict, count = 2) {
 }
 
 // ============================================================
-// QUIZ RUNNER
+// QUIZ RESULTS
 // ============================================================
-function renderQuiz() {
-  const quiz = QUIZZES.find(q => q.key === state.currentQuiz);
-  if (!quiz) { state.screen = "dashboard"; return renderDashboard(); }
-  const answers = state.quizAnswers[quiz.key] || {};
-  const idx = state.currentQuizIdx;
-  const item = quiz.items[idx];
-  const progress = (idx / quiz.items.length) * 100;
-  const answeredCount = Object.keys(answers).length;
-
-  return `
-    ${renderNav()}
-    <div class="container" style="max-width:620px">
-      <div class="rise">
-        <button class="back-link" data-action="go" data-screen="dashboard">← BACK TO DASHBOARD</button>
-        <div class="kicker">${esc(quiz.title.toUpperCase())} · ${idx + 1} / ${quiz.items.length}</div>
-        <div class="progress"><div class="progress-bar" style="width:${progress}%"></div></div>
-
-        <div class="card mt-lg mb-lg" style="padding:28px;">
-          <div class="quiz-question">${esc(item.q)}</div>
-          ${quiz.binary
-            ? `<div class="stack-sm">${item.opts.map((o, i) => `
-                <button class="quiz-option" data-action="quiz-answer" data-value="${esc(o.tag)}">
-                  <span><span class="quiz-option-key">${String.fromCharCode(65 + i)}</span> &nbsp; ${esc(o.label)}</span>
-                </button>
-              `).join("")}</div>`
-            : `<div class="stack-sm">${quiz.scale.map((label, val) => `
-                <button class="quiz-option" data-action="quiz-answer" data-value="${val}">
-                  <span>${esc(label)}</span>
-                  <span class="mono" style="font-size:11px;color:var(--faint);">${val + 1}</span>
-                </button>
-              `).join("")}</div>`}
-        </div>
-
-        <div class="quiz-nav">
-          <button class="btn btn-ghost btn-sm" data-action="quiz-nav" data-dir="prev" ${idx === 0 ? "disabled" : ""}>← Previous</button>
-          <div class="text-sub" style="font-size:12px;">${answeredCount} / ${quiz.items.length} answered</div>
-          <button class="btn btn-ghost btn-sm" data-action="quiz-nav" data-dir="next"
-            ${idx === quiz.items.length - 1 || answers[idx] === undefined ? "disabled" : ""}>Next →</button>
-        </div>
-      </div>
-    </div>
-  `;
-}
-
 // Score a single quiz in isolation (like scoreDimensions but for one quiz only)
 function scoreSingleQuiz(key) {
   const dims = {};
@@ -8803,228 +8666,6 @@ function quizTakeawayFor(key, sortedDims) {
 }
 
 // ============================================================
-// SIMULATOR
-// ============================================================
-function renderSim() {
-  const career = state.currentCareer;
-  if (!career) { state.screen = "careers"; return renderCareers(); }
-  const s = state.sim;
-
-  const branching = isBranchingScript(s.script);
-  const scenes = branching
-    ? Object.values(s.script.scenes || {})
-    : (s.script.scenes || []);
-  const totalScenes = scenes.length;
-  const seen = Math.min(s.log.length + (s.current ? 1 : 0), totalScenes);
-  const pct = totalScenes > 1 ? Math.round(((seen - 1) / (totalScenes - 1)) * 100) : 0;
-  const timeNow = s.current ? s.current.time : (s.log.length ? s.log[s.log.length - 1].time : "");
-  const decisionScenes = scenes.filter(sc => sc.choices && sc.choices.length).length;
-  const decisionNum = Math.min(s.pickedTones.length + 1, decisionScenes);
-  const clock = simClockState();
-  const timeStakes = s.current && sceneHasTimeStakes(s.current);
-
-  return `
-    ${renderNav()}
-    <div class="container sim-container">
-      <div class="sim-topbar">
-        <div class="sim-topbar-row">
-          <div>
-            <div class="sim-kicker"><span class="sim-live-dot"></span>NOW SIMULATING</div>
-            <div class="sim-title">${esc(career.label)}</div>
-          </div>
-          <button class="btn btn-ghost btn-sm" data-action="go" data-screen="careers">Quit shift</button>
-        </div>
-        <div class="sim-day">
-          <div class="sim-day-track">
-            <div class="sim-day-fill" style="width:${Math.max(pct, 2)}%"></div>
-            ${scenes.map((_, i) => `<span class="sim-day-dot ${i < seen - 1 ? "past" : i === seen - 1 ? "now" : ""}" style="left:${totalScenes > 1 ? (i / (totalScenes - 1)) * 100 : 0}%"></span>`).join("")}
-          </div>
-          <div class="sim-day-meta">
-            <span class="mono">${esc(clock ? clock.label : timeNow)}</span>
-            ${s.current && s.current.choices.length ? `<span class="mono">DECISION ${decisionNum} OF ${decisionScenes}</span>` : `<span class="mono">${seen >= totalScenes ? "SHIFT ENDING" : "…"}</span>`}
-          </div>
-        </div>
-        ${clock ? `
-          <div class="sim-clock sim-clock-${clock.status}">
-            <div class="sim-clock-main">
-              <span class="sim-clock-label">YOUR CLOCK</span>
-              <span class="sim-clock-time mono">${esc(clock.label)}</span>
-            </div>
-            <div class="sim-clock-drift">
-              ${clock.status === "on"
-                ? `<span class="sim-clock-pill on">On schedule</span>`
-                : clock.status === "behind"
-                  ? `<span class="sim-clock-pill behind">${formatDur(clock.drift)} behind</span>`
-                  : `<span class="sim-clock-pill ahead">${formatDur(clock.drift)} banked</span>`}
-              <span class="sim-clock-sched mono">scheduled ${esc(formatClock(clock.scheduled))}</span>
-            </div>
-          </div>
-        ` : ""}
-        ${(() => {
-          const tol = timeToleranceCopy(career.timeTolerance);
-          const grace = career.timeTolerance === "strict" ? 15 : career.timeTolerance === "elastic" ? 45 : 20;
-          return `
-            <div class="mono" style="margin-top:10px;font-size:10.5px;letter-spacing:.12em;color:var(--faint);text-transform:uppercase;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <span style="color:${tol.accent};font-weight:700;">${tol.badge}</span>
-              <span style="color:var(--sub);text-transform:none;letter-spacing:.02em;font-family:var(--font-sans);">Off-schedule = <strong style="color:var(--ink);">more than ${grace} minutes</strong> past the end. Below that is normal — nobody hits a schedule exactly.</span>
-            </div>
-          `;
-        })()}
-      </div>
-
-      ${s.script.intro && s.log.length === 0 ? `
-        <div class="sim-brief rise">
-          <div class="sim-brief-label">YOUR BRIEF</div>
-          <div class="sim-brief-text">${esc(s.script.intro)}</div>
-        </div>
-      ` : ""}
-
-      <div class="sim-log">
-        ${s.log.map(e => `
-          <div class="sim-entry past rise">
-            <span class="sim-node"></span>
-            <div class="sim-time">${esc(e.actualTime || e.time)}</div>
-            <div class="sim-scene">${esc(e.scene)}</div>
-            ${e.choice ? `<div class="sim-choice-past">
-              <span class="sim-choice-past-tag">YOUR MOVE</span>${esc(e.choice)}
-              ${typeof e.mins === "number" && typeof e.par === "number" && e.mins !== e.par
-                ? `<span class="sim-choice-past-cost ${e.mins > e.par ? "slow" : "fast"} mono">${e.mins > e.par ? "+" : "−"}${formatDur(e.mins - e.par)}</span>`
-                : ""}
-            </div>` : ""}
-          </div>
-        `).join("")}
-
-        ${s.current ? `
-          <div class="sim-entry now rise">
-            <span class="sim-node live"></span>
-            <div class="sim-now-card">
-              <div class="sim-now-head">
-                <span class="sim-time-chip mono">${esc(clock ? clock.label : s.current.time)}</span>
-                ${s.current.stat ? `<span class="sim-stat-chip mono">${esc(resolveStat(s.current, s).label)}</span>` : ""}
-              </div>
-              <div class="sim-scene current">${esc(resolveSceneText(s.current, s))}</div>
-              ${s.current.choices.length ? `
-                <div class="sim-choices">
-                  <div class="sim-choices-label">What do you do?${timeStakes ? `<span class="sim-choices-hint">times are what each one costs your day</span>` : ""}</div>
-                  ${s.current.choices.map((c, i) => {
-                    const m = timeStakes ? choiceMins(s.current, c, i) : null;
-                    return `
-                    <button class="sim-choice" data-action="sim-choose" data-idx="${i}">
-                      <span class="sim-choice-key mono">${String.fromCharCode(65 + i)}</span>
-                      <span class="sim-choice-text">${esc(choiceText(c))}</span>
-                      ${m !== null ? `<span class="sim-choice-cost mono">${m === 0 ? "no time" : formatDur(m)}</span>` : ""}
-                    </button>`;
-                  }).join("")}
-                  ${s.log.length > 0 ? `
-                    <button class="btn btn-ghost btn-sm sim-back-btn" data-action="sim-back" style="margin-top:12px;">← Back to previous</button>
-                  ` : ""}
-                </div>
-              ` : ""}
-            </div>
-          </div>
-        ` : ""}
-
-        ${s.loading ? `<div class="sim-entry loading"><span class="sim-node"></span>${spinner(s.log.length === 0 ? "clocking you in…" : "what happens next…")}</div>` : ""}
-        ${s.error ? `<div class="text-red" style="font-size:13.5px;">${esc(s.error)} <button data-action="sim-retry" style="color:var(--brand);background:none;border:none;cursor:pointer;font-size:13.5px;text-decoration:underline;">retry</button></div>` : ""}
-      </div>
-    </div>
-    ${state.simNote ? renderTimeNote() : ""}
-  `;
-}
-
-// One-time explainer for the day clock. Shown when a shift starts, dismissable
-// for good via the checkbox (stored outside the per-account namespace — it's a
-// UI preference, not progress). The per-career penalty block is ALWAYS refreshed
-// here so a returning user who dismissed the general note earlier still sees
-// today's tolerance if we choose to re-surface the modal for them.
-function renderTimeNote() {
-  const career = state.currentCareer || {};
-  const tol = timeToleranceCopy(career.timeTolerance);
-  return `
-    <div class="modal-backdrop" data-action="close-time-note">
-      <div class="modal time-note" role="dialog" aria-modal="true" aria-labelledby="time-note-title">
-        <div class="time-note-kicker mono">BEFORE YOU CLOCK IN</div>
-        <h3 id="time-note-title">The clock is running.</h3>
-        <p>Some options show how long they take — <span class="time-note-chip mono">25m</span>, <span class="time-note-chip mono">1h 30m</span>. That's real time out of your day, and the simulation runs on it.</p>
-        <p>Go thorough and you'll fall behind. Move fast and you bank time, but you might miss something. Neither is automatically right — <strong>the point is what you choose to spend it on.</strong></p>
-        <div style="margin:18px 0 6px;padding:14px 16px;background:var(--bg-alt);border-left:3px solid ${tol.accent};border-radius:8px;">
-          <div class="mono" style="font-size:10.5px;letter-spacing:.14em;color:${tol.accent};margin-bottom:6px;font-weight:700;">FOR ${esc((career.label || "THIS CAREER").toUpperCase())} · ${tol.badge}</div>
-          <div style="font-size:14px;line-height:1.55;color:var(--ink);">${tol.body}</div>
-        </div>
-        <p class="time-note-sub">Your clock sits at the top of the shift, next to how far ahead or behind schedule you are.</p>
-        <label class="time-note-check">
-          <input type="checkbox" id="time-note-hide" />
-          <span>Don't show this again</span>
-        </label>
-        <button class="btn btn-primary" data-action="close-time-note">Start the shift</button>
-      </div>
-    </div>
-  `;
-}
-
-// Per-career copy for the time-tolerance block. Numbers here are the actual
-// thresholds used inside `timeAdjustment` — keep them in sync when tuning.
-function timeToleranceCopy(tolerance) {
-  if (tolerance === "strict") return {
-    badge: "STRICT CLOCK",
-    accent: "var(--red)",
-    body: `The day has a hard end. If you finish <strong>more than 15 minutes</strong> past when the shift is supposed to end, your score starts to drop — up to <strong>−10 points</strong> for a badly blown day (about 2h 30m past the end). Being genuinely ahead of schedule helps up to <strong>+5</strong>. In this career, running long <em>is</em> a call — and a costly one.`,
-  };
-  if (tolerance === "elastic") return {
-    badge: "ELASTIC CLOCK",
-    accent: "var(--green)",
-    body: `This job runs long by nature — the work <em>is</em> taking your time. Only a real overrun (<strong>more than 45 minutes</strong> past the end) starts to cost you, and even then only lightly (max <strong>−3</strong>). Rushing isn't rewarded here.`,
-  };
-  return {
-    badge: "NORMAL CLOCK",
-    accent: "var(--amber)",
-    body: `Time is part of the score, but there's room. You'd need to finish <strong>more than 20 minutes</strong> past the end for it to start costing you, up to <strong>−6 points</strong>. Genuinely banking time helps up to <strong>+3</strong>.`,
-  };
-}
-
-// ============================================================
-// SIM FEEDBACK
-// ============================================================
-function renderSimFeedback() {
-  const lv = state.lastVerdict;
-  if (!lv) { state.screen = "dashboard"; return renderDashboard(); }
-  return `
-    ${renderNav()}
-    <div class="container" style="max-width:720px;">
-      <div class="mono" style="font-size:11.5px;color:var(--faint);letter-spacing:.16em;margin-bottom:18px;text-transform:uppercase;text-align:center;">
-        Sim complete · ${esc(lv.career)}
-      </div>
-      <h1 style="font-family:var(--font-sans);font-weight:700;letter-spacing:-0.02em;font-size:clamp(28px,4vw,38px);line-height:1.15;text-align:center;margin:0 0 10px;">
-        Before the verdict — how was the sim?
-      </h1>
-      <p style="text-align:center;color:var(--sub);font-size:15px;line-height:1.55;margin:0 auto 24px;max-width:520px;">
-        Quick rating + an optional note. We read every one — it's how the sims get better.
-      </p>
-
-      <div class="card mb-lg" style="padding:12px;">
-        <iframe
-          id="JotFormIFrame-263410236677054"
-          title="Sim feedback"
-          allowtransparency="true"
-          allow="geolocation; microphone; camera; fullscreen; payment"
-          src="https://form.jotform.com/263410236677054"
-          frameborder="0"
-          style="width:100%;height:620px;border:none;border-radius:10px;background:transparent;display:block;"
-          scrolling="auto"
-        ></iframe>
-      </div>
-
-      <div class="row" style="justify-content:center;padding-top:16px;">
-        <button class="btn btn-primary" data-action="go" data-screen="verdict">Continue to verdict →</button>
-      </div>
-      <p style="text-align:center;color:var(--faint);font-size:12.5px;margin-top:14px;">
-        Didn't fill it in? That's fine — hit continue.
-      </p>
-    </div>
-  `;
-}
-
-// ============================================================
 // REPORT
 // ============================================================
 
@@ -9055,87 +8696,36 @@ function buildCompass(dims) {
 // ============================================================
 // ROUTER
 // ============================================================
-function renderAppFooter() {
-  const signedIn = !!state.user;
-  const assessmentsLink = signedIn
-    ? `<a data-action="go" data-screen="dashboard">Assessments</a>`
-    : `<a data-action="landing-scroll" data-target="tests">Assessments</a>`;
-  const simsLink = signedIn
-    ? `<a data-action="go" data-screen="careers">Career simulations</a>`
-    : `<a data-action="landing-scroll" data-target="careers">Career simulations</a>`;
-  const reportLink = signedIn
-    ? `<a data-action="go" data-screen="${state.report ? "report" : "dashboard"}">Compass report</a>`
-    : `<a data-action="landing-scroll" data-target="compass">Compass report</a>`;
-  return `
-    <footer class="saas-footer gutter">
-      <div class="saas-footer-grid">
-        <div>
-          <div class="saas-footer-brand"><img class="logo-mark" src="logo.png" alt="" style="width:32px;height:32px;" /> The Early Builder</div>
-          <div class="saas-footer-tag">The honest career compass for students who haven't figured it out yet — which is all of them.</div>
-        </div>
-        <div class="saas-footer-col">
-          <div class="saas-footer-col-title">Product</div>
-          ${assessmentsLink}
-          ${simsLink}
-          ${reportLink}
-        </div>
-        <div class="saas-footer-col">
-          <div class="saas-footer-col-title">Company</div>
-          <a data-action="landing-scroll" data-target="how">How it works</a>
-          <a data-action="mailto-team">Contact</a>
-          <a data-action="suggest-career">Suggest a career</a>
-        </div>
-        <div class="saas-footer-col">
-          <div class="saas-footer-col-title">Legal</div>
-          <a data-action="go" data-screen="privacy">Privacy</a>
-          <a data-action="go" data-screen="terms">Terms</a>
-          <a data-action="go" data-screen="refunds">Refunds</a>
-          <a data-action="go" data-screen="disclaimer">Disclaimer</a>
-        </div>
-      </div>
-      <div class="saas-footer-bottom">
-        <div>© 2026 The Early Builder · Built for students, not recruiters.</div>
-      </div>
-    </footer>
-  `;
-}
-
 let _lastHTML = null; // last full HTML written to #app, to skip no-op redraws
 function render(preserveScroll = false) {
-  applyTheme();
   const scrollY = window.scrollY;
   const app = document.getElementById("app");
   let html;
-  let includeFooter = true;
   // Guard: authed-only screens must not render without a valid session.
-  const AUTHED_ONLY = ["dashboard", "quiz", "quiz-result", "careers", "sim", "sim-feedback", "verdict", "report", "compare", "checkout", "welcome"];
+  const AUTHED_ONLY = ["dashboard", "quiz", "quiz-result", "careers", "sim", "verdict", "report", "compare", "checkout", "welcome"];
   if (!state.user && AUTHED_ONLY.includes(state.screen)) { state.screen = "login"; }
-  if (state.screen === "landing") { html = renderLanding(); includeFooter = false; }
-  else if (state.screen === "login") { html = renderLogin(); includeFooter = false; }
-  else if (state.screen === "welcome") { html = renderWelcome(); includeFooter = false; }
+  if (state.screen === "landing") html = renderLanding();
+  else if (state.screen === "login") html = renderLogin();
+  else if (state.screen === "welcome") html = renderWelcome();
   else if (state.screen === "dashboard") html = renderDashboard();
   else if (state.screen === "quiz") html = renderQuiz();
   else if (state.screen === "quiz-result") html = renderQuizResult();
   else if (state.screen === "careers") html = renderCareers();
   else if (state.screen === "sim") html = renderSim();
-  else if (state.screen === "sim-feedback") html = renderSimFeedback();
   else if (state.screen === "verdict") html = renderVerdict();
   else if (state.screen === "report") html = renderReport();
   else if (state.screen === "checkout") html = renderCheckout();
   else if (state.screen === "compare") html = renderCompare();
-  else if (Object.hasOwn(LEGAL, state.screen)) { html = renderLegal(state.screen); includeFooter = false; }
-  else { state.screen = "landing"; html = renderLanding(); includeFooter = false; }
+  else if (Object.hasOwn(LEGAL, state.screen)) html = renderLegal(state.screen);
+  else { state.screen = "landing"; html = renderLanding(); }
 
-  // Chrome: the paper panel on the dashboard and its tabs, the left sidebar on
-  // the sim, a slim top bar elsewhere. Read after rendering, because a screen
-  // with nothing to show can hand over to another one.
+  // The dashboard and its tabs share a shell. Everything else brings its own.
+  // Read after rendering, because a screen with nothing to show can hand over to
+  // another one.
   const onDesk = !!state.user && DESK_SCREENS.has(state.screen);
-  const useSidebar = !!state.user && SIDEBAR_SCREENS.has(state.screen);
   if (onDesk) html = renderDesk(html);
-  else if (includeFooter) html += renderAppFooter();
-  document.body.dataset.chrome = onDesk || state.screen === "welcome" ? "desk" : useSidebar ? "sidebar" : "topbar";
+  document.body.dataset.chrome = onDesk || PLAY_SCREENS.has(state.screen) || state.screen === "welcome" ? "desk" : "";
   document.body.dataset.screen = state.screen;
-  if (useSidebar) html = renderSidebar() + `<div class="app-main">${html}</div>`;
   if (state.palette) html += renderCommandPalette();
 
   // Skip the rebuild entirely when nothing changed — this is what removes the
@@ -9146,34 +8736,11 @@ function render(preserveScroll = false) {
   app.innerHTML = html;
   if (state.screen === "landing") mountLanding();
   mountDesk();
+  mountPlay();
   mountLogin();
   mountLegal();
   window.scrollTo({ top: preserveScroll ? scrollY : 0, behavior: "instant" });
   if (state.palette) mountPalette();
-  persist();
-}
-
-function softRender() {
-  applyTheme();
-  const app = document.getElementById("app");
-  let html;
-  if (state.screen === "sim") html = renderSim();
-  else if (state.screen === "quiz") html = renderQuiz();
-  else return render();
-  const scrollY = window.scrollY;
-  _lastHTML = null; // softRender wrote the DOM directly; force next render() to run
-  app.innerHTML = html;
-  window.scrollTo({ top: scrollY });
-  // On sim, follow the latest scene into view so the reader isn't stuck
-  // looking at earlier entries when new content appears below. Prefer the
-  // "now" scene; fall back to the loading spinner while it fetches.
-  if (state.screen === "sim") {
-    requestAnimationFrame(() => {
-      const target = document.querySelector(".sim-entry.now")
-                  || document.querySelector(".sim-entry.loading");
-      if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-  }
   persist();
 }
 
@@ -9541,7 +9108,7 @@ const SIM_TIER_N = { sims_3: 3, sims_4: 4, sims_5: 5, sims_6: 6 };
 async function loadPricing() {
   try {
     const r = await fetch('/api/pricing');
-    if (r.ok) { state.pricing = await r.json(); softRender(); }
+    if (r.ok) { state.pricing = await r.json(); render(true); }
   } catch (e) {}
 }
 
@@ -9834,7 +9401,7 @@ function renderCheckout() {
 
 loadPricing();
 
-async function startSim(career) {
+function startSim(career) {
   // Paywall gate: first sim is free, the rest must be owned.
   if (!simPlayable(career.id)) { openSimBuy(career); return; }
   state.currentCareer = career;
@@ -9857,19 +9424,13 @@ async function startSim(career) {
     peakDrift: 0,      // worst point of the day — the verdict reads this
     endOfDayDrift: null, // drift snapshot taken when the working day closes
     endOfDayAt: null,    // clock reading at that moment
-    loading: true,
-    error: null,
+    ended: false,        // true on the closing scene, once the result is saved
   };
-  state.simNote = !store.get("cc_simTimeNoteHidden", false);
-  render();
-  // brief "clocking in" pause for feel
-  await new Promise((r) => setTimeout(r, 700));
   state.sim.current = getScene(script, startKey, state.sim.seed, state.sim);
-  state.sim.loading = false;
   render();
 }
 
-async function simChoose(choice) {
+function simChoose(choice) {
   const s = state.sim;
   const cur = s.current;
   if (!cur) return;
@@ -9936,16 +9497,12 @@ async function simChoose(choice) {
   } else {
     s.sceneKey = s.sceneKey + 1;
   }
-  s.loading = true;
-  softRender();
-
-  await new Promise((r) => setTimeout(r, 700));
   const next = getScene(s.script, s.sceneKey, s.seed, s);
 
   if (!next) {
     // no more scenes — finish
-    s.loading = false;
-    await finishSim();
+    finishSim();
+    go("verdict");
     return;
   }
 
@@ -9969,21 +9526,20 @@ async function simChoose(choice) {
       time: next.time, scene: resolveSceneText(next, s), choice: null, stat: resolveStat(next, s), key: s.sceneKey,
       actualTime: parseClock(next.time) != null ? formatClock(parseClock(next.time) + s.drift) : next.time,
     });
-    s.loading = false;
-    softRender();
-    await new Promise((r) => setTimeout(r, 4500));
-    await finishSim();
+    // Save the result now, then leave the ending up for as long as they want it.
+    s.ended = true;
+    finishSim();
+    render();
     return;
   }
 
   s.current = next;
-  s.loading = false;
-  softRender();
+  render();
 }
 
 function simBack() {
   const s = state.sim;
-  if (!s || s.loading || s.log.length === 0) return;
+  if (!s || s.ended || s.log.length === 0) return;
   const last = s.log.pop();
   if (last && last.choice != null) s.pickedTones.pop();
   // Rewind the clock to exactly where it stood before that pick.
@@ -10012,11 +9568,10 @@ function simBack() {
     s.sceneKey = s.log.length;
   }
   s.current = getScene(s.script, s.sceneKey, s.seed, s);
-  s.error = null;
-  softRender();
+  render();
 }
 
-async function finishSim() {
+function finishSim() {
   const s = state.sim;
   // The drift that matters is the one you ended the working day on — if the
   // script rolled over into a second day, that reset banked the real number.
@@ -10050,15 +9605,13 @@ async function finishSim() {
   } catch (e) {}
   // The report reads simInsights, so a new sim makes it stale
   state.report = null;
-  state.screen = "sim-feedback";
   advanceOnboarding();
-  render();
   // Write to localStorage FIRST so the sim survives even if the user isn't
   // signed in, or the cloud write blips. Without this the sim only lives in
   // memory until reload — which is how completed sims were "going away."
   persist();
   // Bypass the 1.5s debounce — losing a completed sim because the user
-  // closes the verdict screen too fast is the exact bug we're fixing.
+  // closes the tab too fast is the exact bug we're fixing.
   flushCloudSync();
 }
 
@@ -10217,7 +9770,6 @@ document.addEventListener("click", (e) => {
     clearSession();
     go("landing");
   }
-  else if (action === "toggle-theme") { state.dark = !state.dark; render(true); }
   else if (action === "scroll") { document.getElementById(btn.dataset.target)?.scrollIntoView({ behavior: "smooth" }); }
   else if (action === "landing-scroll") {
     const target = btn.dataset.target;
@@ -10300,7 +9852,7 @@ document.addEventListener("click", (e) => {
   else if (action === "auth-resend") { auResend(btn); }
   else if (action === "auth-restart") { auRestart(); }
   else if (action === "toggle-pw") { auTogglePassword(btn); }
-  else if (action === "quiz-answer") { quizAnswer(btn.dataset.value); }
+  else if (action === "quiz-answer") { plPick(btn, () => quizAnswer(btn.dataset.value)); }
   else if (action === "retake-quiz") {
     const key = btn.dataset.key;
     state.quizAnswers = { ...state.quizAnswers, [key]: {} };
@@ -10320,7 +9872,10 @@ document.addEventListener("click", (e) => {
     if (dir === "next" && state.currentQuizIdx < quiz.items.length - 1) state.currentQuizIdx++;
     render();
   }
-  else if (action === "open-career") { dbOpenPeek(btn.dataset.careerId); }
+  else if (action === "open-career") {
+    if (btn.dataset.fromPalette) go("careers"); // the card opens over the Careers tab
+    dbOpenPeek(btn.dataset.careerId);
+  }
   else if (action === "open-verdict") {
     const day = state.completedSims.find(x => x.career === btn.dataset.career);
     if (day) { state.lastVerdict = { career: day.career, verdict: day.verdict }; go("verdict"); }
@@ -10330,20 +9885,11 @@ document.addEventListener("click", (e) => {
     if (career) startSim(career);
   }
   else if (action === "sim-choose") {
-    const idx = Number(btn.dataset.idx);
-    simChoose(state.sim.current.choices[idx]);
-  }
-  else if (action === "close-time-note") {
-    // The backdrop carries the same action so clicking outside dismisses — but
-    // clicks *inside* the dialog bubble up to it, so only treat a hit on the
-    // backdrop itself as an outside click.
-    if (btn.classList.contains("modal-backdrop") && e.target !== btn) return;
-    if (document.getElementById("time-note-hide")?.checked) store.set("cc_simTimeNoteHidden", true);
-    state.simNote = false;
-    softRender();
+    const choice = state.sim.current.choices[Number(btn.dataset.idx)];
+    plPick(btn, () => simChoose(choice));
   }
   else if (action === "sim-back") { simBack(); }
-  else if (action === "sim-retry") { startSim(state.currentCareer); }
+  else if (action === "sim-leave") { plLeaveDay(); }
   else if (action === "buy-report") { openReportBuy(); }
   else if (action === "buy-sims") { openSimBuy(null); }
   else if (action === "checkout-report-only") {
@@ -10426,28 +9972,12 @@ document.addEventListener("keydown", (e) => {
     return;
   }
 
-  if (e.key === "Escape" && state.simNote) {
-    if (document.getElementById("time-note-hide")?.checked) store.set("cc_simTimeNoteHidden", true);
-    state.simNote = false;
-    softRender();
-    return;
-  }
-
+  // 1 to 5 or A to E picks an answer. Plain keys only, so ⌘C still copies.
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "");
-  // Keyboard-first option selection on quiz + sim screens.
-  if (!typing && state.screen === "quiz") {
-    const opts = [...document.querySelectorAll(".quiz-option")];
-    let i = -1;
-    if (/^[1-9]$/.test(e.key)) i = Number(e.key) - 1;
-    else if (/^[a-eA-E]$/.test(e.key)) i = e.key.toLowerCase().charCodeAt(0) - 97;
-    if (i >= 0 && opts[i]) { e.preventDefault(); opts[i].click(); return; }
-  }
-  if (!typing && state.screen === "sim") {
-    const choices = [...document.querySelectorAll(".sim-choice")];
-    if (/^[a-eA-E]$/.test(e.key)) {
-      const i = e.key.toLowerCase().charCodeAt(0) - 97;
-      if (choices[i]) { e.preventDefault(); choices[i].click(); return; }
-    }
+  if (!typing && !e.metaKey && !e.ctrlKey && !e.altKey && !document.querySelector("dialog[open]")) {
+    const i = /^[1-5]$/.test(e.key) ? Number(e.key) - 1 : /^[a-e]$/i.test(e.key) ? e.key.toLowerCase().charCodeAt(0) - 97 : -1;
+    const pick = document.querySelectorAll(".pl-pick")[i];
+    if (pick) { e.preventDefault(); pick.click(); return; }
   }
 
   if (e.key === "Enter") {

@@ -2,8 +2,8 @@
    DASHBOARD
    Everything a signed-in student sees around the sims and quizzes:
    onboarding, Home, Careers, Results, Compass, plus the verdict and
-   assessment result pages those tabs open. The sim and quiz runners
-   themselves still live in app.js.
+   assessment result pages those tabs open. The sims and quizzes themselves
+   live in play.js.
 
    Loaded after landing.js (shares its art, scallops and buttons) and before
    app.js, whose router calls the render*() functions here and supplies
@@ -11,8 +11,10 @@
    Styles live in dashboard.css, scoped under .db.
    ============================================================ */
 
-// Screens drawn on the paper panel instead of the old sidebar chrome.
+// Screens that share the tabs and footer.
 const DESK_SCREENS = new Set(["dashboard", "careers", "compare", "report", "verdict", "quiz-result", "checkout"]);
+// Screens with nothing around them but a way out (play.js).
+const PLAY_SCREENS = new Set(["quiz", "sim"]);
 
 // Four tabs. The screen ids are the original ones so saved sessions keep working.
 const DB_TABS = [
@@ -41,6 +43,9 @@ const DB_QUIZ = {
   values:     { short: "Values",     coin: "#b4dedd", icon: `<path d="M7.500 5h9L20.500 10 12 19.500 3.500 10z"/><path d="M3.500 10h17"/>` },
   workstyle:  { short: "Work style", coin: "#cdb8ff", icon: `<path d="M4 8h8M18 8h2M4 16h2M12 16h8"/><circle cx="15" cy="8" r="2.500"/><circle cx="9" cy="16" r="2.500"/>` },
 };
+
+// The teal scallops behind every signed-in screen.
+const DB_FIELD = lpScallops("on-teal db-field", [[250,60,210],[620,-60,260],[980,20,190],[1330,-20,250],[-30,330,200],[1480,330,190],[60,880,240],[470,960,210],[860,930,230],[1250,900,220],[1500,700,170]]);
 
 let _dbLast = null;      // last desk screen shown, so entrances play on arrival and never on a redraw
 let _dbDeal = 0;         // which hand of cards Home is showing
@@ -124,7 +129,7 @@ function renderDesk(inner) {
   }).join("");
   return `
   <div class="eb db" data-db="${state.screen}">
-    ${lpScallops("on-teal db-field", [[250,60,210],[620,-60,260],[980,20,190],[1330,-20,250],[-30,330,200],[1480,330,190],[60,880,240],[470,960,210],[860,930,230],[1250,900,220],[1500,700,170]])}
+    ${DB_FIELD}
     <div class="db-frame">
       <header class="db-top">
         <button class="eb-word" data-action="home" aria-label="The Early Builder, home">The Early Builder</button>
@@ -204,10 +209,10 @@ function dbDeck() {
   const mine = world ? ready.filter(id => CAREERS.find(c => c.id === id).group === world.group).sort((a, b) => !!DB_ART[b] - !!DB_ART[a]) : [];
   return [...new Set([...mine, ...DB_MIX, ...ready])].filter(id => ready.includes(id));
 }
-function dbHand() {
-  const deck = dbDeck(), size = 5;
+function dbHand(size = 5) {
+  const deck = dbDeck();
   return Array.from({ length: size }, (_, i) => deck[(_dbDeal * size + i) % deck.length]).map((id, i) => {
-    const c = CAREERS.find(x => x.id === id), k = i - 2;
+    const c = CAREERS.find(x => x.id === id), k = i - (size - 1) / 2;
     return `<li style="--k:${k};--a:${Math.abs(k)};--i:${i}"><button class="eb-pol db-pol" data-action="open-career" data-career-id="${id}">
       ${dbPic(id)}<span class="eb-pol-cap"><span>${esc(c.label)}</span><span>You clock in at ${esc(dbStart(id))}</span></span></button></li>`;
   }).join("");
@@ -357,7 +362,6 @@ function dbOpenPeek(id) {
   if (!root || !c) return;
   root.querySelector(".db-peek")?.remove();
   const day = dbDay(c.label), playable = simPlayable(c.id), free = !state.completedSims.length;
-  const intro = (loadScript(c).intro || "").replace(/\s*No right answers — just pick how you'd naturally work\.$/, "");
   const start = `data-action="start-sim" data-career-id="${c.id}"`;
   const actions = day
     ? dbBtn("Read your verdict", `data-action="open-verdict" data-career="${esc(c.label)}"`) + dbText(playable ? "Live it again" : "Unlock to live it again", start)
@@ -373,7 +377,8 @@ function dbOpenPeek(id) {
       <div class="db-peek-copy">
         <h2 class="eb-h2" id="db-peek-title">${esc(c.label)}</h2>
         <p class="db-peek-plain">${esc(c.plain)}</p>
-        <div class="db-peek-brief"><b>Your day</b><p>${esc(intro)}</p></div>
+        <div class="db-peek-brief"><b>Your day</b><p>${esc(plBrief(loadScript(c)))}</p></div>
+        ${playable ? `<p class="db-peek-clock">${plClockRule(c)}</p>` : ""}
         <div class="db-actions">${actions}</div>
       </div>
     </div>`;
@@ -413,10 +418,10 @@ function renderCompare() {
   if (!days.length) {
     return `
       <section class="db-page db-wrap db-empty">
-        <div class="db-ghosts" aria-hidden="true"><span></span><span></span><span></span></div>
         <h1 class="eb-h1">No days lived yet</h1>
-        <p class="eb-lede">Live a day in any career and your score lands here, with the reasons behind it.</p>
-        ${dbBtn("Pick your first day", dbGo("careers"))}
+        <p class="eb-lede">Live a day in any career and your score lands here, with the reasons behind it. Try one of these.</p>
+        <ul class="db-fan">${dbHand(3)}</ul>
+        ${dbBtn("See all careers", dbGo("careers"))}
       </section>`;
   }
   const cmp = days.length > 1 ? dbCompare(days) : null;
@@ -687,7 +692,7 @@ function renderWelcome() {
       <div class="db-actions"><button class="db-chip" data-action="onboard-back">Back</button><button class="db-chip" data-action="onboard-pick" data-path="mix">No idea, mix it up</button></div>`;
   return `
   <div class="eb db db-welcome" data-step="${step}">
-    ${lpScallops("on-teal db-field", [[250,60,210],[620,-60,260],[980,20,190],[1330,-20,250],[-30,330,200],[1480,330,190],[60,880,240],[470,960,210],[860,930,230],[1250,900,220],[1500,700,170]])}
+    ${DB_FIELD}
     <div class="db-frame">
       ${lpScallops("on-paper", [[205,185,232],[170,600,212],[470,930,205],[890,985,190],[1235,735,218],[1245,330,190],[985,-35,215],[600,-90,205],[-40,890,180],[1440,960,200]])}
       <header class="db-top"><span class="eb-word">The Early Builder</span><button class="eb-textbtn" data-action="onboard-skip">Skip</button></header>
