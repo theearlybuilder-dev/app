@@ -74,6 +74,9 @@ function lpSceneCard() {
     </div>`;
 }
 
+// One clay piece in a "how it works" row: file, its pixel size, and its height on desktop.
+const lpClay = ([file, w, h, size]) => `<img src="${LP_IMG}${file}.webp" width="${w}" height="${h}" style="--h:${size}" alt="" loading="lazy">`;
+
 function renderLanding() {
   const screen = state.user ? "dashboard" : "login";
   const cta = state.user ? "Open your dashboard" : "Live your first day free";
@@ -161,9 +164,9 @@ function renderLanding() {
           <li><span class="eb-num">1</span><div><h3>Pick a career</h3><p>Anything that sounds interesting. No commitment, and you can try as many as you like.</p></div>
             <div class="eb-step-art eb-stack">${["founder", "doctor", "director", "robot", "law"].map(id => `<img src="${LP_IMG}medal-${id}.webp" width="280" height="280" alt="" loading="lazy">`).join("")}</div></li>
           <li><span class="eb-num">2</span><div><h3>Live a day in it</h3><p>Real decisions against a running clock. It takes about five minutes.</p></div>
-            <div class="eb-step-art eb-times">${["s1", "s4", "s6"].map(k => SIM_SCRIPTS.pilot.scenes[k]).map(s => `<span><b>${s.time}</b>${esc(s.stat.label)}</span>`).join("")}</div></li>
+            <div class="eb-step-art eb-stack eb-clay">${[["step-sun", 362, 360, 122], ["step-clock", 306, 390, 138], ["step-moon", 327, 340, 116]].map(lpClay).join("")}</div></li>
           <li><span class="eb-num">3</span><div><h3>Get one honest verdict</h3><p>A fit score, the reasons behind it, and what the job is actually like.</p></div>
-            <div class="eb-step-art eb-result"><b>88</b><span>Strong fit<small>Film Director</small></span></div></li>
+            <div class="eb-step-art eb-stack eb-clay">${[["medal-director", 280, 280, 112], ["step-gauge", 405, 260, 96], ["step-88", 511, 310, 108]].map(lpClay).join("")}</div></li>
         </ol>
       </div>
     </section>
