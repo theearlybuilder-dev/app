@@ -26,8 +26,6 @@ const LP_FAQ = [
   ["Is this career advice?", "No. It's a mirror, not a magic wand. A whole day squeezed into five minutes leaves things out, so use it to ask better questions and talk to people who do the job."],
 ];
 
-const LP_GROUPS = ["Business & Money", "Tech & Science", "People & Impact", "Creative"];
-
 let _lpPick = null;       // which option the visitor chose in the playable scene
 let _lpIntroDone = false; // the hero entrance plays once per page load
 let _lpCleanup = null;
@@ -91,20 +89,19 @@ function renderLanding() {
 
   return `
   <div class="eb">
-    <div class="eb-dock" data-dock><button class="eb-word" data-action="scroll" data-target="top" aria-label="The Early Builder, back to top">Early Builder</button><nav>${links}</nav>${go}</div>
+    <div class="eb-dock" data-dock><button class="eb-word" data-action="scroll" data-target="top" aria-label="The Early Builder, back to top">The Early Builder</button><nav>${links}</nav>${go}</div>
 
     <header class="eb-stage" id="top">
       ${lpScallops("on-teal", [[250,60,210],[620,-60,260],[980,20,190],[1330,-20,250],[-30,330,200],[1480,330,190],[60,880,240],[470,960,210],[860,930,230],[1250,900,220],[1500,700,170]])}
       <div class="eb-frame">
         ${lpScallops("on-paper", [[205,185,232],[170,600,212],[470,930,205],[890,985,190],[1235,735,218],[1245,330,190],[985,-35,215],[600,-90,205],[-40,890,180],[1440,960,200]])}
         <div class="eb-bar">
-          <button class="eb-word" data-action="home" aria-label="The Early Builder">Early Builder</button>
+          <button class="eb-word" data-action="home" aria-label="The Early Builder">The Early Builder</button>
           <div class="eb-bar-right"><nav class="eb-nav">${links}</nav>${go}
             <button class="eb-burger" data-lp-menu aria-expanded="false" aria-label="Menu"><i></i><i></i></button></div>
           <nav class="eb-menu">${links}</nav>
         </div>
         <div class="eb-hero">
-          <p class="eb-pill">${n} careers you can live today</p>
           <h1 class="eb-h1" data-type="Figure out what|to actually do|with your life">Figure out what to actually do with your life</h1>
           <p class="eb-lede">Take real assessments, live real careers, and get one honest report on what fits.</p>
           <button class="eb-cta eb-cta-roll" data-action="go" data-screen="${screen}" aria-label="${cta}"><span class="eb-roll" aria-hidden="true"><span>${cta}</span><span>${cta}</span></span><i>${LP_CHEV}</i></button>
@@ -129,7 +126,7 @@ function renderLanding() {
           ${lpNote("eb-note-play", "you have the<br>controls. your call", "M12 6 C 8 60, 60 92, 150 74", "M128 56 L152 74 L132 96", "0 0 164 104")}
         </div>
         <div class="eb-seat">
-          <img src="${LP_IMG}cockpit.webp" width="1000" height="1380" alt="View from a cockpit at dusk: storm clouds, lightning, and a lit runway straight ahead">
+          <img src="${LP_IMG}cockpit.webp" width="1200" height="1680" alt="View from a cockpit on approach: the runway sits tilted and off to one side, a windsock is blown flat, and a storm cloud with lightning hangs next to the airport">
           <div class="eb-scene" data-scene aria-live="polite">${lpSceneCard()}</div>
         </div>
       </div>
@@ -174,14 +171,12 @@ function renderLanding() {
       <div class="eb-wrap">
         <div class="eb-lib-head">
           <h2 class="eb-h2" data-type="${n} careers,|one honest day each">${n} careers, one honest day each</h2>
-          <div class="eb-seg" role="group" aria-label="Filter careers">
-            ${["All", ...LP_GROUPS].map((g, i) => `<button data-lp-group="${esc(g)}" aria-pressed="${i === 0}">${esc(g)}</button>`).join("")}
-          </div>
+          <p class="eb-lib-sub">Pick one and live the day. ${soon} more are being built.</p>
         </div>
-        <div class="eb-medals">
-          ${ready.map(c => `<button class="eb-medal" data-group="${esc(c.group)}" data-plain="${esc(c.plain)}" data-action="go" data-screen="${screen}"><img src="${LP_IMG}medal-${c.id}.webp" width="280" height="280" alt="" loading="lazy"><span>${esc(c.label)}</span></button>`).join("")}
-        </div>
-        <p class="eb-lib-line" data-lib-line data-default="${soon} more are being built.">${soon} more are being built.</p>
+        <ul class="eb-list" data-lib-list>
+          ${ready.map((c, i) => `<li class="eb-row${i >= 8 ? " off" : ""}" data-lib-row><button data-plain="${esc(c.plain)}" data-action="go" data-screen="${screen}"><img src="${LP_IMG}medal-${c.id}.webp" width="280" height="280" alt="" loading="lazy"><span class="eb-row-label">${esc(c.label)}</span><span class="eb-row-plain">${esc(c.plain)}</span><i class="eb-row-chev">${LP_CHEV}</i></button></li>`).join("")}
+        </ul>
+        ${ready.length > 8 ? `<button class="eb-lib-more" data-lib-more aria-expanded="false">Show all ${n} careers<i>${LP_CHEV}</i></button>` : ""}
       </div>
     </section>
 
@@ -224,11 +219,10 @@ function renderLanding() {
       <div class="eb-wrap">
         <h2 class="eb-h2 eb-center" data-type="Good questions">Good questions</h2>
         <div class="eb-faq">
-          ${LP_FAQ.map(([q, a], i) => `<div class="eb-qa${i === 0 ? " on" : ""}"><button data-lp-faq="${i}" aria-expanded="${i === 0}" aria-controls="eb-a${i}">${q}</button><div class="eb-a" id="eb-a${i}"><p class="eb-a-q" aria-hidden="true">${q}</p><p class="eb-a-a">${a}</p></div></div>`).join("")}
+          ${LP_FAQ.map(([q, a], i) => `<div class="eb-qa${i === 0 ? " on" : ""}"><button data-lp-faq="${i}" aria-expanded="${i === 0}" aria-controls="eb-a${i}">${q}</button><div class="eb-a" id="eb-a${i}"><p class="eb-a-a">${a}</p></div></div>`).join("")}
         </div>
       </div>
       <div class="eb-final">
-        <p class="eb-pill">First simulation is free</p>
         <h2 class="eb-h2 eb-big" data-type="Stop guessing.|Start living the day.">Stop guessing. Start living the day.</h2>
         ${lpCta(cta, screen)}
         ${lpNote("eb-note-end", "five minutes,<br>that's it", "M124 92 C 122 44, 78 14, 14 24", "M38 4 L12 24 L36 46", "0 0 134 96")}
@@ -250,7 +244,7 @@ function renderLanding() {
           <button data-action="go" data-screen="disclaimer">Disclaimer</button>
         </nav>
       </div>
-      <div class="eb-foot-word" data-word aria-hidden="true"><span>Early Builder</span><span>Early Builder</span></div>
+      <div class="eb-foot-word" data-word aria-hidden="true"><span>The Early Builder</span><span>The Early Builder</span></div>
     </footer>
   </div>`;
 }
@@ -307,10 +301,12 @@ function mountLanding() {
       });
       return;
     }
-    const g = e.target.closest("[data-lp-group]");
-    if (g) {
-      $$("[data-lp-group]").forEach(b => b.setAttribute("aria-pressed", b === g));
-      $$(".eb-medal").forEach(m => { m.hidden = g.dataset.lpGroup !== "All" && m.dataset.group !== g.dataset.lpGroup; });
+    const more = e.target.closest("[data-lib-more]");
+    if (more) {
+      const list = $("[data-lib-list]");
+      const open = list.classList.toggle("open");
+      more.setAttribute("aria-expanded", open);
+      more.firstChild.textContent = open ? "Show fewer careers" : `Show all ${$$("[data-lib-row]").length} careers`;
       return;
     }
     const bar = $(".eb-bar"), burger = $("[data-lp-menu]");
@@ -318,15 +314,6 @@ function mountLanding() {
     bar.classList.toggle("open", show);
     burger.setAttribute("aria-expanded", show);
   }, on);
-
-  // Library: the line under the medallions describes whichever one you're on.
-  const line = $("[data-lib-line]");
-  const describe = (e) => {
-    const m = e.target.closest(".eb-medal");
-    line.textContent = m ? m.dataset.plain : line.dataset.default;
-  };
-  root.addEventListener("pointerover", describe, on);
-  root.addEventListener("focusin", describe, on);
 
   // Stickers can be picked up and moved. A drag never counts as a click.
   if (matchMedia("(hover: hover) and (pointer: fine)").matches) {
