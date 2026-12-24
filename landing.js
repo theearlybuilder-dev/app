@@ -90,7 +90,8 @@ function renderLanding() {
   <div class="eb">
     <div class="eb-dock" data-dock><button class="eb-word" data-action="scroll" data-target="top" aria-label="The Early Builder, back to top">The Early Builder</button><nav>${links}</nav>${go}</div>
 
-    <header class="eb-stage" id="top">
+    <div class="eb-open" id="top" data-open>
+    <header class="eb-stage">
       ${lpScallops("on-teal", [[250,60,210],[620,-60,260],[980,20,190],[1330,-20,250],[-30,330,200],[1480,330,190],[60,880,240],[470,960,210],[860,930,230],[1250,900,220],[1500,700,170]])}
       <div class="eb-frame">
         ${lpScallops("on-paper", [[205,185,232],[170,600,212],[470,930,205],[890,985,190],[1235,735,218],[1245,330,190],[985,-35,215],[600,-90,205],[-40,890,180],[1440,960,200]])}
@@ -114,6 +115,7 @@ function renderLanding() {
           </button>`).join("")}
       </div>
     </header>
+    </div>
 
     <section class="eb-live">
       ${lpScallops("on-teal", [[-40,250,230],[330,-40,210],[210,640,250],[520,420,190],[700,60,200],[900,360,240],[640,820,210],[1130,40,210],[1400,240,220],[1130,700,230],[1460,680,200],[330,960,170]])}
@@ -342,12 +344,24 @@ function mountLanding() {
     });
   }
 
-  // Scroll-linked pieces: docked nav, the collage drift, the footer wordmark.
+  // Scroll-linked pieces: the hero opening up, docked nav, the collage drift,
+  // the footer wordmark.
   const dock = $("[data-dock]"), stage = $(".eb-stage"), view = $("[data-track-view]");
   const track = $("[data-track]"), word = $("[data-word]");
+  const open = $("[data-open]"), frame = $(".eb-frame");
   const clamp = (v) => Math.max(0, Math.min(1, v));
+  // The hero stays pinned while its paper grows from the frame to the full screen.
+  // CSS does the drawing; it needs the gap on each side and how far along we are.
+  const grow = () => {
+    const w = stage.offsetWidth, h = stage.offsetHeight, x = frame.offsetLeft, y = frame.offsetTop;
+    const room = (open.offsetHeight - h) * 0.8; // the rest is a short hold at full size
+    const past = (parseFloat(getComputedStyle(stage).top) || 0) - open.getBoundingClientRect().top;
+    const vars = { "--stage-h": `${h}px`, "--gap-t": `${y}px`, "--gap-l": `${x}px`, "--gap-r": `${w - x - frame.offsetWidth}px`, "--gap-b": `${h - y - frame.offsetHeight}px`, "--grow": room > 0 ? clamp(past / room).toFixed(4) : 0 };
+    for (const k in vars) stage.style.setProperty(k, vars[k]);
+  };
   const paint = () => {
     raf = 0;
+    if (!calm) grow();
     const vh = innerHeight, r = view.getBoundingClientRect(), w = word.getBoundingClientRect();
     // Docked nav steps aside at the very end, where the closing button takes over.
     dock.classList.toggle("on", stage.getBoundingClientRect().bottom < vh * 0.35 && w.top > vh * 0.95);

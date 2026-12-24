@@ -171,6 +171,47 @@ body[data-screen="landing"] { background: #ededed; }
 @keyframes eb-fade { from { opacity: 0; transform: translateY(12px); } }
 @keyframes eb-toss { from { opacity: 0; transform: translate(var(--fx), var(--fy)) scale(.3) rotate(0deg); } 40% { opacity: 1; } }
 
+/* ---------- hero opens up on scroll ----------
+   The stage is pinned while the paper grows over the teal, edge to edge.
+   --grow (0 to 1) and the --gap-* sizes come from mountLanding(). The paper is
+   a full-stage layer cut down with clip-path, so the text never reflows. */
+@media (prefers-reduced-motion: no-preference) {
+  .eb { --lap: 80px; }
+  .eb-open::after { content: ""; display: block; height: calc(55vh + var(--lap)); height: calc(55lvh + var(--lap)); }
+  .eb-stage {
+    --rest: calc(1 - var(--grow, 0));
+    --cut: inset(calc(var(--gap-t, 0px) * var(--rest)) calc(var(--gap-r, 0px) * var(--rest)) calc(var(--gap-b, 0px) * var(--rest)) calc(var(--gap-l, 0px) * var(--rest)) round calc(var(--round) * var(--rest)));
+    --round: 32px;
+    --drop-x: 6px;
+    --drop-y: 7px;
+    position: sticky;
+    top: min(0px, 100vh - var(--stage-h, 0px));
+    top: min(0px, 100lvh - var(--stage-h, 0px));
+  }
+  .eb .eb-frame { background: none; box-shadow: none; }
+  .eb-frame::before, .eb-frame > .eb-scallops {
+    position: absolute;
+    inset: calc(var(--gap-t, 0px) * -1) auto auto calc(var(--gap-l, 0px) * -1);
+    width: calc(100% + var(--gap-l, 0px) + var(--gap-r, 0px));
+    height: calc(100% + var(--gap-t, 0px) + var(--gap-b, 0px));
+    border-radius: 0;
+    clip-path: var(--cut);
+  }
+  .eb-frame::before { content: ""; background: #000; transform: translate(calc(var(--drop-x) * var(--rest)), calc(var(--drop-y) * var(--rest))); }
+  /* the bar rides out with the paper's corners */
+  .eb-bar > * { transform: translate(calc(var(--gap-r, 0px) * var(--grow, 0)), calc(var(--gap-t, 0px) * var(--grow, 0) * -1)); }
+  .eb-bar > .eb-word { transform: translate(calc(var(--gap-l, 0px) * var(--grow, 0) * -1), calc(var(--gap-t, 0px) * var(--grow, 0) * -1)); }
+  /* the teal comes back as a sheet over the opened paper */
+  .eb .eb-live { margin-top: calc(var(--lap) * -1); padding-top: 128px; }
+  .eb-live > .eb-scallops { border-radius: var(--lap) var(--lap) 0 0; }
+}
+@media (prefers-reduced-motion: no-preference) and (max-width: 860px) {
+  .eb { --lap: 48px; }
+  .eb .eb-stage { --round: 28px; --drop-x: 4px; --drop-y: 5px; min-height: 100vh; min-height: 100lvh; }
+  .eb .eb-frame { flex: none; }
+  .eb .eb-live { padding-top: 104px; }
+}
+
 /* ---------- docked nav ---------- */
 .eb-dock {
   position: fixed;
