@@ -151,11 +151,10 @@ body[data-screen="landing"] { background: #ededed; }
 .eb-stickers .eb-pol:is(:hover, :focus-visible) .eb-pol-cap > span + span { opacity: 1; transform: none; }
 .eb .eb-pol:focus-visible { border-radius: 26px; }
 .eb-stickers .eb-pol.held { transition: none; cursor: grabbing; box-shadow: 12px 16px 0 rgba(2, 38, 43, .35); }
-.eb-pol-1 { left: 25%; top: 14px; --r: 10deg; }
-.eb-pol-2 { right: 7%; top: 20%; --r: 18deg; }
-.eb-pol-3 { left: 7%; top: 39%; --r: -13deg; }
-.eb-pol-4 { left: 18%; bottom: 14px; --r: -24deg; }
-.eb-pol-5 { right: 13%; bottom: 44px; --r: -14deg; }
+.eb-pol-1 { right: 7%; top: 20%; --r: 18deg; }
+.eb-pol-2 { left: 7%; top: 39%; --r: -13deg; }
+.eb-pol-3 { left: 18%; bottom: 14px; --r: -24deg; }
+.eb-pol-4 { right: 13%; bottom: 44px; --r: -14deg; }
 
 /* one orchestrated entrance */
 .eb-intro .eb-frame { animation: eb-frame .9s var(--out) both; }
@@ -164,11 +163,10 @@ body[data-screen="landing"] { background: #ededed; }
 .eb-intro .eb-hero .eb-cta { animation-delay: 1.25s; }
 .eb-intro .eb-hero .eb-l { transition-delay: calc(.35s + var(--i) * 22ms); }
 .eb-intro .eb-stickers .eb-pol { animation: eb-toss .85s cubic-bezier(.3, 1.35, .5, 1) backwards; }
-.eb-intro .eb-pol-1 { --fx: 14vw; --fy: 34vh; animation-delay: .35s !important; }
-.eb-intro .eb-pol-2 { --fx: -28vw; --fy: 18vh; animation-delay: .45s !important; }
-.eb-intro .eb-pol-3 { --fx: 28vw; --fy: 0vh; animation-delay: .55s !important; }
-.eb-intro .eb-pol-4 { --fx: 20vw; --fy: -30vh; animation-delay: .65s !important; }
-.eb-intro .eb-pol-5 { --fx: -22vw; --fy: -26vh; animation-delay: .75s !important; }
+.eb-intro .eb-pol-1 { --fx: -28vw; --fy: 18vh; animation-delay: .45s !important; }
+.eb-intro .eb-pol-2 { --fx: 28vw; --fy: 0vh; animation-delay: .55s !important; }
+.eb-intro .eb-pol-3 { --fx: 20vw; --fy: -30vh; animation-delay: .65s !important; }
+.eb-intro .eb-pol-4 { --fx: -22vw; --fy: -26vh; animation-delay: .75s !important; }
 @keyframes eb-frame { from { transform: scale(.82); } }
 @keyframes eb-fade { from { opacity: 0; transform: translateY(12px); } }
 @keyframes eb-toss { from { opacity: 0; transform: translate(var(--fx), var(--fy)) scale(.3) rotate(0deg); } 40% { opacity: 1; } }
@@ -406,8 +404,8 @@ body[data-screen="landing"] { background: #ededed; }
   .eb-pol { width: 172px; }
   .eb-stickers .eb-pol-cap { height: 50px; font-size: 14.5px; }
   .eb-pol-cap > span + span { font-size: 12.5px; }
-  .eb-pol-2 { right: 5.5%; }
-  .eb-pol-3 { left: 5.5%; }
+  .eb-pol-1 { right: 5.5%; }
+  .eb-pol-2 { left: 5.5%; }
   .eb-pol-v { width: 340px; }
   .eb-live-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 420px); }
   .eb-scene { left: -150px; width: 420px; }
@@ -426,7 +424,6 @@ body[data-screen="landing"] { background: #ededed; }
   .eb-menu button:hover { background: rgba(255, 255, 255, .1); }
   .eb-pol { width: 146px; }
   .eb-bar .eb-word { font-size: 18px; }
-  .eb-pol-1 { left: 32.5%; }
 }
 
 /* ---------- phones and small tablets ---------- */
@@ -451,10 +448,10 @@ body[data-screen="landing"] { background: #ededed; }
   .eb-stickers .eb-pol { width: min(34vw, 190px); padding: 6px 6px 0; border-radius: 20px; }
   .eb-stickers .eb-pol img { border-radius: 13px; }
   .eb-stickers .eb-pol-cap { height: 38px; font-size: 13px; }
-  .eb-pol-1, .eb-pol-4 { display: none; }
-  .eb-pol-3 { left: 1%; top: 6px; bottom: auto; --r: -12deg; }
-  .eb-pol-2 { left: 50%; right: auto; margin-left: max(-17vw, -95px); top: -18px; --r: 4deg; z-index: 1; }
-  .eb-pol-5 { left: auto; right: 0; top: 14px; bottom: auto; --r: 13deg; }
+  .eb-pol-3 { display: none; }
+  .eb-pol-2 { left: 1%; top: 6px; bottom: auto; --r: -12deg; }
+  .eb-pol-1 { left: 50%; right: auto; margin-left: max(-17vw, -95px); top: -18px; --r: 4deg; z-index: 1; }
+  .eb-pol-4 { left: auto; right: 0; top: 14px; bottom: auto; --r: 13deg; }
 
   .eb-dock { width: calc(100% - 24px); justify-content: space-between; top: 12px; padding-left: 18px; }
   .eb-dock nav { display: none; }
@@ -549,8 +546,6 @@ body[data-screen="landing"] { background: #ededed; }
   .eb-h1 { font-size: clamp(36px, 3.9vw, 56px); }
   .eb-pol { width: 166px; }
   .eb-stickers .eb-pol-cap { height: 46px; font-size: 14px; }
-  .eb-pol-1 { top: 4px; }
-  .eb-stickers .eb-pol-1 { width: 144px; }
   .eb-pol-v { width: 340px; }
 }
 

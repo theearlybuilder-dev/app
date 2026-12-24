@@ -10,7 +10,6 @@ const LP_IMG = "assets/landing/";
 
 // Hero stickers. `moment` is a real beat from that career's simulation.
 const LP_STICKERS = [
-  { id: "director", img: "director", moment: "9:00 AM. Your lead is 90 minutes late." },
   { id: "chef",     img: "chef",     moment: "9:00 AM. The sea bass isn't fresh." },
   { id: "astro",    img: "astro",    moment: "7:00 PM. The telescope opens." },
   { id: "robot",    img: "robot",    moment: "9:50 AM. The sensor is reading short." },
