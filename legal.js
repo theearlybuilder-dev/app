@@ -242,7 +242,7 @@ function renderLegal(id) {
     <div class="lg-frame">
       <header class="lg-bar">
         <button class="eb-word" data-action="home" aria-label="The Early Builder, home">The Early Builder</button>
-        <button class="eb-go" data-action="home">${state.user ? "Dashboard" : "Home"}</button>
+        ${state.user && state.checkout && !state.checkout.done ? `<button class="eb-go" ${dbGo("checkout")}>Back to checkout</button>` : `<button class="eb-go" data-action="home">${state.user ? "Dashboard" : "Home"}</button>`}
       </header>
       <nav class="lg-tabs" aria-label="Legal pages">
         ${Object.entries(LEGAL).map(([k, d]) => `<button class="${k === id ? "on" : ""}" ${dbGo(k)} ${k === id ? `aria-current="page"` : ""}>${d.tab}</button>`).join("")}

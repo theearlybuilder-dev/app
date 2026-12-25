@@ -25,6 +25,9 @@ const LP_FAQ = [
   ["Is this career advice?", "No. It's a mirror, not a magic wand. A whole day squeezed into five minutes leaves things out, so use it to ask better questions and talk to people who do the job."],
 ];
 
+// Example scores for a made-up student, here and wherever the report is for sale.
+const LP_FITS = [["director", 88], ["chef", 71], ["ib", 27]];
+
 let _lpPick = null;       // which option the visitor chose in the playable scene
 let _lpIntroDone = false; // the hero entrance plays once per page load
 let _lpCleanup = null;
@@ -58,12 +61,9 @@ function lpSceneCard() {
         ${s.choices.map((c, i) => `<button class="eb-opt" data-lp-pick="${i}">${esc(c.text)}</button>`).join("")}
       </div>`;
   }
-  // Same grading the verdict uses: distance from the best option on offer,
-  // blended 60/40 with the option's own quality.
-  const pick = s.choices[_lpPick], tones = s.choices.map(c => c.tone);
-  const best = Math.max(...tones), worst = Math.min(...tones);
-  const q = 0.6 * (pick.tone - worst) / (best - worst) + 0.4 * pick.tone / 100;
-  const [tag, cls] = q >= 0.72 ? ["In the pocket", "good"] : q < 0.4 ? ["Friction", "bad"] : ["Defensible", "mid"];
+  // Read the same way the verdict reads it.
+  const pick = s.choices[_lpPick], read = scoreScene(scoreWant("astro"), s.choices);
+  const [tag, cls] = { good: ["Fits the job", "good"], neutral: ["In between", "mid"], bad: ["Leans away", "bad"] }[scoreLeans(read.options[_lpPick].lean - read.middle)];
   return `
     <div class="eb-scene-top"><b>Astrophysicist</b><span>${next.time}</span></div>
     <div class="eb-scene-pick"><p>${esc(pick.text)}</p><span class="eb-tag ${cls}">${tag}</span><span class="eb-scene-min">${pick.mins} minutes on the clock</span></div>
@@ -77,6 +77,11 @@ function lpSceneCard() {
 // One clay piece in a "how it works" row: file, its pixel size, and its height on desktop.
 const lpClay = ([file, w, h, size]) => `<img src="${LP_IMG}${file}.webp" width="${w}" height="${h}" style="--h:${size}" alt="" loading="lazy">`;
 
+// A score in 3D clay digits. One strip of 0 to 9 per colour, green for a good fit down to red.
+const lpScore = (n, tone, attrs = "") => `<span class="eb-digits ${tone}" ${attrs}><span class="eb-sr">${n}</span>${[...String(n)].map(d => `<i style="--d:${d}" aria-hidden="true"></i>`).join("")}</span>`;
+// The bottom of a polaroid that carries a score: words on the left, number on the right, nothing on top of either.
+const lpScoreCap = (title, word, digits) => `<span class="eb-pol-cap eb-cap-score"><span class="eb-cap-text"><b>${title}</b><small>${word}</small></span>${digits}</span>`;
+
 function renderLanding() {
   const screen = state.user ? "dashboard" : "login";
   const cta = state.user ? "Open your dashboard" : "Live your first day free";
@@ -86,7 +91,6 @@ function renderLanding() {
   const links = nav.map(([l, t]) => `<button data-action="scroll" data-target="${t}">${l}</button>`).join("")
     + (state.user ? "" : `<button data-action="go" data-screen="login" data-mode="signin">Sign in</button>`);
   const go = `<button class="eb-go" data-action="go" data-screen="${screen}">${state.user ? "Dashboard" : "Get started"}<i>${LP_CHEV}</i></button>`;
-  const fits = [["director", 88, "Strong fit"], ["chef", 71, "Mixed fit"], ["ib", 41, "Not your fit"]];
   const traits = [["Logic", 58], ["Writing", 82], ["Speaking", 66], ["Creativity", 96], ["Focus", 44], ["Leadership", 84], ["Empathy", 91], ["Hands-on", 70]];
 
   return `
@@ -139,7 +143,7 @@ function renderLanding() {
     <section class="eb-sheet eb-score">
       <div class="eb-wrap eb-center">
         <h2 class="eb-h2" data-type="Every choice quietly|builds your fit score">Every choice quietly builds your fit score</h2>
-        <p class="eb-sub">No trivia, no "pick your favorite color." You're scored on what you do under pressure: how fast you decide, how you treat people, and how much risk you'll take.</p>
+        <p class="eb-sub">No trivia, no "pick your favorite color." You're scored on what you do under pressure: how honest you are, how you treat people, and how much risk you'll take.</p>
       </div>
       <div class="eb-ribbon" data-ribbon role="img" aria-label="A tangle of doubts goes into a compass and comes out as a clear direction">
         <svg viewBox="0 0 1440 460" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -195,7 +199,7 @@ function renderLanding() {
           <div class="eb-ui eb-u1"><b>${esc(INTERESTS_QUIZ.title)}</b><p>${esc(INTERESTS_QUIZ.items[4].q)}</p><div class="eb-scale"><i></i><i></i><i></i><i></i><i class="on"></i></div><div class="eb-scale-l"><span>${INTERESTS_QUIZ.scale[0]}</span><span>${INTERESTS_QUIZ.scale[4]}</span></div></div>
           <img class="eb-t eb-t2" src="${LP_IMG}chef.webp" width="640" height="544" alt="" loading="lazy">
           <div class="eb-t eb-t3"><img src="${LP_IMG}coins.webp" width="1000" height="1240" alt="" loading="lazy"></div>
-          <div class="eb-ui eb-u2"><b>Career fit</b><p>From the days you've lived</p>${fits.map(([id, s, t]) => `<div class="eb-fit"><img src="${LP_IMG}medal-${id}.webp" width="280" height="280" alt="" loading="lazy"><span>${esc(lpCareer(id).label)}<small>${t}</small></span><b>${s}</b></div>`).join("")}</div>
+          <div class="eb-ui eb-u2"><b>Career fit</b><p>From the days you've lived</p>${LP_FITS.map(([id, s]) => `<div class="eb-fit"><img src="${LP_IMG}medal-${id}.webp" width="280" height="280" alt="" loading="lazy"><span>${esc(lpCareer(id).label)}<small>${scoreFit(s).label}</small></span><b>${s}</b></div>`).join("")}</div>
           <img class="eb-t eb-t4" src="${LP_IMG}game.webp" width="640" height="544" alt="" loading="lazy">
           <div class="eb-ui eb-u3"><b>Your strengths</b><p>Creativity leads, then empathy</p><div class="eb-bars">${traits.map(([l, v]) => `<span title="${l} ${v}"><i style="height:${v}%"></i></span>`).join("")}</div></div>
           <img class="eb-t eb-t5" src="${LP_IMG}swe.webp" width="640" height="544" alt="" loading="lazy">
@@ -208,8 +212,7 @@ function renderLanding() {
       ${lpScallops("on-teal", [[120,120,230],[520,-40,220],[930,40,210],[1340,90,240],[40,560,220],[430,860,240],[860,900,230],[1290,820,250],[1480,480,170]])}
       <div class="eb-wrap eb-verdict-grid">
         <div class="eb-verdict-art">
-          <div class="eb-pol eb-pol-v"><img src="${LP_IMG}doctor.webp" width="640" height="544" alt="" loading="lazy"><span class="eb-pol-cap"><span>Doctor</span></span></div>
-          <div class="eb-stamp" data-see><b>34</b><span>Not your fit</span></div>
+          <div class="eb-pol eb-pol-v"><img src="${LP_IMG}doctor.webp" width="640" height="544" alt="" loading="lazy">${lpScoreCap("Doctor", scoreFit(34).label, lpScore(34, scoreFit(34).cls, "data-see"))}</div>
         </div>
         <div class="eb-verdict-copy">
           <h2 class="eb-h2" data-type="The verdict|you can't get|from a quiz">The verdict you can't get from a quiz</h2>

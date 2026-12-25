@@ -12,7 +12,7 @@
    ============================================================ */
 
 // Screens that share the tabs and footer.
-const DESK_SCREENS = new Set(["dashboard", "careers", "compare", "report", "verdict", "quiz-result", "checkout"]);
+const DESK_SCREENS = new Set(["dashboard", "careers", "compare", "report", "verdict", "quiz-result"]);
 // Screens with nothing around them but a way out (play.js).
 const PLAY_SCREENS = new Set(["quiz", "sim"]);
 
@@ -69,13 +69,15 @@ function dbPrice(id) {
 }
 const dbUnlockLabel = () => `Unlock the Compass${dbPrice("report") ? ` for ${dbPrice("report")}` : ""}`;
 
-// One ruler for every score in the dashboard, same bands the verdict uses.
-function dbTier(score) {
-  if (score >= 78) return { cls: "strong", label: "Strong fit" };
-  if (score >= 62) return { cls: "mixed", label: "Mixed fit" };
-  if (score >= 48) return { cls: "look", label: "Worth a look" };
-  return { cls: "not", label: "Not your fit" };
-}
+// A career has to clear the bar in match.js to be called a match. Below it, it's only the nearest thing.
+const dbMatchWord = (c) => c.fit >= MATCH_SHOW ? "best match" : "closest match";
+
+// One ruler for every day's score, from score.js. A day from before the scoring changed says so instead.
+const dbTier = (day) => scoreIsNew(day) ? scoreFit(day.verdict.score) : { cls: "look", label: "Old score" };
+// How well a career fits their answers has its own lines, from match.js.
+const dbFitCls = (fit) => fit >= MATCH_SHOW ? "strong" : fit >= MATCH_LOOK ? "mixed" : fit >= MATCH_FAINT ? "look" : "not";
+const dbFitWord = (fit) => fit >= MATCH_SHOW ? "Best match" : fit >= MATCH_LOOK ? "Worth a look" : "Not your fit"; // on the example reports
+const DB_OLD_SCORE = "We've changed how days are scored, because the old way said too little about whether a job suits you.";
 
 function dbStart(id) {
   const c = CAREERS.find(x => x.id === id);
@@ -104,16 +106,19 @@ const dbQuizCoin = (key) => `<span class="db-qcoin" style="--coin:${DB_QUIZ[key]
 const dbBtn = (label, attrs, cls = "") => `<button class="eb-cta ${cls}" ${attrs}>${label}</button>`;
 const dbText = (label, attrs) => `<button class="eb-textbtn" ${attrs}>${label}</button>`;
 const dbGo = (screen) => `data-action="go" data-screen="${screen}"`;
-const dbStamp = (score, word) => `<span class="db-stamp ${dbTier(score).cls}"><b>${score}</b><span>${word || dbTier(score).label}</span></span>`;
+const dbScore = (day) => lpScore(day.verdict.score, dbTier(day).cls);
+const dbDayCap = (day, title = esc(day.career), word = dbTier(day).label) => lpScoreCap(title, word, dbScore(day));
+const dbFitCap = (c) => lpScoreCap(esc(c.career), cap(dbMatchWord(c)), lpScore(c.fit, dbFitCls(c.fit)));
 
 // Where the student is. Every screen reads from this one summary.
 function dbProgress() {
   const quizzes = QUIZZES.map(q => {
-    const done = Object.keys(state.quizAnswers[q.key] || {}).length, total = q.items.length;
-    return { key: q.key, title: q.title, short: DB_QUIZ[q.key].short, done, total, complete: done >= total };
+    const total = quizAsks(q).length, left = quizLeft(q).length;
+    return { key: q.key, title: q.title, short: DB_QUIZ[q.key].short, done: total - left, total, left, complete: quizDone(q) };
   });
   const done = quizzes.filter(q => q.complete).length;
-  const days = state.completedSims.slice().sort((a, b) => b.verdict.score - a.verdict.score);
+  // Best fit first. Old scores used a different ruler, so they come after the new ones.
+  const days = state.completedSims.slice().sort((a, b) => scoreIsNew(b) - scoreIsNew(a) || b.verdict.score - a.verdict.score);
   const latest = state.completedSims[state.completedSims.length - 1] || null;
   const owned = reportOwned();
   const now = state.report ? 0 : !owned && !days.length ? 1 : done < 5 || !owned ? 2 : 3;
@@ -172,7 +177,7 @@ function dbRoute(p, live = true) {
   const best = p.days[0];
   const stops = [
     { title: "Live a day", done: p.days.length > 0, to: p.days.length ? "compare" : "careers",
-      note: best ? (p.days.length === 1 ? `${esc(best.career)}, ${best.verdict.score}` : `${p.days.length} lived, best is ${best.verdict.score}`) : "Pick a job and make its decisions for one day. The first is free." },
+      note: best ? (p.days.length === 1 ? `${esc(best.career)}, ${best.verdict.score}` : `${p.days.length} lived${scoreIsNew(best) ? `, best is ${best.verdict.score}` : ""}`) : "Pick a job and make its decisions for one day. The first is free." },
     { title: "Take five assessments", done: p.done === 5, to: "report",
       note: p.done === 5 ? "All five done" : p.done ? `${p.done} of 5 done` : "Short questions about what you like, want and struggle with." },
     { title: "Get your report", done: !!state.report, to: "report",
@@ -223,11 +228,10 @@ function dbTile(c, recommended = false, hidden = false) {
   return `<li data-tile data-group="${esc(c.group)}" data-find="${esc(`${c.label} ${c.plain} ${c.subgroup} ${c.group}`.toLowerCase())}" ${hidden ? "hidden" : ""}>
     <button class="db-tile${day ? " lived" : ""}" data-action="open-career" data-career-id="${c.id}">
       <span class="db-tile-top">${dbPic(c.id)}
-        ${day ? `<span class="db-tile-score ${dbTier(day.verdict.score).cls}"><span class="eb-sr">Your score </span>${day.verdict.score}</span>`
-          : locked ? `<span class="db-tile-lock">${DB_LOCK}<span class="eb-sr">Locked</span></span>` : ""}
-        ${recommended && !day ? `<span class="db-tile-rec">Matches your answers</span>` : ""}
+        ${locked ? `<span class="db-tile-lock">${DB_LOCK}<span class="eb-sr">Locked</span></span>` : ""}
       </span>
-      <b>${esc(c.label)}</b><span class="db-tile-plain">${esc(c.plain)}</span>
+      ${day ? `<span class="db-tile-row"><b>${esc(c.label)}</b><span class="eb-sr">Your score</span>${dbScore(day)}</span>` : `<b>${esc(c.label)}</b>`}<span class="db-tile-plain">${esc(c.plain)}</span>
+      ${recommended && !day ? `<span class="db-tile-rec">Matches your answers</span>` : ""}
     </button></li>`;
 }
 function dbTileHidden(c) {
@@ -242,17 +246,17 @@ function dbHero(p) {
       <div class="db-hero-copy"><h1 class="eb-h1">${title}</h1><p class="eb-lede">${text}</p><div class="db-actions">${actions}</div></div>
       <div class="db-hero-art">${art}</div>
     </section>`;
-  const polaroid = (id, label, score, attrs, word) => `<button class="eb-pol db-pol db-pol-big" ${attrs}>${dbPic(id, label)}<span class="eb-pol-cap"><span>${esc(label)}</span></span></button>${dbStamp(score, word)}`;
+  const polaroid = (id, label, attrs, caption) => `<button class="eb-pol db-pol db-pol-big" ${attrs}>${dbPic(id, label)}${caption}</button>`;
 
   if (state.report) {
     const top = state.report.topCareers?.[0];
     const c = top && CAREERS.find(x => x.id === top.id);
     const canLive = c && SIM_READY.has(c.id) && !dbDay(c.label);
     return split(
-      top ? `Your best match is ${esc(top.career)}` : "Your report is ready",
+      top ? `Your ${dbMatchWord(top)} is ${esc(top.career)}` : "Your report is ready",
       canLive ? "That's what your answers say. Read why, then live the day and see if it holds up." : "Your report has the reasons, the runners-up, and what to do about it in the next six months.",
       dbBtn("Open your report", dbGo("report")) + (canLive ? dbText(`Live a day as ${esc(dbAn(c.label))}`, `data-action="open-career" data-career-id="${c.id}"`) : dbText("Live another day", dbGo("careers"))),
-      top ? polaroid(top.id, top.career, top.fit, dbGo("report"), "Best match") : dbDial());
+      top ? polaroid(top.id, top.career, dbGo("report"), dbFitCap(top)) : dbDial());
   }
   if (p.owned && p.done === 5) {
     return split("Your report is ready to build", "All five assessments are in. Put them together with the days you've lived and see what fits.",
@@ -261,17 +265,17 @@ function dbHero(p) {
   if (p.owned) {
     const titles = ["Five short assessments, then your report", "One down, four to go", "Two down, three to go", "Three down, two to go", "One assessment left"];
     return split(titles[p.done],
-      `Next is “${esc(p.next.title)}” It takes about ${Math.max(2, Math.round((p.next.total - p.next.done) / 5))} minutes, and there are no wrong answers.`,
+      `Next is “${esc(p.next.title)}” It takes about ${Math.max(2, Math.round(p.next.left / 7))} minutes, and there are no wrong answers.`,
       dbBtn(p.next.done ? "Carry on" : p.done ? "Start the next one" : "Start the first one", dbGo(`quiz:${p.next.key}`)) + (p.days.length ? "" : dbText("Live your free day first", dbGo("careers"))),
       dbAssessments(p, "db-assess-card"));
   }
   if (p.days.length) {
-    const s = p.latest, c = dbByLabel(s.career), name = esc(s.career), t = dbTier(s.verdict.score).cls;
-    const title = { strong: `${name} looks like a strong fit`, mixed: `${name} is a mixed fit`, look: `${name} is worth a second look`, not: `${name} isn't your fit` }[t];
+    const s = p.latest, c = dbByLabel(s.career), name = esc(s.career), { label, from } = dbTier(s);
+    const title = { 80: `${name} looks like a really good fit`, 60: `${name} looks like a good fit`, 40: `${name} could go either way`, 0: `${name} isn't your fit` }[from] || `You lived a day as ${esc(dbAn(s.career))}`;
     return split(title,
       `That's one day${p.days.length > 1 ? " of the " + p.days.length + " you've lived" : ""}. The Compass finds out why: five short assessments, then one report that ranks ${CAREERS.length} careers for you.`,
       dbBtn(dbUnlockLabel(), `data-action="buy-report"`) + dbText("Live another day", dbGo("careers")),
-      polaroid(c?.id, s.career, s.verdict.score, `data-action="open-verdict" data-career="${name}" aria-label="Read your ${name} verdict"`));
+      polaroid(c?.id, s.career, `data-action="open-verdict" data-career="${name}" aria-label="Read your ${name} verdict. You scored ${s.verdict.score}, ${label.toLowerCase()}"`, dbDayCap(s)));
   }
   return `
     <section class="db-hero db-hero-deal">
@@ -373,12 +377,13 @@ function dbOpenPeek(id) {
   el.innerHTML = `
     <div class="db-peek-in">
       <form method="dialog"><button class="db-x" aria-label="Close">${dbIcon(`<path d="M6 6l12 12M18 6 6 18"/>`)}</button></form>
-      <div class="db-peek-art"><div class="eb-pol db-pol">${dbPic(c.id)}<span class="eb-pol-cap"><span>You clock in at ${esc(dbStart(c.id))}</span></span></div>${day ? dbStamp(day.verdict.score) : ""}</div>
+      <div class="db-peek-art"><div class="eb-pol db-pol">${dbPic(c.id)}${day ? dbDayCap(day, dbTier(day).label, "Your score") : `<span class="eb-pol-cap"><span>You clock in at ${esc(dbStart(c.id))}</span></span>`}</div></div>
       <div class="db-peek-copy">
         <h2 class="eb-h2" id="db-peek-title">${esc(c.label)}</h2>
         <p class="db-peek-plain">${esc(c.plain)}</p>
-        <div class="db-peek-brief"><b>Your day</b><p>${esc(plBrief(loadScript(c)))}</p></div>
-        ${playable ? `<p class="db-peek-clock">${plClockRule(c)}</p>` : ""}
+        ${playable
+          ? `<p class="db-peek-rule">There are no right answers. Pick what you'd really do.</p>` // the day itself opens on the brief
+          : `<div class="db-peek-brief"><b>Your day</b><p>${esc(plBrief(loadScript(c)))}</p></div>`}
         <div class="db-actions">${actions}</div>
       </div>
     </div>`;
@@ -391,14 +396,15 @@ function dbOpenPeek(id) {
 
 /* ---------- Results ---------- */
 function dbCompare(days) {
-  const [winner, runnerUp] = days;
+  const [winner, runnerUp] = days, name = winner.career, other = runnerUp.career;
+  if (winner.verdict.score < 40) return { read: `None of your days fit you yet. ${name} came closest. Try something very different next.`, next: null };
+  // With 20 points between them, the higher one really is the better fit about four times in five. Under 10 it's close to a coin flip.
   const gap = winner.verdict.score - runnerUp.verdict.score;
-  const name = winner.career, other = runnerUp.career;
-  const read = gap >= 15
-    ? `${name} was a clear standout, ${gap} points ahead of ${other}. You handled its pressure better than any other day you've lived.`
-    : gap >= 5
-      ? `${name} came out on top, but it's close. Your choices matched what the job rewards, and ${other} was a real contender.`
-      : `${name} only just edged out ${other}. Your fit is broad, not narrow, so trust the other signal: which day did you actually enjoy?`;
+  const read = gap >= 20
+    ? `${name} stands out, ${gap} points ahead of ${other}. Your picks fit it better than any other day you've lived.`
+    : gap >= 10
+      ? `${name} came out on top, but ${other} isn't far behind. One day each can't settle it.`
+      : `${name} and ${other} are too close to call. So trust the other signal: which day did you actually enjoy?`;
   const next = {
     money: `Look up what people in this job earn five and ten years in. Not the top 1%, the middle.`,
     impact: `Volunteer or shadow someone in this job for a week. See if the daily impact matches what you're imagining.`,
@@ -424,28 +430,33 @@ function renderCompare() {
         ${dbBtn("See all careers", dbGo("careers"))}
       </section>`;
   }
-  const cmp = days.length > 1 ? dbCompare(days) : null;
-  return `
-    <section class="db-page db-wrap">
-      <div class="db-page-head"><h1 class="eb-h1">${days.length > 1 ? "Your days, ranked" : "Your first day"}</h1>
-        <p class="eb-sub">${days.length > 1 ? "Best fit first. Tap any day to read its verdict again." : "Tap it to read the verdict again."}</p></div>
+  const fresh = days.filter(scoreIsNew), old = days.slice(fresh.length); // the new ones come first
+  const cmp = fresh.length > 1 ? dbCompare(fresh) : null;
+  const rank = (list) => `
       <ol class="db-rank">
-        ${days.map((s, i) => {
-          const c = dbByLabel(s.career), t = dbTier(s.verdict.score);
+        ${list.map((s, i) => {
+          const c = dbByLabel(s.career), t = dbTier(s);
           return `<li><button class="${t.cls}" data-action="open-verdict" data-career="${esc(s.career)}" style="--score:${s.verdict.score};--i:${i}">
             <span class="db-rank-fill"></span>
             ${dbCoin(c?.id, s.career)}
             <span class="db-rank-name"><b>${esc(s.career)}</b><span>${t.label}</span></span>
             <span class="db-rank-score">${s.verdict.score}</span></button></li>`;
         }).join("")}
-      </ol>
+      </ol>`;
+  const again = `${DB_OLD_SCORE} Open one and live it again to get your new score.`;
+  return `
+    <section class="db-page db-wrap">
+      <div class="db-page-head"><h1 class="eb-h1">${!fresh.length ? "Your days need a new score" : fresh.length > 1 ? "Your days, ranked" : "Your first day"}</h1>
+        <p class="eb-sub">${!fresh.length ? again : fresh.length > 1 ? "Best fit first. Tap any day to read its verdict again." : "Tap it to read the verdict again."}</p></div>
+      ${rank(fresh.length ? fresh : old)}
       ${cmp ? `
-        <div class="db-two">
+        <div class="${cmp.next ? "db-two" : ""}">
           <div class="db-panel"><h2>What this tells you</h2><p>${esc(cmp.read)}</p></div>
-          <div class="db-panel lime"><h2>Test ${esc(days[0].career)} for real</h2><p>${esc(cmp.next)}</p></div>
+          ${cmp.next ? `<div class="db-panel lime"><h2>Test ${esc(fresh[0].career)} for real</h2><p>${esc(cmp.next)}</p></div>` : ""}
         </div>
-        <div class="db-actions">${dbBtn("Live another day", dbGo("careers"))}</div>` : `
-        <div class="db-panel db-panel-row"><div><h2>One day isn't a pattern</h2><p>Live a second one, ideally something very different, and you'll see them side by side here.</p></div>${dbBtn("Live another day", dbGo("careers"))}</div>`}
+        <div class="db-actions">${dbBtn("Live another day", dbGo("careers"))}</div>` : fresh.length ? `
+        <div class="db-panel db-panel-row"><div><h2>One day isn't a pattern</h2><p>Live a second one, ideally something very different, and you'll see them side by side here.</p></div>${dbBtn("Live another day", dbGo("careers"))}</div>` : ""}
+      ${fresh.length && old.length ? `<div class="db-page-head db-old"><h2 class="eb-h2">Scored the old way</h2><p class="eb-sub">${again}</p></div>${rank(old)}` : ""}
     </section>`;
 }
 
@@ -453,38 +464,39 @@ function renderCompare() {
 function renderVerdict() {
   const lv = state.lastVerdict;
   if (!lv) { state.screen = "compare"; return renderCompare(); }
-  const { career, verdict: v } = lv, c = dbByLabel(career), t = v.tally;
+  const { career, verdict: v } = lv, c = dbByLabel(career), fresh = scoreIsNew(lv), about = CAREER_INSIGHTS[c.id];
   const next = dbSuggestions({ latest: lv }, 4);
-  const why = (v.reasoning || []).map(r => typeof r === "string" ? { kind: "opening", label: "", body: r } : r);
-  const math = why.find(r => r.kind === "math");
-  const late = t && typeof t.drift === "number" ? (t.drift > 20 ? `${formatDur(t.drift)} behind` : t.drift < -20 ? `${formatDur(t.drift)} ahead` : "On schedule") : "";
   const seg = (n, cls, label) => n ? `<li class="${cls}" style="flex:${n}"><b>${n}</b>${label}</li>` : "";
-  const list = (items, mark) => `<ul class="db-marks ${mark}">${(items || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
+  const list = (items, mark, most) => `<ul class="db-marks ${mark}">${items.slice(0, most).map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
+  const moment = (m) => `<div><b>${esc(m.time)} <span class="eb-tag ${m.kind}">${m.kind === "good" ? "Fits the job" : "Leans away"}</span></b><p>You chose “${esc(m.choice)}” ${esc(m.text)}</p></div>`;
+  // The picks behind the verdict come first: the ones that fit for a good score, the ones that didn't for a low one.
+  const moments = fresh ? (v.score >= 40 ? [...v.moments.fits, ...v.moments.away] : [...v.moments.away, ...v.moments.fits]) : [];
   return `
     <section class="db-hero db-hero-split db-verdict">
       <div class="db-hero-copy">
-        <h1 class="eb-h1">${esc(v.headline)}</h1>
-        ${v.dayRead ? `<p class="eb-lede">${esc(v.dayRead)}</p>` : ""}
-        ${t ? `<div class="db-tally"><p>Your ${t.total} decisions</p><ul>${seg(t.good, "good", "in the pocket")}${seg(t.neutral, "mid", "defensible")}${seg(t.bad, "bad", "friction")}</ul></div>` : ""}
+        <h1 class="eb-h1">${fresh ? scoreFit(v.score).headline : "This one needs a new score"}</h1>
+        <p class="eb-lede">${fresh ? esc(v.read) : `${DB_OLD_SCORE} Live it again to get your new one.`}</p>
+        ${fresh ? `<div class="db-tally"><p>Your ${v.tally.total} decisions</p><ul>${seg(v.tally.good, "good", "fit the job")}${seg(v.tally.neutral, "mid", "in between")}${seg(v.tally.bad, "bad", "leaned away")}</ul></div>`
+          : `<div class="db-actions">${dbBtn("Live it again", `data-action="start-sim" data-career-id="${c.id}"`)}</div>`}
       </div>
-      <div class="db-hero-art"><div class="eb-pol db-pol db-pol-big">${dbPic(c?.id, career)}<span class="eb-pol-cap"><span>${esc(career)}</span></span></div>${dbStamp(v.score)}</div>
+      <div class="db-hero-art"><div class="eb-pol db-pol db-pol-big">${dbPic(c.id, career)}${dbDayCap(lv)}</div></div>
     </section>
     <section class="db-wrap db-stack">
-      <div class="db-two">
-        <div class="db-panel lime"><h2>What would energize you</h2>${list(v.energized, "plus")}</div>
-        <div class="db-panel coral"><h2>What would drain you</h2>${list(v.drained, "minus")}</div>
-      </div>
-      ${why.length ? `
+      ${fresh ? `
       <div class="db-block"><h2 class="eb-h2">Why you got ${v.score}</h2>
-        <div class="db-reasons">${why.filter(r => r !== math).map(r => `<div class="${r.kind}">${r.label ? `<b>${esc(r.label.replace(/ — (.)/, (_, a) => ", " + a))}</b>` : ""}<p>${esc(r.body)}</p></div>`).join("")}
-        ${v.timeRead ? `<div class="time"><b>Your clock${late ? `: ${late.toLowerCase()}` : ""}</b><p>${esc(v.timeRead)}</p></div>` : ""}</div>
-        ${math ? `<details class="db-fold"><summary>How the score is worked out</summary><p>${esc(math.body)}</p></details>` : ""}
+        ${v.wanted.length ? `<div class="db-panel db-wanted"><h3>What this job wants most, and how often you picked it</h3>
+          <ul class="db-bars">${v.wanted.map(w => `<li><span>${esc(cap(w.want))}</span><span class="db-bar"><i style="width:${w.did / w.of * 100}%"></i></span><b>${w.did} of ${w.of}</b></li>`).join("")}</ul></div>` : ""}
+        <div class="db-reasons">${moments.map(moment).join("")}${v.answers ? `<div><b>What your answers said</b><p>${esc(v.answers)}</p></div>` : ""}</div>
+        <details class="db-fold"><summary>How the score is worked out</summary><p>${SCORE_HOW}</p></details>
       </div>` : ""}
+      <div class="db-two">
+        <div class="db-panel lime"><h2>The best parts of this job</h2>${list(about.energized, "plus", 4)}</div>
+        <div class="db-panel coral"><h2>The hard parts</h2>${list(about.drained, "minus", 4)}</div>
+      </div>
       <div class="db-block"><h2 class="eb-h2">What the job is really like</h2>
-        <p class="db-prose">${esc(v.reality)}</p><p class="db-prose"><b>Best fit for:</b> ${esc(v.fitFor)}</p></div>
-      ${v.dos && v.dos.length ? `
+        <p class="db-prose">${esc(about.reality)}</p><p class="db-prose"><b>Best fit for:</b> ${esc(about.fitFor)}</p></div>
       <div class="db-block"><h2 class="eb-h2">If you go for it</h2>
-        <div class="db-two"><div class="db-panel"><h3>Do</h3>${list(v.dos, "plus")}</div><div class="db-panel"><h3>Don't</h3>${list(v.donts, "minus")}</div></div></div>` : ""}
+        <div class="db-two"><div class="db-panel"><h3>Do</h3>${list(about.dos, "plus", 5)}</div><div class="db-panel"><h3>Don't</h3>${list(about.donts, "minus", 5)}</div></div></div>
     </section>
     <section class="eb-sheet db-sheet-teal db-next">
       <div class="db-wrap">
@@ -528,7 +540,7 @@ function renderReport() {
         </div>
         <div class="db-hero-art db-sample" role="img" aria-label="An example report">
           <img src="${LP_IMG}coins.webp" width="1000" height="1240" alt="">
-          <div class="eb-ui db-sample-fit"><b>Career fit</b><p>Example</p>${[["director", 88], ["chef", 71], ["ib", 41]].map(([id, s]) => `<div class="eb-fit">${dbCoin(id)}<span>${esc(lpCareer(id).label)}<small>${dbTier(s).label}</small></span><b>${s}</b></div>`).join("")}</div>
+          <div class="eb-ui db-sample-fit"><b>Career fit</b><p>Example</p>${LP_FITS.map(([id, s]) => `<div class="eb-fit">${dbCoin(id)}<span>${esc(lpCareer(id).label)}<small>${dbFitWord(s)}</small></span><b>${s}</b></div>`).join("")}</div>
         </div>
       </section>
       <section class="eb-sheet db-sheet-teal"><div class="db-wrap db-split-list"><div><h2 class="eb-h2">The five assessments</h2><p class="eb-sub">Do them in any order. Stop whenever you like, your answers are saved.</p></div>${dbAssessments(p)}</div></section>`;
@@ -554,7 +566,7 @@ function renderReport() {
       ${state.reportError ? `<p class="db-error" role="alert">${esc(state.reportError)}</p>` : ""}
       ${dbBtn("Build my report", `data-action="generate-report"`)}
     </section>
-    ${picks.length ? `<section class="eb-sheet db-sheet-mist"><div class="db-wrap"><div class="db-head-row"><div><h2 class="eb-h2">Want it sharper?</h2><p class="eb-sub">Your answers point here. Live a day first and the report counts how you handled it.</p></div></div><ul class="db-tiles db-tiles-2">${picks.map(c => dbTile(c, true)).join("")}</ul></div></section>` : ""}`;
+    ${picks.length ? `<section class="eb-sheet db-sheet-mist"><div class="db-wrap"><div class="db-head-row"><div><h2 class="eb-h2">Want it sharper?</h2><p class="eb-sub">Your answers point here. Live a day first and the report counts it.</p></div></div><ul class="db-tiles db-tiles-2">${picks.map(c => dbTile(c, true)).join("")}</ul></div></section>` : ""}`;
 }
 
 function dbRadar(axes) {
@@ -574,11 +586,28 @@ const dbBars = (bars) => `<ul class="db-bars">${bars.map(b => `<li><span>${esc(b
 function dbReport(r) {
   const u = state.user || {}, sim = r.simInsights, best = r.topCareers[0];
   const top = (key) => (r.quizBreakdown || []).find(q => q.key === key)?.bars?.[0];
-  const tops = [["Top strength", top("strengths")], ["Top interest", top("interests")], ["Top value", top("values")]].filter(([, b]) => b);
+  const tops = [["Top strength", top("strengths")], ["Top interest", top("interests")], ["Top value", top("values")]];
   const li = (a) => (a || []).map(x => `<li>${esc(x)}</li>`).join("");
-  const badge = { "quiz-loved-day-didnt": ["Downgraded", "mid"], "quiz-underdog-day-clicked": ["Promoted", "good"], "aligned-strong": ["Confirmed", "good"], "aligned-weak": ["Ruled out", "bad"] };
-  const sections = [["db-r-match", "Best matches"], r.avoid?.length && ["db-r-avoid", "Avoid"], sim && ["db-r-days", "Your days"], ["db-r-why", "The evidence"], (r.patterns?.length || r.contrasts?.length) && ["db-r-pattern", "Patterns"], ["db-r-plan", "Next six months"]].filter(Boolean);
+  const badge = { "quiz-loved-day-didnt": ["Moved down a little", "mid"], "quiz-underdog-day-clicked": ["Moved up a little", "good"], "aligned-strong": ["Both agree", "good"], "aligned-weak": ["Both say no", "bad"], "old-score": ["Old score", "mid"] };
+  // Clear matches and near misses never share a heading. With no clear match, the nearest ones stand on their own.
+  const clear = best && best.fit >= MATCH_SHOW, matches = clear ? r.topCareers.filter(c => c.fit >= MATCH_SHOW) : r.topCareers, near = r.topCareers.slice(matches.length);
+  const matchTitle = !clear ? "The closest matches" : matches.length > 1 ? `Your ${matches.length} best matches` : "Your best match";
+  const news = dbProgress().quizzes.filter(q => q.left), newCount = news.reduce((n, q) => n + q.left, 0);
+  const sections = [["db-r-match", !clear ? "Closest matches" : matches.length > 1 ? "Best matches" : "Best match"], near.length && ["db-r-near", "Worth a look"], r.avoid?.length && ["db-r-avoid", "Avoid"], sim && ["db-r-days", "Your days"], ["db-r-why", "The evidence"], (r.patterns?.length || r.contrasts?.length) && ["db-r-pattern", "Patterns"], ["db-r-plan", "Next six months"]].filter(Boolean);
   const made = new Date().toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+  const matchCard = (c, open) => {
+    const live = SIM_READY.has(c.id) && !dbDay(c.career);
+    return `<li>
+      <div class="db-match-pic">${dbPic(c.id, c.career)}</div>
+      <div class="db-match-copy">
+        <div class="db-match-head"><div><h3>${esc(c.career)}</h3><p class="db-match-field">${esc(c.subgroup || c.group || "")}</p></div><span class="eb-sr">Fit</span>${lpScore(c.fit, dbFitCls(c.fit))}</div>
+        <p>${esc(c.why)}</p>
+        <details class="db-fold" ${open ? "open" : ""}><summary>What it's really like</summary>
+          ${c.reality ? `<p>${esc(c.reality)}</p>` : ""}
+          <div class="db-dos">${c.dos?.length ? `<div><b>Do</b><ul class="db-marks plus">${li(c.dos)}</ul></div>` : ""}${c.donts?.length ? `<div><b>Don't</b><ul class="db-marks minus">${li(c.donts)}</ul></div>` : ""}</div></details>
+        <div class="db-match-act db-no-print">${live ? `<button class="db-chip solid" data-action="open-career" data-career-id="${esc(c.id)}">Live this day</button>` : ""}<button class="db-chip" data-action="dismiss-career" data-career-id="${esc(c.id)}" title="Hides it and ranks similar careers lower">Not for me</button></div>
+      </div></li>`;
+  };
   return `
     <article class="db-report">
       <header class="db-wrap db-r-cover">
@@ -586,14 +615,14 @@ function dbReport(r) {
         <p class="eb-lede">${esc(r.profile)}</p>
         <p class="db-r-for db-print-only">${esc([u.name || u.email, u.grade && `Grade ${u.grade}`, made].filter(Boolean).join(", "))}</p>
         <div class="db-actions db-no-print">${dbBtn("Print or save as PDF", `data-action="print"`, "eb-cta-sm")}${dbText("Rebuild it", `data-action="regenerate-report"`)}</div></div>
-        ${best ? `<div class="db-hero-art"><button class="eb-pol db-pol db-pol-big" data-action="scroll" data-target="db-r-match">${dbPic(best.id, best.career)}<span class="eb-pol-cap"><span>${esc(best.career)}</span></span></button>${dbStamp(best.fit, "Best match")}</div>` : ""}
+        ${best ? `<div class="db-hero-art"><button class="eb-pol db-pol db-pol-big" data-action="scroll" data-target="db-r-match">${dbPic(best.id, best.career)}${dbFitCap(best)}</button></div>` : ""}
         <nav class="db-r-nav db-no-print" aria-label="In this report">${sections.map(([id, l]) => `<button class="db-chip" data-action="scroll" data-target="${id}">${l}</button>`).join("")}</nav>
       </header>
 
       <section class="db-wrap db-r-snap">
         <div class="db-r-radar">${r.compass?.length ? dbRadar(r.compass) : ""}</div>
         <div class="db-r-tops">
-          ${tops.map(([k, b]) => `<div><span>${k}</span><b>${esc(b.label)}</b><i>${b.score}</i></div>`).join("")}
+          ${tops.map(([k, b]) => b?.score >= SAID_YES ? `<div><span>${k}</span><b>${esc(b.label)}</b><i>${b.score}</i></div>` : `<div><span>${k}</span><b>Nothing stands out yet</b></div>`).join("")}
         </div>
         <div class="db-two">
           <div class="db-panel lime"><h2>Lean on</h2><ul class="db-marks plus">${li(r.superpowers)}</ul></div>
@@ -602,24 +631,17 @@ function dbReport(r) {
       </section>
 
       <section class="db-wrap db-r-sec" id="db-r-match">
-        <h2 class="eb-h2">Your ${r.topCareers.length === 1 ? "best match" : `${r.topCareers.length} best matches`}</h2>
-        <ol class="db-matches">
-          ${r.topCareers.map((c, i) => {
-            const live = SIM_READY.has(c.id) && !dbDay(c.career);
-            return `<li>
-              <div class="db-match-pic">${dbPic(c.id, c.career)}<span class="db-tile-score ${dbTier(c.fit).cls}"><span class="eb-sr">Fit </span>${c.fit}</span></div>
-              <div class="db-match-copy">
-                <h3>${esc(c.career)}</h3><p class="db-match-field">${esc(c.subgroup || c.group || "")}</p>
-                <p>${esc(c.why)}</p>
-                <details class="db-fold" ${i ? "" : "open"}><summary>What it's really like</summary>
-                  ${c.reality ? `<p>${esc(c.reality)}</p>` : ""}
-                  <div class="db-dos">${c.dos?.length ? `<div><b>Do</b><ul class="db-marks plus">${li(c.dos)}</ul></div>` : ""}${c.donts?.length ? `<div><b>Don't</b><ul class="db-marks minus">${li(c.donts)}</ul></div>` : ""}</div></details>
-                <div class="db-match-act db-no-print">${live ? `<button class="db-chip solid" data-action="open-career" data-career-id="${esc(c.id)}">Live this day</button>` : ""}<button class="db-chip" data-action="dismiss-career" data-career-id="${esc(c.id)}" title="Hides it and ranks similar careers lower">Not for me</button></div>
-              </div></li>`;
-          }).join("")}
-        </ol>
-        ${r.dismissedCareers?.length ? `<p class="db-hidden-note db-no-print">You hid ${esc(r.dismissedCareers.map(d => d.career).join(", "))}. ${dbText("Bring them back", `data-action="restore-dismissed"`)}</p>` : ""}
+        <h2 class="eb-h2">${matchTitle}</h2>
+        <p class="eb-sub">${clear ? `The number shows how well a job fits your answers, out of 100. ${MATCH_SHOW} or more is a clear match.` : best && best.fit < MATCH_FAINT ? "Your answers don't point to any job yet, so all of these scored low. Live a day or two, or answer the questions again and lean a little either way." : "Nothing came out as a clear yes, and that's normal this early. Treat these as places to start looking."}</p>
+        ${newCount ? `<div class="db-panel db-panel-row db-no-print"><p>We've added ${newCount} question${newCount > 1 ? "s" : ""} since you answered. Your report works without ${newCount > 1 ? "them" : "it"}, but it gets more accurate with ${newCount > 1 ? "them" : "it"}.</p>${dbBtn(newCount > 1 ? "Answer the new questions" : "Answer the new question", dbGo(`quiz:${news[0].key}`), "eb-cta-sm")}</div>` : ""}
+        <ol class="db-matches">${matches.map((c, i) => matchCard(c, !i)).join("")}</ol>
+        ${r.dismissedCareers?.length ? `<p class="db-hidden-note db-no-print">You hid ${esc(r.dismissedCareers.map(d => d.career).join(", "))}. ${dbText(r.dismissedCareers.length > 1 ? "Bring them back" : "Bring it back", `data-action="restore-dismissed"`)}</p>` : ""}
       </section>
+
+      ${near.length ? `
+      <section class="db-wrap db-r-sec" id="db-r-near"><h2 class="eb-h2">Also worth a look</h2>
+        <p class="eb-sub">${near.length > 1 ? "These scored lower, so they aren't clear matches. Look into them" : "This one scored lower, so it isn't a clear match. Look into it"} before you decide.</p>
+        <ol class="db-matches">${near.map(c => matchCard(c)).join("")}</ol></section>` : ""}
 
       ${r.avoid?.length ? `
       <section class="db-wrap db-r-sec" id="db-r-avoid"><h2 class="eb-h2">Careers that would wear you down</h2>
@@ -629,11 +651,11 @@ function dbReport(r) {
       <section class="db-wrap db-r-sec" id="db-r-days"><h2 class="eb-h2">What your days added</h2>
         <p class="db-prose">${esc(sim.read)}</p>
         ${sim.comparisons?.length ? `<ul class="db-lines">${sim.comparisons.map(c => { const [w, cls] = badge[c.verdict] || ["In between", "mid"]; return `<li><h3>${esc(c.career)} <span class="eb-tag ${cls}">${w}</span></h3><p>${esc(c.note)}</p></li>`; }).join("")}</ul>` : ""}
-        ${sim.derivedValues ? `<div class="db-panel lilac"><h3>What your choices revealed</h3><p>${esc(sim.derivedValues)}</p></div>` : ""}
       </section>` : ""}
 
       ${r.quizBreakdown?.length ? `
       <section class="db-wrap db-r-sec" id="db-r-why"><h2 class="eb-h2">What you told us</h2>
+        <p class="eb-sub">Each number is out of 100 and counts every answer that speaks to it. Answers that disagree pull it down.</p>
         <div class="db-evidence">${r.quizBreakdown.map(q => `
           <div class="db-panel"><h3>${dbQuizCoin(q.key)}${esc(q.title)}</h3>
             ${q.bars?.length ? dbBars(q.bars) : q.picks?.length ? `<ul class="db-picks">${li(q.picks)}</ul>` : `<p>${esc(q.lead)}</p>`}
@@ -660,18 +682,19 @@ function renderQuizResult() {
   const key = state.currentQuiz, quiz = QUIZZES.find(q => q.key === key);
   if (!quiz) { state.screen = "report"; return renderReport(); }
   const answers = state.quizAnswers[key] || {};
-  if (Object.keys(answers).length < quiz.items.length) { state.screen = "report"; return renderReport(); }
+  if (!quizDone(quiz)) { state.screen = "report"; return renderReport(); }
   const dims = Object.entries(scoreSingleQuiz(key)).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
   const take = quizTakeawayFor(key, dims);
   const label = (d) => cap(DIM_LABELS[key]?.[d] || d.replace(/_/g, " "));
   const picks = quiz.binary ? quiz.items.map((it, i) => it.opts.find(o => o.tag === answers[i])?.label).filter(Boolean) : null;
+  const given = quiz.items.map((it, i) => [it, answers[i]]).filter(([, a]) => a !== undefined);
   return `
     <section class="db-page db-wrap">
       <button class="db-back" ${dbGo("report")}>${LP_CHEV}Compass</button>
       <div class="db-page-head db-qr-head">${dbQuizCoin(key)}<div><h1 class="eb-h1">${esc(take.headline)}</h1><p class="eb-lede">${esc(take.body)}</p></div></div>
-      <div class="db-panel"><h2>${esc(quiz.title)}</h2>${picks ? `<ul class="db-picks">${picks.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : dims.length ? dbBars(dims.map(([d, score]) => ({ label: label(d), score }))) : `<p>Most of your answers landed in the middle, so nothing stood out.</p>`}</div>
-      <details class="db-fold db-answers"><summary>Your ${quiz.items.length} answers</summary>
-        <ol>${quiz.items.map((it, i) => `<li><span>${esc(it.q)}</span><b>${esc(quiz.binary ? it.opts.find(o => o.tag === answers[i])?.label || "" : quiz.scale[answers[i]] || "")}</b></li>`).join("")}</ol></details>
+      <div class="db-panel"><h2>${esc(quiz.title)}</h2>${picks ? `<ul class="db-picks">${picks.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : dims.length ? dbBars(dims.map(([d, score]) => ({ label: label(d), score }))) : `<p>Most of your answers landed in the middle, so nothing stood out.</p>`}${!picks && quizzesDone() < QUIZZES.length ? `<p>These numbers can still move. Your answers in the other assessments count towards them too.</p>` : ""}</div>
+      <details class="db-fold db-answers"><summary>Your ${given.length} answers</summary>
+        <ol>${given.map(([it, a]) => `<li><span>${esc(it.q)}</span><b>${esc(quiz.binary ? it.opts.find(o => o.tag === a)?.label || "" : quiz.scale[a] || "")}</b></li>`).join("")}</ol></details>
       <div class="db-actions">${dbBtn(state.report ? "Back to your report" : "Back to the Compass", dbGo("report"))}${dbText("Retake this one", `data-action="retake-quiz" data-key="${key}"`)}</div>
     </section>`;
 }
@@ -704,7 +727,7 @@ function renderWelcome() {
 // Onboarding is over once they've done something real.
 function advanceOnboarding() {
   if (state.onboarded) return;
-  if (state.completedSims.length || QUIZZES.some(q => Object.keys(state.quizAnswers[q.key] || {}).length === q.items.length)) {
+  if (state.completedSims.length || quizzesDone()) {
     state.onboarded = true;
     trackEvent("onboarding_complete");
     persist();

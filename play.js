@@ -49,8 +49,8 @@ function plScale(labels, chosen, attrs) {
 function renderQuiz() {
   const quiz = QUIZZES.find(q => q.key === state.currentQuiz);
   if (!quiz) { state.screen = "dashboard"; return renderDashboard(); }
-  const at = state.currentQuizIdx, total = quiz.items.length, item = quiz.items[at];
-  const answer = state.quizAnswers[quiz.key]?.[at];
+  const asks = quizAsks(quiz), at = asks.indexOf(state.currentQuizIdx), total = asks.length;
+  const item = quiz.items[state.currentQuizIdx], answer = state.quizAnswers[quiz.key]?.[state.currentQuizIdx];
   const options = quiz.binary
     ? `<div class="pl-choices" role="group" aria-label="Your answer">${item.opts.map(o =>
         `<button class="pl-pick pl-choice" data-action="quiz-answer" data-value="${esc(o.tag)}" aria-pressed="${answer === o.tag}"><span>${esc(o.label)}</span></button>`).join("")}</div>`
@@ -73,9 +73,9 @@ const plMins = (m) => m < 60 ? `${m} min` : `${Math.floor(m / 60)} hr${m % 60 ? 
 
 // "7:45 AM (Wed)" reads "Wed 7:45 AM", with the student's own drift on the clock.
 function plTime(scene, drift) {
-  const at = parseClock(scene.time), day = /\((\w{3})/.exec(scene.time);
+  const at = parseClock(scene.time), day = /\(([^)]+)\)/.exec(scene.time);
   if (at === null) return scene.time.replace(" · ", ", ");
-  return `${day ? `${day[1]} ` : ""}${formatClock(at + drift)}`;
+  return `${day ? `${day[1][0].toUpperCase()}${day[1].slice(1)} ` : ""}${formatClock(at + drift)}`;
 }
 
 // How far through the day they are, this scene included. Paths differ in length,
@@ -107,15 +107,26 @@ function plSoFar(s) {
 }
 const plBrief = (script) => (script.intro || "").replace(/\s*No right answers — just pick how you'd naturally work\.$/, "");
 
-// Shown on the career's card before the day starts.
-function plClockRule(career) {
-  const r = TIME_RULES[career.timeTolerance] || TIME_RULES.normal;
-  return `Every choice takes time. Finish more than ${r.grace} minutes late and you lose up to ${r.lateMax} points. Finish well ahead and you gain up to ${r.earlyMax}.`;
+// A day opens on its brief and nothing else. The first scene waits until they're ready.
+function plBriefing(career, s) {
+  return plShell(`sim ${career.id} ${s.seed} brief`, `
+    <header class="pl-bar">
+      <button class="pl-leave" data-action="sim-leave">Leave</button>
+      <p class="pl-where"><span class="pl-name">${esc(career.label)}</span></p>
+    </header>`, `
+      <main class="pl-main pl-briefing">
+        <div class="pl-col">
+          <h1 class="eb-sr" tabindex="-1" data-pl-focus>Your brief</h1>
+          <p class="pl-text">${esc(plBrief(s.script))}</p>
+          ${dbBtn("I'm ready", `data-action="sim-begin"`)}
+        </div>
+      </main>`);
 }
 
 function renderSim() {
   const career = state.currentCareer, s = state.sim;
   if (!career) { state.screen = "careers"; return renderCareers(); }
+  if (!s.begun) return plBriefing(career, s);
   const last = s.log[s.log.length - 1];
   const scene = s.ended ? last : s.current;
   const clock = s.ended ? null : simClockState();
@@ -133,7 +144,7 @@ function renderSim() {
     plBar(s.ended ? "" : `<button class="pl-leave" data-action="sim-leave">Leave</button>`, plDayDone(s), career.label), `
       <main class="pl-main pl-scene">
         <div class="pl-col">
-          <div class="pl-time"><h1 tabindex="-1" data-pl-focus>${esc(s.ended ? last.actualTime.replace(" · ", ", ") : plTime(scene, s.drift))}</h1>${drift}</div>
+          <div class="pl-time"><h1 tabindex="-1" data-pl-focus>${esc(plTime(scene, s.drift))}</h1>${drift}</div>
           <p class="pl-text">${esc(s.ended ? last.scene : resolveSceneText(scene, s))}</p>
           ${next}
         </div>
@@ -164,11 +175,14 @@ function mountPlay() {
   if (_plLast === root.dataset.step) return;
   _plLast = root.dataset.step;
   root.classList.add("pl-enter");
-  const bar = root.querySelector(".pl-track i"), to = bar.style.width;
-  bar.style.width = `${_plPct}%`;
-  void bar.offsetWidth; // start from where it was, then move
-  bar.style.width = to;
-  _plPct = parseFloat(to);
+  const bar = root.querySelector(".pl-track i"); // a brief has none
+  if (bar) {
+    const to = bar.style.width;
+    bar.style.width = `${_plPct}%`;
+    void bar.offsetWidth; // start from where it was, then move
+    bar.style.width = to;
+    _plPct = parseFloat(to);
+  } else _plPct = 0;
   root.querySelector("[data-pl-focus]").focus({ preventScroll: true });
 }
 

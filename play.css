@@ -11,7 +11,7 @@
 .pl-leave:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1.5px; }
 .pl-track { grid-column: 2; height: 10px; border-radius: 5px; background: #dde5e4; overflow: hidden; }
 .pl-track i { display: block; height: 100%; border-radius: 5px; background: var(--ink); transition: width .5s var(--out); }
-.pl-where { justify-self: end; display: flex; gap: 14px; color: var(--soft); white-space: nowrap; }
+.pl-where { grid-column: 3; justify-self: end; display: flex; gap: 14px; color: var(--soft); white-space: nowrap; }
 .pl-name { color: var(--ink); font-weight: 600; }
 
 .pl-main { flex: 1; display: grid; justify-items: center; padding: 40px 32px 88px; }
@@ -67,6 +67,11 @@
 .pl-col .pl-foot { margin-top: 24px; }
 .pl-col .eb-cta { margin-top: 4px; }
 
+/* The brief that opens a day: alone in the middle of the page. */
+.pl-briefing { align-content: center; }
+.pl-briefing .pl-col { text-align: center; }
+.pl-briefing .pl-text { margin: 0 0 44px; font-size: clamp(24px, 2.1vw, 30px); text-wrap: balance; }
+
 /* Opening it moves nothing: the story unfolds under the row, back out to the left edge. */
 .pl-col .pl-foot { align-items: baseline; }
 .pl-col .pl-foot > .eb-textbtn { flex: 0 0 auto; width: 40px; }
@@ -116,6 +121,7 @@
 
   .pl-scene { padding-top: 28px; }
   .pl-text { margin: 14px 0 26px; font-size: 19.5px; }
+  .pl-briefing .pl-text { margin-bottom: 30px; font-size: 21px; }
   .pl-choice { flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px 20px; border-radius: 20px; font-size: 17.5px; }
   .pl .pl-choice:focus-visible { border-radius: 20px; }
 
